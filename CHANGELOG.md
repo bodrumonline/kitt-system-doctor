@@ -2,7 +2,7 @@
 
 [Türkçe](CHANGELOG.tr.md)
 
-## 0.6.0-beta.1 (not published yet)
+## 0.6.0-beta.1 (2026-12-25)
 
 First public beta.
 
@@ -34,7 +34,6 @@ First public beta.
   It now says "not permitted".
 - The disk of a virtual machine was called a spinning disk, and its missing
   health data was blamed on UDisks2. Both are now stated as "not reported".
-
 - A processor close to its temperature limit went without a warning when the
   limit was not exactly 95 °C or the load ended before the sensor was read. The
   limit now comes from the driver or from AMD's product page for the model, and

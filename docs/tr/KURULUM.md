@@ -19,12 +19,12 @@
 
 ## Debian, Ubuntu ve akrabaları
 
-Beta henüz yayımlanmadı. Yayımlanınca paket ve SHA-256 özeti [proje sayfasında](https://github.com/bodrumonline/kitt-system-doctor/releases)
-olacak. Paket imzasızdır.
+Paketi ve `.sha256` dosyasını [sürüm sayfasından](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.6.0-beta.1)
+aynı klasöre indirin. Paket imzasızdır.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.6.0~beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.6.0~beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
 ```
 
 `./` önemlidir: `apt`'ye dosyayı kurmasını söyler. Sonra uygulamalar menüsünden

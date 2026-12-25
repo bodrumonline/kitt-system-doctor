@@ -3,8 +3,7 @@
 [English](CONTRIBUTING.md)
 
 Sorunlar ve değişiklikler proje sayfasına gönderilir:
-<https://github.com/bodrumonline/kitt-system-doctor>. Sayfa henüz açılmadı.
-Şunlar işe yarar.
+<https://github.com/bodrumonline/kitt-system-doctor>. Şunlar işe yarar.
 
 ## Başka donanımlardan bildirim
 

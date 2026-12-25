@@ -16,8 +16,6 @@ Use **Security → Report a vulnerability** on the project page,
 such a report. Please do not put the details of a vulnerability into a public
 issue.
 
-The project page is not open yet; this way works from the day it opens.
-
 Useful in a report: version (`ksd-cli --version`), distribution, what you did,
 what happened, what an attacker would gain. Remove names and addresses you do
 not want to share.

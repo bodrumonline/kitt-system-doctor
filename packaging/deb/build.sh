@@ -60,4 +60,4 @@ sed "s/@VERSION@/$version/; s/@SIZE@/$size/" "$here/control" > "$tree/DEBIAN/con
 (cd "$tree" && find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 find "$tree" -exec touch -hd "@$SOURCE_DATE_EPOCH" {} +
 mkdir -p "$out"
-dpkg-deb --root-owner-group -Zxz --build "$tree" "$out/kitt-system-doctor_${version}_amd64.deb"
+dpkg-deb --root-owner-group -Zxz --build "$tree" "$out/kitt-system-doctor_${version/\~/-}_amd64.deb" # GitHub renames files with a tilde

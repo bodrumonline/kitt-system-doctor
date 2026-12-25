@@ -19,13 +19,13 @@
 
 ## Debian, Ubuntu and related systems
 
-The beta is not published yet. When it is, the package and its SHA-256 sum will
-be on the [project page](https://github.com/bodrumonline/kitt-system-doctor/releases).
-It is not signed.
+Download the package and its `.sha256` file from the
+[release page](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.6.0-beta.1)
+into the same folder. The package is not signed.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.6.0~beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.6.0~beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
 ```
 
 The `./` matters: it tells `apt` to take the file. Then open **KITT System

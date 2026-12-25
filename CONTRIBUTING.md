@@ -3,8 +3,7 @@
 [Türkçe](CONTRIBUTING.tr.md)
 
 Issues and changes go to the project page,
-<https://github.com/bodrumonline/kitt-system-doctor>. It is not open yet. This is
-what will help.
+<https://github.com/bodrumonline/kitt-system-doctor>. This is what helps.
 
 ## Reports from other hardware
 

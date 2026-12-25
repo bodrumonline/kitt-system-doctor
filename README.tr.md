@@ -11,8 +11,9 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
 ![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
 
-> **Beta, henüz yayımlanmadı.** Sürüm 0.6.0-beta.1. Lütfen
-> [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md) okuyun.
+> **Herkese açık ilk beta, sürüm 0.6.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
+> makinede geliştirildi ve sınandı. Lütfen [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md)
+> okuyun.
 
 ## Ne yapar
 
@@ -42,16 +43,26 @@ Türkçe ve İngilizce.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS üzerine kurulum
 
-Henüz indirme yok. Paketi kendiniz derleyin:
+[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb)
+ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256)
+aynı klasöre indirin, sonra:
 
 ```sh
-packaging/deb/build.sh
-sudo apt install ./target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
 ```
 
 Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
 2026.4 üzerinde kurulup kullanıldı; çalışması beklenen diğer sistemler ve
 sorunların çözümü: [Kurulum ve kaldırma](docs/tr/KURULUM.md).
+
+## Görüntüler
+
+Sanal makinede çekildi. Durumlar hazırlandı, ölçümler gerçektir.
+
+| | |
+|---|---|
+| ![Kanıt, kesinlik ve bilinmeyenler](img/diagnosis-tr.png) | ![Olaylara gruplanmış günlük hataları (İngilizce)](img/errors-en.png) |
 
 ## Komut satırı
 

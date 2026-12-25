@@ -11,7 +11,8 @@ account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
 ![A backup fills the upload line: the start page names the service, its timer, the measured delay and the remedy](img/overview-en.png)
 
-> **Beta, not published yet.** Version 0.6.0-beta.1. Please read the
+> **First public beta, version 0.6.0-beta.1.** Developed and tested on one AMD
+> machine and in two virtual machines. Please read the
 > [known limits](docs/en/LIMITATIONS.md).
 
 ## What it does
@@ -42,16 +43,28 @@ Turkish and English.
 
 ## Install on Debian, Ubuntu, Linux Mint, Pop!_OS
 
-There is no download yet. Build the package yourself:
+Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb)
+and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256)
+into the same folder, then:
 
 ```sh
-packaging/deb/build.sh
-sudo apt install ./target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
 ```
 
 Remove it with `sudo apt remove kitt-system-doctor`. It was installed and used
 on Ubuntu 26.04 and Kali 2026.4; which other systems should work, and what to do
 if something fails, is in [Install and remove](docs/en/INSTALL.md).
+
+## Pictures
+
+Taken in a virtual machine. The situations were prepared, the measurements are
+real.
+
+| | |
+|---|---|
+| ![Evidence, certainty and what stays unknown](img/diagnosis-en.png) | ![Errors of the log grouped into incidents](img/errors-en.png) |
+| ![Which program talks to whom, and what limits it](img/connections-en.png) | ![Every change shows its effects and the exact command first](img/approval-en.png) |
 
 ## Command line
 

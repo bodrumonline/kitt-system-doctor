@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md)
 
-## 0.6.0-beta.1 (henüz yayımlanmadı)
+## 0.6.0-beta.1 (25.12.2026)
 
 Herkese açık ilk beta.
 
