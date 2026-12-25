@@ -1,0 +1,188 @@
+1768465233.917451 pc kernel: wlp2s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768465234.227451 pc systemd-shutdown[1]: Syncing filesystems and block devices.
+1768465234.234500 pc systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+1768465234.234532 pc systemd-journald[556]: Received SIGTERM from PID 1 (systemd-shutdow).
+1768465643.670670 pc kernel: Linux version 7.0.0
+1768465643.736381 pc kernel: usb 5-2: new high-speed USB device number 2 using xhci_hcd
+1768465643.866392 pc kernel: usb 5-2: New USB device found, idVendor=1234, idProduct=0004, bcdDevice=60.70
+1768465643.866462 pc kernel: usb 5-2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+1768465643.866513 pc kernel: usb 5-2: Product: USB2.0 Hub
+1768465644.203404 pc kernel: usb 5-2.1: new full-speed USB device number 3 using xhci_hcd
+1768465644.309393 pc kernel: usb 5-2.1: New USB device found, idVendor=1234, idProduct=0003, bcdDevice= 1.00
+1768465644.309583 pc kernel: usb 5-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768465644.309660 pc kernel: usb 5-2.1: Product: USB Microphone
+1768465644.309720 pc kernel: usb 5-2.1: Manufacturer: ACME
+1768465644.711408 pc kernel: usb 1-2.4: new full-speed USB device number 4 using xhci_hcd
+1768465645.060419 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0001, bcdDevice= 0.02
+1768465645.060641 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768465645.060717 pc kernel: usb 1-2.4: Product: Wireless Device
+1768465645.060783 pc kernel: usb 1-2.4: Manufacturer: ACME
+1768465646.325472 pc kernel: hid-generic 0003:1234:0001.0003: input,hiddev0,hidraw2: USB HID v2.00 Mouse [ACME Wireless Device] on usb-0000:0d:00.0-2.4/input1
+1768465649.356383 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768465649.356483 pc kernel: usb 5-2.1: [8] FU [Mic Playback Volume] ch = 1, val = 0/4096/1
+1768465649.410383 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768465649.410560 pc kernel: usb 5-2.1: [2] FU [Speaker Playback Volume] ch = 2, val = 0/4096/1
+1768465649.437392 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768465649.437570 pc kernel: usb 5-2.1: [5] FU [Mic Capture Volume] ch = 1, val = 0/4096/1
+1768465891.084408 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470314.866378 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470324.103379 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470440.041397 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470440.361375 pc systemd-shutdown[1]: Syncing filesystems and block devices.
+1768470440.368137 pc systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+1768470440.368519 pc systemd-journald[540]: Received SIGTERM from PID 1 (systemd-shutdow).
+1768470465.651953 pc kernel: Linux version 7.0.0
+1768470465.736595 pc kernel: usb 5-2: new high-speed USB device number 2 using xhci_hcd
+1768470465.862581 pc kernel: usb 5-2: New USB device found, idVendor=1234, idProduct=0004, bcdDevice=60.70
+1768470465.862681 pc kernel: usb 5-2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+1768470465.862730 pc kernel: usb 5-2: Product: USB2.0 Hub
+1768470466.193724 pc kernel: usb 5-2.1: new full-speed USB device number 3 using xhci_hcd
+1768470466.287599 pc kernel: usb 5-2.1: New USB device found, idVendor=1234, idProduct=0003, bcdDevice= 1.00
+1768470466.287778 pc kernel: usb 5-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470466.287849 pc kernel: usb 5-2.1: Product: USB Microphone
+1768470466.287917 pc kernel: usb 5-2.1: Manufacturer: ACME
+1768470466.711592 pc kernel: usb 1-2.4: new full-speed USB device number 4 using xhci_hcd
+1768470467.057618 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0001, bcdDevice= 0.02
+1768470467.057798 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470467.057872 pc kernel: usb 1-2.4: Product: Wireless Device
+1768470467.057941 pc kernel: usb 1-2.4: Manufacturer: ACME
+1768470468.325639 pc kernel: hid-generic 0003:1234:0001.0003: input,hiddev0,hidraw2: USB HID v2.00 Mouse [ACME Wireless Device] on usb-0000:0d:00.0-2.4/input1
+1768470471.279617 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470471.279824 pc kernel: usb 5-2.1: [8] FU [Mic Playback Volume] ch = 1, val = 0/4096/1
+1768470471.333605 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470471.333793 pc kernel: usb 5-2.1: [2] FU [Speaker Playback Volume] ch = 2, val = 0/4096/1
+1768470471.360585 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470471.360850 pc kernel: usb 5-2.1: [5] FU [Mic Capture Volume] ch = 1, val = 0/4096/1
+1768470529.563582 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470529.854595 pc systemd-shutdown[1]: Syncing filesystems and block devices.
+1768470529.862391 pc systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+1768470529.862423 pc systemd-journald[541]: Received SIGTERM from PID 1 (systemd-shutdow).
+1768470658.652224 pc kernel: Linux version 7.0.0
+1768470658.731838 pc kernel: usb 5-2: new high-speed USB device number 2 using xhci_hcd
+1768470658.859836 pc kernel: usb 5-2: New USB device found, idVendor=1234, idProduct=0004, bcdDevice=60.70
+1768470658.859908 pc kernel: usb 5-2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+1768470658.859952 pc kernel: usb 5-2: Product: USB2.0 Hub
+1768470659.188870 pc kernel: usb 5-2.1: new full-speed USB device number 3 using xhci_hcd
+1768470659.285879 pc kernel: usb 5-2.1: New USB device found, idVendor=1234, idProduct=0003, bcdDevice= 1.00
+1768470659.286053 pc kernel: usb 5-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470659.286152 pc kernel: usb 5-2.1: Product: USB Microphone
+1768470659.286236 pc kernel: usb 5-2.1: Manufacturer: ACME
+1768470659.707911 pc kernel: usb 1-2.4: new full-speed USB device number 4 using xhci_hcd
+1768470660.056873 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0001, bcdDevice= 0.02
+1768470660.057038 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470660.057109 pc kernel: usb 1-2.4: Product: Wireless Device
+1768470660.057166 pc kernel: usb 1-2.4: Manufacturer: ACME
+1768470661.303921 pc kernel: hid-generic 0003:1234:0001.0003: input,hiddev0,hidraw2: USB HID v2.00 Mouse [ACME Wireless Device] on usb-0000:0d:00.0-2.4/input1
+1768470664.279849 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470664.279953 pc kernel: usb 5-2.1: [8] FU [Mic Playback Volume] ch = 1, val = 0/4096/1
+1768470664.333842 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470664.333914 pc kernel: usb 5-2.1: [2] FU [Speaker Playback Volume] ch = 2, val = 0/4096/1
+1768470664.360837 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470664.360934 pc kernel: usb 5-2.1: [5] FU [Mic Capture Volume] ch = 1, val = 0/4096/1
+1768470716.538842 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470719.108841 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768470759.801837 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768470760.110843 pc systemd-shutdown[1]: Syncing filesystems and block devices.
+1768470760.119132 pc systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+1768470760.119162 pc systemd-journald[540]: Received SIGTERM from PID 1 (systemd-shutdow).
+1768470926.657769 pc kernel: Linux version 7.0.0
+1768470926.732260 pc kernel: usb 5-2: new high-speed USB device number 2 using xhci_hcd
+1768470926.859519 pc kernel: usb 5-2: New USB device found, idVendor=1234, idProduct=0004, bcdDevice=60.70
+1768470926.859530 pc kernel: usb 5-2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+1768470926.859539 pc kernel: usb 5-2: Product: USB2.0 Hub
+1768470927.189381 pc kernel: usb 5-2.1: new full-speed USB device number 3 using xhci_hcd
+1768470927.296272 pc kernel: usb 5-2.1: New USB device found, idVendor=1234, idProduct=0003, bcdDevice= 1.00
+1768470927.296416 pc kernel: usb 5-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470927.296483 pc kernel: usb 5-2.1: Product: USB Microphone
+1768470927.296544 pc kernel: usb 5-2.1: Manufacturer: ACME
+1768470927.723294 pc kernel: usb 1-2.4: new full-speed USB device number 4 using xhci_hcd
+1768470928.056283 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0001, bcdDevice= 0.02
+1768470928.056467 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768470928.056544 pc kernel: usb 1-2.4: Product: Wireless Device
+1768470928.056610 pc kernel: usb 1-2.4: Manufacturer: ACME
+1768470929.364324 pc kernel: hid-generic 0003:1234:0001.0003: input,hiddev0,hidraw2: USB HID v2.00 Mouse [ACME Wireless Device] on usb-0000:0d:00.0-2.4/input1
+1768470932.314267 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470932.314366 pc kernel: usb 5-2.1: [8] FU [Mic Playback Volume] ch = 1, val = 0/4096/1
+1768470932.368248 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470932.368323 pc kernel: usb 5-2.1: [2] FU [Speaker Playback Volume] ch = 2, val = 0/4096/1
+1768470932.395256 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768470932.395326 pc kernel: usb 5-2.1: [5] FU [Mic Capture Volume] ch = 1, val = 0/4096/1
+1768471266.299268 pc kernel: usb 5-2-port2: Cannot enable. Maybe the USB cable is bad?
+1768471267.139275 pc kernel: usb 5-2-port2: Cannot enable. Maybe the USB cable is bad?
+1768471267.139372 pc kernel: usb 5-2-port2: attempt power cycle
+1768471268.299269 pc kernel: usb 5-2-port2: Cannot enable. Maybe the USB cable is bad?
+1768471269.139279 pc kernel: usb 5-2-port2: Cannot enable. Maybe the USB cable is bad?
+1768471269.139354 pc kernel: usb 5-2-port2: unable to enumerate USB device
+1768471381.944269 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471402.684259 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471422.509256 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471469.927257 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471470.200259 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768471484.343293 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768471488.077289 pc kernel: usb 5-2.2: new full-speed USB device number 8 using xhci_hcd
+1768471488.141306 pc kernel: usb 5-2.2: device descriptor read/64, error -32
+1768471488.306580 pc kernel: usb 5-2.2: device descriptor read/64, error -32
+1768471488.485292 pc kernel: usb 5-2.2: new full-speed USB device number 9 using xhci_hcd
+1768471488.549313 pc kernel: usb 5-2.2: device descriptor read/64, error -32
+1768471488.714578 pc kernel: usb 5-2.2: device descriptor read/64, error -32
+1768471488.818370 pc kernel: usb 5-2-port2: attempt power cycle
+1768471489.414259 pc kernel: usb 5-2.2: new full-speed USB device number 10 using xhci_hcd
+1768471489.414374 pc kernel: usb 5-2.2: Device not responding to setup address.
+1768471489.618276 pc kernel: usb 5-2.2: Device not responding to setup address.
+1768471489.826345 pc kernel: usb 5-2.2: device not accepting address 10, error -71
+1768471489.826498 pc kernel: usb 5-2.2: WARN: invalid context state for evaluate context command.
+1768471489.890598 pc kernel: usb 5-2.2: new full-speed USB device number 11 using xhci_hcd
+1768471489.890772 pc kernel: usb 5-2.2: Device not responding to setup address.
+1768471490.098340 pc kernel: usb 5-2.2: Device not responding to setup address.
+1768471490.306255 pc kernel: usb 5-2.2: device not accepting address 11, error -71
+1768471490.306324 pc kernel: usb 5-2.2: WARN: invalid context state for evaluate context command.
+1768471490.306352 pc kernel: usb 5-2-port2: unable to enumerate USB device
+1768471790.422254 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471833.019300 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768471851.245256 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768472035.416257 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768472238.531255 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768472243.074250 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768472365.371275 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768472383.224428 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768472418.817329 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768472475.276258 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768472520.290256 pc kernel: wlp3s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+1768472520.621253 pc systemd-shutdown[1]: Syncing filesystems and block devices.
+1768472520.629720 pc systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+1768472520.629779 pc systemd-journald[521]: Received SIGTERM from PID 1 (systemd-shutdow).
+1768473203.646630 pc kernel: Linux version 7.0.0
+1768473203.731420 pc kernel: usb 5-2: new high-speed USB device number 2 using xhci_hcd
+1768473203.857420 pc kernel: usb 5-2: New USB device found, idVendor=1234, idProduct=0004, bcdDevice=60.70
+1768473203.857552 pc kernel: usb 5-2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+1768473203.857638 pc kernel: usb 5-2: Product: USB2.0 Hub
+1768473204.187450 pc kernel: usb 5-2.1: new full-speed USB device number 3 using xhci_hcd
+1768473204.283443 pc kernel: usb 5-2.1: New USB device found, idVendor=1234, idProduct=0003, bcdDevice= 1.00
+1768473204.283664 pc kernel: usb 5-2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768473204.283748 pc kernel: usb 5-2.1: Product: USB Microphone
+1768473204.283811 pc kernel: usb 5-2.1: Manufacturer: ACME
+1768473204.726732 pc kernel: usb 1-2.4: new full-speed USB device number 4 using xhci_hcd
+1768473205.061457 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0001, bcdDevice= 0.02
+1768473205.061617 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+1768473205.061690 pc kernel: usb 1-2.4: Product: Wireless Device
+1768473205.061763 pc kernel: usb 1-2.4: Manufacturer: ACME
+1768473206.306500 pc kernel: hid-generic 0003:1234:0001.0003: input,hiddev0,hidraw2: USB HID v2.00 Mouse [ACME Wireless Device] on usb-0000:0d:00.0-2.4/input1
+1768473209.324430 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768473209.324531 pc kernel: usb 5-2.1: [8] FU [Mic Playback Volume] ch = 1, val = 0/4096/1
+1768473209.378417 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768473209.378491 pc kernel: usb 5-2.1: [2] FU [Speaker Playback Volume] ch = 2, val = 0/4096/1
+1768473209.405416 pc kernel: usb 5-2.1: Warning! Unlikely big volume range (=4096), cval->res is probably wrong.
+1768473209.405489 pc kernel: usb 5-2.1: [5] FU [Mic Capture Volume] ch = 1, val = 0/4096/1
+1768473361.402447 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 3=DEAUTH_LEAVING)
+1768473407.715424 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 34=DISASSOC_LOW_ACK)
+1768473428.536465 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768473507.794439 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768473575.322459 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 2=PREV_AUTH_NOT_VALID)
+1768473613.642669 pc kernel: wlp3s0: deauthenticated from 02:00:00:00:00:01 (Reason: 34=DISASSOC_LOW_ACK)
+1768478374.739603 pc kernel: usb 1-2.4: USB disconnect, device number 4
+1768478387.245421 pc kernel: usb 1-2.4: new full-speed USB device number 10 using xhci_hcd
+1768478387.514434 pc kernel: usb 1-2.4: New USB device found, idVendor=1234, idProduct=0002, bcdDevice= 3.08
+1768478387.514706 pc kernel: usb 1-2.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+1768478387.514846 pc kernel: usb 1-2.4: Product: Wireless Receiver
+1768478387.514947 pc kernel: usb 1-2.4: Manufacturer: Example
+1768478387.566454 pc kernel: hid-generic 0003:1234:0002.0008: input,hidraw1: USB HID v1.11 Mouse [Example Wireless Receiver] on usb-0000:0d:00.0-2.4/input0

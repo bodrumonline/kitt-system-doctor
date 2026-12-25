@@ -1,0 +1,170 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Scroll, SmallButton } from "widgets.slint";
+import { MainButton } from "ask.slint";
+import { FindingView, StateLine } from "finding.slint";
+import { FindingCard, HomeTile, HomeApp, HomeNet, HomeLeftover } from "structs.slint";
+
+component TileView inherits Card {
+    in property <HomeTile> data;
+    callback go(string);
+    property <color> tint: data.level == 2 ? Theme.err : (data.level == 1 ? Theme.warn : Theme.accent);
+    background: ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+    Text { x: 12px; y: 8px; width: parent.width - 24px; text: data.title; color: Theme.text-dim; font-size: 12px; overflow: elide; }
+    Text { x: 12px; y: 25px; width: parent.width - 24px; text: data.value; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+    Text { x: 12px; y: 47px; width: parent.width - 24px; text: data.detail; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+    if data.share >= 0: Rectangle {
+        x: 12px; y: 67px; width: parent.width - 24px; height: 4px; border-radius: 2px; background: Theme.active-bg;
+        Rectangle { x: 0; height: 100%; width: parent.width * Math.min(1, data.share); border-radius: 2px; background: root.tint; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.go(data.id); } }
+}
+
+component Column inherits Text {
+    in property <bool> chosen;
+    callback pick();
+    font-size: 12px;
+    font-weight: 700;
+    color: root.chosen ? Theme.accent : Theme.text-dim;
+    horizontal-alignment: right;
+    TouchArea { mouse-cursor: pointer; clicked => { root.pick(); } }
+}
+
+export component Overview inherits VerticalLayout {
+    in property <int> level;
+    in property <string> headline;
+    in property <string> subline;
+    in property <[HomeTile]> tiles;
+    in property <[HomeApp]> apps;
+    in property <int> app-sort;
+    in property <[HomeNet]> nets;
+    in property <string> net-note;
+    in property <[HomeLeftover]> leftovers;
+    // The worst problems; numbered like all findings.
+    in property <[FindingCard]> findings;
+    // What the diagnosis page has besides them.
+    in property <string> more;
+    callback go(int, int);
+    callback open-diagnosis();
+    callback open-tile(string);
+    callback open-app(int);
+    callback open-net();
+    callback open-leftover(int);
+    callback sort-apps(int);
+    callback count-udp();
+
+    property <bool> narrow: root.width < 760px;
+    spacing: 10px;
+
+    StateLine {
+        level: root.level;
+        headline: root.headline;
+        subline: root.subline;
+        MainButton { text: Lang.tr ? "Akıllı Teşhis" : "Smart Diagnosis"; clicked => { root.open-diagnosis(); } }
+    }
+    grid := Rectangle {
+        property <int> columns: root.width < 560px ? 2 : (root.narrow ? 3 : max(1, root.tiles.length));
+        property <length> gap: 8px;
+        property <length> cell: (self.width - (self.columns - 1) * self.gap) / self.columns;
+        height: max(1, Math.ceil(root.tiles.length / self.columns)) * (78px + self.gap) - self.gap;
+        for tile[i] in root.tiles: TileView {
+            x: Math.mod(i, grid.columns) * (grid.cell + grid.gap);
+            y: Math.floor(i / grid.columns) * (78px + grid.gap);
+            width: grid.cell;
+            height: 78px;
+            data: tile;
+            go(id) => { root.open-tile(id); }
+        }
+    }
+
+    Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            for f[i] in root.findings: FindingView { data: f; index: i; go(a, b) => { root.go(a, b); } }
+            if root.more != "": Card {
+                HorizontalLayout {
+                    padding: 8px;
+                    padding-left: 12px;
+                    spacing: 8px;
+                    Text { horizontal-stretch: 1; min-width: 0px; text: root.more; color: Theme.text-dim; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                    SmallButton { text: Lang.tr ? "Teşhisi aç →" : "Open diagnosis →"; clicked => { root.open-diagnosis(); } }
+                }
+            }
+            GridLayout {
+                spacing: 8px;
+                Card {
+                    row: 0; col: 0;
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 4px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { horizontal-stretch: 1; min-width: 0px; overflow: elide; text: Lang.tr ? "En çok kaynak kullananlar (son 15 sn)" : "Top resource users (last 15 s)"; color: Theme.text; font-weight: 700; }
+                            Column { width: 56px; text: Lang.tr ? "İşlemci" : "CPU"; chosen: root.app-sort == 0; pick => { root.sort-apps(0); } }
+                            Column { width: 72px; text: Lang.tr ? "Bellek" : "Memory"; chosen: root.app-sort == 1; pick => { root.sort-apps(1); } }
+                            Column { width: 84px; text: "Disk"; chosen: root.app-sort == 2; pick => { root.sort-apps(2); } }
+                        }
+                        for a[i] in root.apps: Rectangle {
+                            height: 22px;
+                            border-radius: 4px;
+                            background: app-ta.has-hover ? Theme.hover-bg : transparent;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { horizontal-stretch: 1; min-width: 0px; text: a.name; color: Theme.text; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                                Text { width: 56px; text: a.cpu; color: Theme.text; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { width: 72px; text: a.memory; color: Theme.text; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { width: 84px; text: a.disk; color: Theme.text; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                            }
+                            app-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-app(i); } }
+                        }
+                        if root.apps.length == 0: Text { text: Lang.tr ? "Ölçülüyor…" : "Measuring…"; color: Theme.text-dim; font-size: 12px; }
+                    }
+                }
+                Card {
+                    row: root.narrow ? 1 : 0; col: root.narrow ? 0 : 1;
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 4px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { horizontal-stretch: 1; min-width: 0px; overflow: elide; text: Lang.tr ? "İnterneti kullananlar (son 15 sn)" : "Internet users (last 15 s)"; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+                            SmallButton { height: 22px; text: Lang.tr ? "UDP/QUIC ölç…" : "Measure UDP/QUIC…"; clicked => { root.count-udp(); } }
+                        }
+                        for u in root.nets: Rectangle {
+                            height: 22px;
+                            border-radius: 4px;
+                            background: net-ta.has-hover ? Theme.hover-bg : transparent;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { horizontal-stretch: 1; min-width: 0px; text: u.who; color: Theme.text; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                                Text { width: 104px; text: u.down; color: Theme.text; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { width: 104px; text: u.up; color: Theme.text; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                            }
+                            net-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-net(); } }
+                        }
+                        if root.net-note != "": Text { text: root.net-note; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+                    }
+                }
+            }
+            if root.leftovers.length > 0: Card {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    Text { text: Lang.tr ? "Kapatılmış uygulamalardan kalanlar" : "Left behind by closed applications"; color: Theme.text; font-weight: 700; }
+                    for x[i] in root.leftovers: HorizontalLayout {
+                        spacing: 8px;
+                        Text { horizontal-stretch: 1; min-width: 0px; text: x.who; color: Theme.text; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                        Text { text: x.facts; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                        SmallButton { height: 22px; text: Lang.tr ? "Ayrıntı" : "Details"; clicked => { root.open-leftover(i); } }
+                    }
+                }
+            }
+        }
+    }
+}

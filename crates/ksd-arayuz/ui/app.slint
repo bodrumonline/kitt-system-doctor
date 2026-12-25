@@ -1,0 +1,735 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Panel, StatRow, SmallButton, Scroll, Plot } from "widgets.slint";
+import { CardData, GraphSeries, CoreCell, StatLine, PathField, ProcRow, ServiceRow, StartupRow, RefreshPreset, AttribRow, MenuEntry, FindingCard, HomeTile, HomeApp, HomeNet, HomeLeftover, EffectRow, UnitLink, JobRow, FindingPart, InfoGroup, UserRow, TableRow } from "structs.slint";
+import { Sidebar } from "sidebar.slint";
+import { Performance } from "performance.slint";
+import { Processes } from "processes.slint";
+import { Services } from "services.slint";
+import { Startup } from "startup.slint";
+import { Settings } from "settings.slint";
+import { Overview } from "overview.slint";
+import { Diagnosis } from "diagnosis.slint";
+import { Sensors, Usb } from "hardware.slint";
+import { Errors } from "errors.slint";
+import { Network } from "network.slint";
+import { Jobs } from "jobs.slint";
+import { UnitPanel } from "unit.slint";
+import { AskPanel } from "ask.slint";
+
+export { Theme, Lang, Plot }
+
+export component MainWindow inherits Window {
+    title: "KITT System Doctor";
+    preferred-width: 1320px;
+    preferred-height: 820px;
+    min-width: 600px;
+    min-height: 440px;
+    background: Theme.bg;
+    property <bool> compact: root.width < 900px;
+
+    // --- Navigation; numbers as in src/ui/tab.rs ---
+    in-out property <int> tab: 5;
+    in property <bool> has-battery;
+    callback select-tab(int);
+
+    // --- Pause (freezes sampling so a moment can be inspected) ---
+    in-out property <bool> paused;
+    callback toggle-pause();
+
+    // --- Network ---
+    in property <string> net-subtitle;
+    in property <int> net-section;
+    in property <string> net-note;
+    in property <[InfoGroup]> net-left;
+    in property <[InfoGroup]> net-right;
+    in property <[TableRow]> net-programs;
+    in property <[TableRow]> net-processes;
+    in property <[TableRow]> net-udp;
+    in property <string> net-udp-note;
+    in property <[TableRow]> net-connections;
+    in property <string> net-chosen;
+    in property <bool> net-can-walk;
+    in property <bool> net-walking;
+    in property <[TableRow]> net-dns;
+    in property <bool> net-probing;
+    in property <int> net-quota;
+    in property <bool> net-testing;
+    in property <bool> net-can-adopt;
+    callback net-choose(int);
+    callback net-open-program(int);
+    callback net-open-process(int);
+    callback net-open-connection(int);
+    callback net-walk();
+    callback net-measure();
+    callback net-save-line();
+    callback net-choose-quota(int);
+    callback net-test-speed();
+    callback net-cancel-speed();
+    callback net-adopt();
+
+    // --- Performance ---
+    in property <[CardData]> perf-cards;
+    in property <string> perf-heading;
+    in property <string> perf-note;
+    in property <string> perf-detail-title;
+    in property <string> perf-detail-subtitle;
+    in property <string> perf-graph-title;
+    in property <[GraphSeries]> perf-detail-series;
+    in property <[GraphSeries]> perf-aux-series;
+    in property <string> perf-aux-title;
+    in property <[InfoGroup]> perf-groups-left;
+    in property <[InfoGroup]> perf-groups-right;
+    in property <[CoreCell]> perf-detail-cores;
+    in property <string> perf-warning;
+    in property <string> perf-users-title;
+    in property <string> perf-users-note;
+    in property <string> perf-users-first;
+    in property <string> perf-users-second;
+    in property <[UserRow]> perf-users;
+    in property <bool> perf-hover-active;
+    in property <float> perf-hover-x;
+    in property <string> perf-hover-label;
+    in property <bool> perf-attrib-active;
+    in property <[AttribRow]> perf-attrib-rows;
+    in property <bool> perf-attrib-empty;
+    callback perf-select(string);
+    callback perf-open-user(int);
+    callback perf-hovered(float);
+    callback perf-hover-cleared();
+
+    // --- Overview and diagnosis ---
+    in property <int> home-level: -1;
+    in property <string> home-headline;
+    in property <string> home-subline;
+    in property <[HomeTile]> home-tiles;
+    in property <[HomeApp]> home-apps;
+    in property <int> home-app-sort;
+    in property <[HomeNet]> home-nets;
+    in property <string> home-net-note;
+    in property <[HomeLeftover]> home-leftovers;
+    callback home-open-tile(string);
+    callback home-open-app(int);
+    callback home-open-net();
+    callback home-open-leftover(int);
+    callback home-sort(int);
+    callback home-count-udp();
+    in property <[FindingCard]> home-findings;
+    in property <string> home-more;
+    in property <int> diag-symptom;
+    in property <bool> diag-running;
+    in property <string> diag-status;
+    in property <bool> diag-detailed;
+    in property <[FindingCard]> diag-findings;
+    in property <[FindingCard]> diag-notes;
+    in property <[FindingCard]> diag-past;
+    in property <string> diag-fine;
+    in property <string> diag-unmeasured;
+    in-out property <bool> diag-options;
+    in-out property <string> diag-period;
+    in-out property <string> diag-down;
+    in-out property <string> diag-up;
+    callback diag-choose(int);
+    callback diag-start();
+    callback diag-cancel();
+    callback diag-copy();
+    callback diag-back();
+    callback diag-go(int, int);
+
+    // --- Sensors, peripherals, errors ---
+    in property <[InfoGroup]> sensor-left;
+    in property <[InfoGroup]> sensor-right;
+    in property <string> sensor-note;
+    in property <[TableRow]> usb-rows;
+    in property <string> usb-note;
+    in property <[InfoGroup]> usb-left;
+    in property <[InfoGroup]> usb-right;
+    in property <[TableRow]> usb-events;
+    in property <string> usb-events-note;
+    callback usb-reload();
+    in property <int> error-period;
+    in property <bool> error-loading;
+    in property <[TableRow]> error-rows;
+    in property <string> error-note;
+    in property <[TableRow]> error-units;
+    callback error-choose(int);
+    callback error-reload();
+    callback error-open-unit(int);
+    callback error-open-log();
+
+    // --- Approval of a change ---
+    in property <bool> ask-open;
+    in property <string> ask-title;
+    in property <string> ask-command;
+    in property <[EffectRow]> ask-effects;
+    in property <bool> ask-dangerous;
+    in property <bool> ask-agreed;
+    in property <bool> ask-ready;
+    callback ask-agree();
+    callback ask-confirm();
+    callback ask-dismiss();
+    in property <string> notice;
+    in property <bool> notice-ok;
+    callback notice-dismiss();
+
+    // --- One systemd unit ---
+    in property <bool> unit-open;
+    in property <string> unit-title;
+    in property <string> unit-subtitle;
+    in property <bool> unit-loading;
+    in property <[StatLine]> unit-stats;
+    in property <[FindingPart]> unit-relations;
+    in property <[UnitLink]> unit-links;
+    in property <string> unit-log;
+    in property <string> unit-log-title;
+    in property <bool> unit-running;
+    in property <bool> unit-can-start;
+    in property <bool> unit-can-stop;
+    in property <int> unit-autostart;
+    in property <bool> unit-can-limit;
+    in property <bool> unit-limited;
+    in-out property <string> unit-cpu-limit;
+    in-out property <string> unit-memory-limit;
+    callback unit-act(string);
+    callback unit-limit();
+    callback unit-link(string);
+    callback unit-reload();
+    callback unit-copy-log();
+    callback unit-close();
+
+    // --- Automatic jobs ---
+    in property <[JobRow]> job-rows;
+    in property <string> job-count-label;
+    in property <int> job-kind;
+    in-out property <string> job-filter;
+    callback job-reload();
+    callback job-choose(int);
+    callback job-filter-changed(string);
+    callback job-open(int);
+
+    // --- Processes ---
+    in property <[ProcRow]> proc-rows;
+    in property <string> proc-count-label;
+    in property <bool> proc-sampling;
+    in-out property <string> proc-filter;
+    in property <int> proc-sort-key;
+    in property <bool> proc-sort-desc;
+    in property <int> proc-selected-pid: -1;
+    in property <string> proc-selected-group;
+    in property <int> proc-selected-count;
+    in property <string> proc-suspend-label;
+    in property <string> proc-cpu-header;
+    in property <string> proc-mem-header;
+    callback proc-filter-changed(string);
+    callback proc-sort(int);
+    callback proc-row-clicked(int);
+    callback proc-toggle-group(string);
+    callback proc-end-task();
+    callback proc-force-kill();
+    callback proc-suspend-resume();
+    callback proc-properties();
+    callback proc-open-location();
+    callback proc-copy-pid();
+    callback proc-end-all();
+    callback proc-force-kill-all();
+    callback proc-group-properties();
+    in property <bool> proc-tree;
+    callback proc-tree-toggled();
+
+    // --- Services ---
+    in property <[ServiceRow]> svc-rows;
+    in property <string> svc-count-label;
+    in property <int> svc-sort-key;
+    callback svc-sort(int);
+    in property <bool> svc-running-only;
+    in-out property <string> svc-filter;
+    callback svc-reload();
+    callback svc-running-only-toggled();
+    callback svc-filter-changed(string);
+    callback svc-action(int, string);
+    callback svc-properties(int);
+
+    // --- Startup ---
+    in property <[StartupRow]> start-normal;
+    in property <[StartupRow]> start-critical;
+    in-out property <string> start-filter;
+    callback start-reload();
+    callback start-filter-changed(string);
+    callback start-toggle(int, bool);
+    callback start-properties(int);
+    callback start-open-desktop(int);
+
+    // --- Settings ---
+    in property <[RefreshPreset]> set-presets;
+    in property <int> set-refresh-ms;
+    in property <string> set-refresh-label;
+    in property <bool> set-attribution-enabled;
+    in property <string> set-attribution-status;
+    in property <bool> set-gpu-enabled;
+    in property <string> set-gpu-status;
+    in property <int> set-ui-scale;
+    in property <string> set-version;
+    in property <string> set-build;
+    in property <int> set-theme-index;
+    in property <int> set-language;
+    callback cfg-language-changed(int);
+    callback cfg-set-refresh(int);
+    callback cfg-attribution-toggled(bool);
+    callback cfg-gpu-toggled(bool);
+    callback cfg-theme-changed(int);
+    callback cfg-set-ui-scale(int);
+
+    // --- Properties modal (generic: process / service / startup) ---
+    in-out property <bool> prop-open;
+    in property <string> prop-title;
+    in property <[StatLine]> prop-stats;
+    in property <[PathField]> prop-paths;
+    in property <string> prop-free-label;
+    in property <string> prop-free-text;
+    in property <bool> prop-can-reload;
+    in property <string> prop-origin;
+    in property <string> prop-unit;
+    callback prop-open-unit();
+    callback prop-close();
+    callback prop-reload();
+    callback open-path(string, bool);
+
+    // --- Right-click context menu (generic across tabs) ---
+    in property <bool> ctx-open;
+    in property <length> ctx-x;
+    in property <length> ctx-y;
+    in property <[MenuEntry]> ctx-items;
+    callback proc-row-context(int, length, length);
+    callback svc-row-context(int, length, length);
+    callback start-row-context(int, length, length);
+    callback ctx-activate(int);
+    callback ctx-dismiss();
+
+    // Manual placement (not a HorizontalLayout) so the sidebar width depending
+    // on `compact` (derived from window width) can't form a layout-info cycle.
+    sidebar := Sidebar {
+        x: 0;
+        y: 0;
+        width: root.compact ? 56px : 226px;
+        height: root.height;
+        tab: root.tab;
+        compact: root.compact;
+        has-battery: root.has-battery;
+        select(t) => { root.select-tab(t); }
+    }
+    Rectangle {
+        x: sidebar.width;
+        y: 0;
+        width: root.width - sidebar.width;
+        height: root.height;
+        background: Theme.bg;
+        content := Rectangle {
+            x: 20px;
+            y: 20px;
+            width: parent.width - 40px;
+            height: parent.height - 40px;
+
+                if root.tab == 0: Processes {
+                    rows: root.proc-rows;
+                    count-label: root.proc-count-label;
+                    sampling: root.proc-sampling;
+                    filter <=> root.proc-filter;
+                    sort-key: root.proc-sort-key;
+                    sort-desc: root.proc-sort-desc;
+                    selected-pid: root.proc-selected-pid;
+                    selected-group: root.proc-selected-group;
+                    selected-count: root.proc-selected-count;
+                    suspend-label: root.proc-suspend-label;
+                    cpu-header: root.proc-cpu-header;
+                    mem-header: root.proc-mem-header;
+                    filter-changed(t) => { root.proc-filter-changed(t); }
+                    sort(k) => { root.proc-sort(k); }
+                    row-clicked(i) => { root.proc-row-clicked(i); }
+                    row-context(i, x, y) => { root.proc-row-context(i, x, y); }
+                    toggle-group(g) => { root.proc-toggle-group(g); }
+                    end-task => { root.proc-end-task(); }
+                    force-kill => { root.proc-force-kill(); }
+                    suspend-resume => { root.proc-suspend-resume(); }
+                    properties => { root.proc-properties(); }
+                    open-location => { root.proc-open-location(); }
+                    copy-pid => { root.proc-copy-pid(); }
+                    end-all => { root.proc-end-all(); }
+                    force-kill-all => { root.proc-force-kill-all(); }
+                    group-properties => { root.proc-group-properties(); }
+                    tree: root.proc-tree;
+                    tree-toggled => { root.proc-tree-toggled(); }
+                }
+
+                if root.tab == 1 || (root.tab >= 7 && root.tab <= 9) || root.tab == 15: Performance {
+                    heading: root.perf-heading;
+                    note: root.perf-note;
+                    cards: root.perf-cards;
+                    paused: root.paused;
+                    detail-title: root.perf-detail-title;
+                    detail-subtitle: root.perf-detail-subtitle;
+                    graph-title: root.perf-graph-title;
+                    detail-series: root.perf-detail-series;
+                    aux-series: root.perf-aux-series;
+                    aux-title: root.perf-aux-title;
+                    groups-left: root.perf-groups-left;
+                    groups-right: root.perf-groups-right;
+                    detail-cores: root.perf-detail-cores;
+                    warning: root.perf-warning;
+                    users-title: root.perf-users-title;
+                    users-note: root.perf-users-note;
+                    users-first: root.perf-users-first;
+                    users-second: root.perf-users-second;
+                    users: root.perf-users;
+                    hover-active: root.perf-hover-active;
+                    hover-x: root.perf-hover-x;
+                    hover-label: root.perf-hover-label;
+                    attrib-active: root.perf-attrib-active;
+                    attrib-rows: root.perf-attrib-rows;
+                    attrib-empty: root.perf-attrib-empty;
+                    select(id) => { root.perf-select(id); }
+                    toggle-pause => { root.toggle-pause(); }
+                    hovered(x) => { root.perf-hovered(x); }
+                    hover-cleared => { root.perf-hover-cleared(); }
+                    open-user(pid) => { root.perf-open-user(pid); }
+                }
+
+                if root.tab == 10: Network {
+                    subtitle: root.net-subtitle;
+                    paused: root.paused;
+                    section: root.net-section;
+                    note: root.net-note;
+                    left: root.net-left;
+                    right: root.net-right;
+                    cards: root.perf-cards;
+                    graph-title: root.perf-graph-title;
+                    detail-series: root.perf-detail-series;
+                    aux-series: root.perf-aux-series;
+                    aux-title: root.perf-aux-title;
+                    hover-active: root.perf-hover-active;
+                    hover-x: root.perf-hover-x;
+                    hover-label: root.perf-hover-label;
+                    attrib-active: root.perf-attrib-active;
+                    attrib-rows: root.perf-attrib-rows;
+                    attrib-empty: root.perf-attrib-empty;
+                    programs: root.net-programs;
+                    processes: root.net-processes;
+                    udp: root.net-udp;
+                    udp-note: root.net-udp-note;
+                    connections: root.net-connections;
+                    chosen: root.net-chosen;
+                    can-walk: root.net-can-walk;
+                    walking: root.net-walking;
+                    dns: root.net-dns;
+                    probing: root.net-probing;
+                    down <=> root.diag-down;
+                    up <=> root.diag-up;
+                    quota: root.net-quota;
+                    testing: root.net-testing;
+                    can-adopt: root.net-can-adopt;
+                    choose(i) => { root.net-choose(i); }
+                    toggle-pause => { root.toggle-pause(); }
+                    select(id) => { root.perf-select(id); }
+                    hovered(x) => { root.perf-hovered(x); }
+                    hover-cleared => { root.perf-hover-cleared(); }
+                    open-program(i) => { root.net-open-program(i); }
+                    open-process(i) => { root.net-open-process(i); }
+                    count-udp => { root.home-count-udp(); }
+                    open-connection(i) => { root.net-open-connection(i); }
+                    walk => { root.net-walk(); }
+                    measure => { root.net-measure(); }
+                    save-line => { root.net-save-line(); }
+                    choose-quota(i) => { root.net-choose-quota(i); }
+                    test-speed => { root.net-test-speed(); }
+                    cancel-speed => { root.net-cancel-speed(); }
+                    adopt => { root.net-adopt(); }
+                }
+
+                if root.tab == 11: Sensors { left: root.sensor-left; right: root.sensor-right; note: root.sensor-note; }
+
+                if root.tab == 12: Usb {
+                    devices: root.usb-rows;
+                    note: root.usb-note;
+                    left: root.usb-left;
+                    right: root.usb-right;
+                    events: root.usb-events;
+                    events-note: root.usb-events-note;
+                    reload => { root.usb-reload(); }
+                }
+
+                if root.tab == 14: Errors {
+                    period: root.error-period;
+                    loading: root.error-loading;
+                    rows: root.error-rows;
+                    note: root.error-note;
+                    units: root.error-units;
+                    choose(i) => { root.error-choose(i); }
+                    reload => { root.error-reload(); }
+                    open-unit(i) => { root.error-open-unit(i); }
+                    open-log => { root.error-open-log(); }
+                }
+
+                if root.tab == 2: Startup {
+                    normal: root.start-normal;
+                    critical: root.start-critical;
+                    filter <=> root.start-filter;
+                    reload => { root.start-reload(); }
+                    filter-changed(t) => { root.start-filter-changed(t); }
+                    toggle(i, e) => { root.start-toggle(i, e); }
+                    properties(i) => { root.start-properties(i); }
+                    open-desktop(i) => { root.start-open-desktop(i); }
+                    row-context(i, x, y) => { root.start-row-context(i, x, y); }
+                }
+
+                if root.tab == 3: Services {
+                    rows: root.svc-rows;
+                    count-label: root.svc-count-label;
+                    sort-key: root.svc-sort-key;
+                    sort(k) => { root.svc-sort(k); }
+                    running-only: root.svc-running-only;
+                    filter <=> root.svc-filter;
+                    reload => { root.svc-reload(); }
+                    running-only-toggled => { root.svc-running-only-toggled(); }
+                    filter-changed(t) => { root.svc-filter-changed(t); }
+                    action(i, a) => { root.svc-action(i, a); }
+                    properties(i) => { root.svc-properties(i); }
+                    row-context(i, x, y) => { root.svc-row-context(i, x, y); }
+                }
+
+                if root.tab == 5: Overview {
+                    level: root.home-level;
+                    headline: root.home-headline;
+                    subline: root.home-subline;
+                    tiles: root.home-tiles;
+                    apps: root.home-apps;
+                    app-sort: root.home-app-sort;
+                    nets: root.home-nets;
+                    net-note: root.home-net-note;
+                    leftovers: root.home-leftovers;
+                    findings: root.home-findings;
+                    more: root.home-more;
+                    go(f, p) => { root.diag-go(f, p); }
+                    open-diagnosis => { root.select-tab(13); }
+                    open-tile(id) => { root.home-open-tile(id); }
+                    open-app(i) => { root.home-open-app(i); }
+                    open-net => { root.home-open-net(); }
+                    open-leftover(i) => { root.home-open-leftover(i); }
+                    sort-apps(k) => { root.home-sort(k); }
+                    count-udp => { root.home-count-udp(); }
+                }
+
+                if root.tab == 13: Diagnosis {
+                    level: root.home-level;
+                    headline: root.home-headline;
+                    subline: root.home-subline;
+                    symptom: root.diag-symptom;
+                    running: root.diag-running;
+                    status: root.diag-status;
+                    detailed: root.diag-detailed;
+                    findings: root.diag-findings;
+                    notes: root.diag-notes;
+                    past: root.diag-past;
+                    fine: root.diag-fine;
+                    unmeasured: root.diag-unmeasured;
+                    options <=> root.diag-options;
+                    period <=> root.diag-period;
+                    down <=> root.diag-down;
+                    up <=> root.diag-up;
+                    choose(i) => { root.diag-choose(i); }
+                    begin => { root.diag-start(); }
+                    cancel => { root.diag-cancel(); }
+                    copy => { root.diag-copy(); }
+                    back => { root.diag-back(); }
+                    go(f, p) => { root.diag-go(f, p); }
+                }
+
+                if root.tab == 6: Jobs {
+                    rows: root.job-rows;
+                    count-label: root.job-count-label;
+                    kind: root.job-kind;
+                    filter <=> root.job-filter;
+                    reload => { root.job-reload(); }
+                    choose(k) => { root.job-choose(k); }
+                    filter-changed(t) => { root.job-filter-changed(t); }
+                    open(i) => { root.job-open(i); }
+                }
+
+                if root.tab == 4: Settings {
+                    presets: root.set-presets;
+                    refresh-ms: root.set-refresh-ms;
+                    refresh-label: root.set-refresh-label;
+                    attribution-enabled: root.set-attribution-enabled;
+                    attribution-status: root.set-attribution-status;
+                    gpu-enabled: root.set-gpu-enabled;
+                    gpu-status: root.set-gpu-status;
+                    ui-scale: root.set-ui-scale;
+                    version: root.set-version;
+                    build: root.set-build;
+                    theme-index: root.set-theme-index;
+                    language: root.set-language;
+                    language-changed(i) => { root.cfg-language-changed(i); }
+                    set-refresh(ms) => { root.cfg-set-refresh(ms); }
+                    attribution-toggled(e) => { root.cfg-attribution-toggled(e); }
+                    gpu-toggled(e) => { root.cfg-gpu-toggled(e); }
+                    theme-changed(i) => { root.cfg-theme-changed(i); }
+                    set-ui-scale(v) => { root.cfg-set-ui-scale(v); }
+                }
+            }
+        }
+    // --- Properties modal overlay ---
+    if root.prop-open: Rectangle {
+        background: #00000099;
+        TouchArea { clicked => { root.prop-close(); } }
+        Card {
+            width: Math.min(560px, root.width - 80px);
+            height: Math.min(640px, root.height - 80px);
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+            // Swallow clicks so the backdrop close doesn't fire when interacting.
+            TouchArea {}
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    Text { text: root.prop-title; font-size: 16px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                    if root.prop-can-reload: SmallButton { text: "⟳"; clicked => { root.prop-reload(); } }
+                    SmallButton { text: "✕"; clicked => { root.prop-close(); } }
+                }
+                Scroll {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        // Pack at the top at natural sizes; without this the default
+                        // `stretch` balloons the flexible rows to fill the tall card.
+                        alignment: start;
+                        spacing: 1px;
+                        for s in root.prop-stats: Rectangle {
+                            height: s.separator ? 9px : 20px;
+                            if s.separator: Rectangle { y: 4px; height: 1px; width: 100%; background: Theme.text-dim.with-alpha(0.18); }
+                            if !s.separator: StatRow { label: s.label; value: s.value; width: 100%; }
+                        }
+                        if root.prop-origin != "": Text { text: Lang.tr ? "Kim başlattı?" : "Who started it?"; color: Theme.text-dim; font-size: 12px; }
+                        if root.prop-origin != "": Text { text: root.prop-origin; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                        if root.prop-unit != "": HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            padding-bottom: 6px;
+                            SmallButton { text: root.prop-unit + " →"; clicked => { root.prop-open-unit(); } }
+                        }
+                        // Tight label line, then the path + a compact Open button.
+                        for p in root.prop-paths: VerticalLayout {
+                            spacing: 0px;
+                            Text { text: p.label; color: Theme.text-dim; font-size: 12px; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: p.path; color: Theme.text; font-size: 12px; horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap; }
+                                SmallButton { text: Lang.tr ? "Aç" : "Open"; height: 20px; clicked => { root.open-path(p.path, p.open-parent); } }
+                            }
+                        }
+                        if root.prop-free-label != "": Text { text: root.prop-free-label; color: Theme.text-dim; font-size: 12px; }
+                        if root.prop-free-text != "": Text { text: root.prop-free-text; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.unit-open: UnitPanel {
+        title: root.unit-title;
+        subtitle: root.unit-subtitle;
+        loading: root.unit-loading;
+        stats: root.unit-stats;
+        relations: root.unit-relations;
+        links: root.unit-links;
+        log: root.unit-log;
+        log-title: root.unit-log-title;
+        running: root.unit-running;
+        can-start: root.unit-can-start;
+        can-stop: root.unit-can-stop;
+        autostart: root.unit-autostart;
+        can-limit: root.unit-can-limit;
+        limited: root.unit-limited;
+        cpu-limit <=> root.unit-cpu-limit;
+        memory-limit <=> root.unit-memory-limit;
+        act(a) => { root.unit-act(a); }
+        limit => { root.unit-limit(); }
+        open-link(n) => { root.unit-link(n); }
+        reload => { root.unit-reload(); }
+        copy-log => { root.unit-copy-log(); }
+        close => { root.unit-close(); }
+    }
+
+    if root.ask-open: AskPanel {
+        title: root.ask-title;
+        command: root.ask-command;
+        effects: root.ask-effects;
+        dangerous: root.ask-dangerous;
+        agreed: root.ask-agreed;
+        ready: root.ask-ready;
+        agree => { root.ask-agree(); }
+        confirm => { root.ask-confirm(); }
+        dismiss => { root.ask-dismiss(); }
+    }
+
+    // Outcome of the last change, on every page.
+    if root.notice != "": Rectangle {
+        width: Math.min(notice-row.preferred-width, root.width - 80px);
+        height: 40px;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 24px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: root.notice-ok ? Theme.ok : Theme.err;
+        background: Theme.card-bg;
+        TouchArea {}
+        notice-row := HorizontalLayout {
+            padding: 6px;
+            padding-left: 14px;
+            spacing: 12px;
+            Text { text: root.notice; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            SmallButton { text: "✕"; clicked => { root.notice-dismiss(); } }
+        }
+    }
+
+    // --- Right-click context menu overlay ---
+    if root.ctx-open: Rectangle {
+        // Full-window catcher: any press outside the menu dismisses it.
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { root.ctx-dismiss(); }
+            }
+        }
+        Rectangle {
+            width: 220px;
+            height: popup-col.preferred-height;
+            x: Math.min(root.ctx-x, root.width - self.width - 6px);
+            y: Math.min(root.ctx-y, root.height - self.height - 6px);
+            background: Theme.card-bg;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.divider;
+            // Swallow clicks inside so the catcher above doesn't dismiss first.
+            TouchArea {}
+            popup-col := VerticalLayout {
+                padding: 4px;
+                for it in root.ctx-items: Rectangle {
+                    height: it.separator ? 9px : 26px;
+                    border-radius: 4px;
+                    background: !it.separator && it.enabled && mi-ta.has-hover ? Theme.hover-bg : transparent;
+                    if it.separator: Rectangle { y: 4px; height: 1px; width: 100%; background: Theme.divider; }
+                    if !it.separator: Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        text: it.label;
+                        color: it.enabled ? Theme.text : Theme.text-dim;
+                        vertical-alignment: center;
+                        height: 100%;
+                        overflow: elide;
+                    }
+                    mi-ta := TouchArea {
+                        enabled: !it.separator && it.enabled;
+                        mouse-cursor: pointer;
+                        clicked => { root.ctx-activate(it.action); root.ctx-dismiss(); }
+                    }
+                }
+            }
+        }
+    }
+}

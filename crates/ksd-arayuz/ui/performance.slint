@@ -1,0 +1,252 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Panel, Scroll, Sparkline, Graph, Toggle } from "widgets.slint";
+import { PageHeader, Groups, UserTable, PauseButton } from "parts.slint";
+import { CardData, GraphSeries, CoreCell, InfoGroup, UserRow, AttribRow } from "structs.slint";
+
+component PerfCard inherits Card {
+    in property <CardData> data;
+    callback clicked();
+    background: data.selected ? Theme.selection-bg : Theme.card-bg;
+    height: 84px;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 6px;
+            // Elided: a long device name must not widen the column.
+            Text { text: data.title; color: Theme.text; font-weight: 700; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+            if data.temp != "": Text { text: data.temp; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+            Text { text: data.value; color: data.color; font-weight: 700; font-size: 15px; }
+        }
+        Text { text: data.subtitle; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+        Sparkline {
+            vertical-stretch: 1;
+            values: data.values;
+            line-color: data.color;
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// The last 60 samples of one device, with a readout under the pointer.
+export component LiveGraph inherits Card {
+    in property <string> graph-title;
+    in property <[GraphSeries]> detail-series;
+    in property <[GraphSeries]> aux-series;
+    in property <string> aux-title;
+    in property <bool> hover-active;
+    in property <float> hover-x;            // 0..1 across the graph
+    in property <string> hover-label;       // time + per-series values
+    in property <bool> attrib-active;
+    in property <[AttribRow]> attrib-rows;
+    in property <bool> attrib-empty;
+    callback hovered(float);
+    callback hover-cleared();
+
+    VerticalLayout {
+        padding: 12px; spacing: 6px;
+        Text { text: root.graph-title; color: Theme.text-dim; font-size: 12px; }
+        graph-box := Rectangle {
+            height: 180px;
+            Graph { series: root.detail-series; width: 100%; height: 100%; }
+            // Hover crosshair + readout.
+            if root.hover-active: Rectangle {
+                x: root.hover-x * parent.width;
+                width: 1px; height: 100%;
+                background: Theme.text-dim;
+            }
+            if root.hover-active: Text {
+                x: root.hover-x > 0.5 ? 4px : parent.width - self.width - 4px;
+                y: 4px;
+                text: root.hover-label;
+                color: Theme.text;
+                font-weight: 700;
+                horizontal-alignment: root.hover-x > 0.5 ? left : right;
+            }
+            hover-ta := TouchArea {
+                mouse-cursor: crosshair;
+                // Track the pointer on plain hover (no press). `moved` only
+                // fires while a button is held, so react to mouse-x instead.
+                changed mouse-x => { root.hovered(self.mouse-x / graph-box.width); }
+                changed has-hover => { if (!self.has-hover) { root.hover-cleared(); } }
+            }
+        }
+
+        if root.aux-series.length > 0: Text { text: root.aux-title; color: Theme.text; }
+        if root.aux-series.length > 0: aux-box := Rectangle {
+            height: 120px;
+            Graph { series: root.aux-series; width: 100%; height: 100%; }
+            // Same crosshair as the usage graph (the readout stays up there).
+            if root.hover-active: Rectangle {
+                x: root.hover-x * parent.width;
+                width: 1px; height: 100%;
+                background: Theme.text-dim;
+            }
+            TouchArea {
+                mouse-cursor: crosshair;
+                changed mouse-x => { root.hovered(self.mouse-x / aux-box.width); }
+                changed has-hover => { if (!self.has-hover) { root.hover-cleared(); } }
+            }
+        }
+
+        if root.attrib-active: Panel {
+            // Fixed height (header + up to TOP_N=5 rows) so moving
+            // the cursor doesn't shift everything below it.
+            height: 138px;
+            clip: true;
+            VerticalLayout {
+                padding: 10px; spacing: 4px;
+                if !root.hover-active: Text {
+                    text: Lang.tr ? "O anda en yoğun süreçleri görmek için grafiğin üzerine gelin." : "Hover the graph to see which processes were busiest at that moment.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                if root.hover-active && root.attrib-empty: Text {
+                    text: Lang.tr ? "Bu noktada ölçülebilir süreç etkinliği yok." : "No measurable process activity at this point.";
+                    color: Theme.text-dim; font-size: 11px;
+                }
+                if root.hover-active && !root.attrib-empty: Text {
+                    text: Lang.tr ? "İmleçteki en yoğun süreçler" : "Top processes at cursor"; font-weight: 700; font-size: 11px; color: Theme.text;
+                }
+                if root.hover-active && !root.attrib-empty: VerticalLayout {
+                    spacing: 2px;
+                    for a in root.attrib-rows: HorizontalLayout {
+                        Text { text: a.name; color: Theme.text; }
+                        Text { text: " (" + a.pid + ")"; color: Theme.text-dim; font-size: 11px; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: a.value; color: Theme.accent; font-weight: 700; }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+
+    }
+}
+
+// Page of one kind of hardware: every device of it on the left when there are
+// several, the chosen one on the right.
+export component Performance inherits VerticalLayout {
+    in property <string> heading;
+    in property <string> note;
+    in property <[CardData]> cards;
+    in property <bool> paused;
+    in property <string> detail-title;
+    in property <string> detail-subtitle;
+    in property <string> graph-title;
+    in property <[GraphSeries]> detail-series;
+    in property <[GraphSeries]> aux-series;
+    in property <string> aux-title;
+    in property <[InfoGroup]> groups-left;
+    in property <[InfoGroup]> groups-right;
+    in property <[CoreCell]> detail-cores;
+    in property <string> warning;
+    in property <string> users-title;
+    in property <string> users-note;
+    in property <string> users-first;
+    in property <string> users-second;
+    in property <[UserRow]> users;
+    in property <bool> hover-active;
+    in property <float> hover-x;
+    in property <string> hover-label;
+    in property <bool> attrib-active;
+    in property <[AttribRow]> attrib-rows;
+    in property <bool> attrib-empty;
+
+    callback select(string);
+    callback toggle-pause();
+    callback hovered(float);
+    callback hover-cleared();
+    callback open-user(int);
+
+    property <bool> several: root.cards.length > 1;
+    property <bool> narrow: root.width < 760px;
+    spacing: 10px;
+
+    PageHeader {
+        title: root.heading;
+        subtitle: root.note;
+        PauseButton { paused: root.paused; clicked => { root.toggle-pause(); } }
+    }
+    if root.several && root.narrow: HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        for c in root.cards: Toggle { text: c.title + "  " + c.value; checked: c.selected; toggled => { root.select(c.id); } }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        if root.several && !root.narrow: Scroll {
+            width: 250px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 6px;
+                // Room for the scrollbar.
+                padding-right: 12px;
+                for c in root.cards: PerfCard { data: c; clicked => { root.select(c.id); } }
+            }
+        }
+        Scroll {
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                padding-right: 12px;
+                Text { text: root.detail-title; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                if root.detail-subtitle != "": Text { text: root.detail-subtitle; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+                if root.warning != "": Rectangle {
+                    background: Theme.warn.with-alpha(0.11); border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        Text { text: root.warning; color: Theme.warn; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+                LiveGraph {
+                    graph-title: root.graph-title;
+                    detail-series: root.detail-series;
+                    aux-series: root.aux-series;
+                    aux-title: root.aux-title;
+                    hover-active: root.hover-active;
+                    hover-x: root.hover-x;
+                    hover-label: root.hover-label;
+                    attrib-active: root.attrib-active;
+                    attrib-rows: root.attrib-rows;
+                    attrib-empty: root.attrib-empty;
+                    hovered(x) => { root.hovered(x); }
+                    hover-cleared => { root.hover-cleared(); }
+                }
+                Groups { left: root.groups-left; right: root.groups-right; narrow: root.narrow; }
+                if root.detail-cores.length > 0: Card {
+                    VerticalLayout {
+                        padding: 12px; spacing: 6px;
+                        Text { text: Lang.tr ? "Çekirdek başına yük ve frekans" : "Load and clock per core"; color: Theme.text; font-weight: 700; }
+                        grid := Rectangle {
+                            property <int> columns: root.narrow ? 2 : 4;
+                            property <length> gap: 10px;
+                            property <length> cellw: (self.width - (self.columns - 1) * self.gap) / self.columns;
+                            property <length> cellh: 34px;
+                            height: Math.ceil(root.detail-cores.length / self.columns) * (self.cellh + 4px);
+                            for cell[i] in root.detail-cores: Rectangle {
+                                x: Math.mod(i, grid.columns) * (grid.cellw + grid.gap);
+                                y: Math.floor(i / grid.columns) * (grid.cellh + 4px);
+                                width: grid.cellw;
+                                height: grid.cellh;
+                                Text { x: 0; y: 2px; text: cell.label; font-size: 11px; color: Theme.text-dim; }
+                                Text { x: parent.width - self.width; y: 2px; text: cell.value + "  " + cell.detail; font-size: 11px; color: Theme.text; }
+                                Rectangle {
+                                    x: 0; y: 21px; width: parent.width; height: 5px; border-radius: 2px; background: Theme.active-bg;
+                                    Rectangle { x: 0; height: 100%; width: parent.width * cell.share; border-radius: 2px; background: Theme.graph-cpu; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.users-title != "": UserTable {
+                    title: root.users-title;
+                    note: root.users-note;
+                    first: root.users-first;
+                    second: root.users-second;
+                    rows: root.users;
+                    open(pid) => { root.open-user(pid); }
+                }
+            }
+        }
+    }
+}

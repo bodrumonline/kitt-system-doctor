@@ -1,0 +1,114 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, SmallButton, Scroll, StatRow, SearchBox } from "widgets.slint";
+import { MainButton } from "ask.slint";
+import { StatLine, FindingPart, UnitLink } from "structs.slint";
+
+// Everything about one systemd unit, with the actions it allows.
+export component UnitPanel inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> loading;
+    in property <[StatLine]> stats;
+    in property <[FindingPart]> relations;
+    in property <[UnitLink]> links;
+    in property <string> log;
+    in property <string> log-title;
+    in property <bool> running;
+    in property <bool> can-start;
+    in property <bool> can-stop;
+    // 0 not applicable, 1 on, 2 off.
+    in property <int> autostart;
+    in property <bool> can-limit;
+    in property <bool> limited;
+    in-out property <string> cpu-limit;
+    in-out property <string> memory-limit;
+    callback act(string);
+    callback limit();
+    callback open-link(string);
+    callback reload();
+    callback copy-log();
+    callback close();
+    background: #00000099;
+    TouchArea { clicked => { root.close(); } }
+    Card {
+        width: Math.min(760px, root.width - 60px);
+        height: root.height - 60px;
+        x: (root.width - self.width) / 2;
+        y: 30px;
+        TouchArea {}
+        VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: root.title; font-size: 16px; font-weight: 700; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                SmallButton { text: "⟳"; clicked => { root.reload(); } }
+                SmallButton { text: "✕"; clicked => { root.close(); } }
+            }
+            Text { text: root.loading ? (Lang.tr ? "Okunuyor…" : "Reading…") : root.subtitle; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+            if !root.loading: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if !root.running: SmallButton { text: Lang.tr ? "Başlat" : "Start"; enabled: root.can-start; clicked => { root.act("start"); } }
+                if root.running: SmallButton { text: Lang.tr ? "Durdur" : "Stop"; enabled: root.can-stop; clicked => { root.act("stop"); } }
+                if root.running: SmallButton { text: Lang.tr ? "Yeniden başlat" : "Restart"; enabled: root.can-stop && root.can-start; clicked => { root.act("restart"); } }
+                if root.autostart == 1: SmallButton { text: Lang.tr ? "Otomatik başlatmayı kapat" : "Turn off automatic start"; clicked => { root.act("disable"); } }
+                if root.autostart == 2: SmallButton { text: Lang.tr ? "Otomatik başlatmayı aç" : "Turn on automatic start"; clicked => { root.act("enable"); } }
+            }
+            if !root.loading: Scroll {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 12px;
+                    padding-right: 14px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        for s in root.stats: StatRow { height: 20px; label: s.label; value: s.value; }
+                    }
+                    if root.can-limit: VerticalLayout {
+                        spacing: 6px;
+                        Text { text: Lang.tr ? "Kaynak sınırı" : "Resource limit"; color: Theme.text; font-weight: 700; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text { text: Lang.tr ? "İşlemci, tek çekirdeğin yüzdesi" : "Processor, percent of one core"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            SearchBox { width: 70px; placeholder: "50"; text <=> root.cpu-limit; }
+                            Text { text: Lang.tr ? "Bellek (MB)" : "Memory (MB)"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            SearchBox { width: 80px; placeholder: "1024"; text <=> root.memory-limit; }
+                            SmallButton { height: 28px; text: Lang.tr ? "Uygula" : "Apply"; clicked => { root.limit(); } }
+                            if root.limited: SmallButton { height: 28px; text: Lang.tr ? "Sınırı kaldır" : "Remove limit"; clicked => { root.act("unlimit"); } }
+                        }
+                    }
+                    if root.links.length > 0: VerticalLayout {
+                        spacing: 6px;
+                        Text { text: Lang.tr ? "Otomatik başlatanlar ve başlattıkları" : "Started by and starts"; color: Theme.text; font-weight: 700; }
+                        for l in root.links: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text { width: 110px; text: l.label; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            SmallButton { text: l.name; clicked => { root.open-link(l.name); } }
+                        }
+                    }
+                    if root.relations.length > 0: VerticalLayout {
+                        spacing: 6px;
+                        Text { text: Lang.tr ? "Bağımlılıklar" : "Dependencies"; color: Theme.text; font-weight: 700; }
+                        for p in root.relations: HorizontalLayout {
+                            spacing: 8px;
+                            Text { width: 150px; text: p.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+                            Text { text: p.text; color: Theme.text; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Text { text: root.log-title; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.log != "": SmallButton { text: Lang.tr ? "Kayıtları kopyala" : "Copy records"; clicked => { root.copy-log(); } }
+                        }
+                        if root.log != "": Text { text: root.log; color: Theme.text; font-size: 11px; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}

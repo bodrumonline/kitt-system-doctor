@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: KITT System Doctor
+Comment: Forked from rproc by Trystan Sarrade. The crates linked into the
+ programs, their licenses and copyright notices are listed in
+ THIRD-PARTY-LICENSES.txt.gz next to this file.
+
+Files: *
+Copyright: 2026 Trystan Sarrade
+           2026 KITT System Doctor contributors
+License: MIT
+
+Files: usr/bin/ksd
+Copyright: 2015 Google LLC
+License: OFL-1.1
+Comment: Only the letter shapes of Noto Sans that the window draws are part of
+ the program; the font itself is not shipped.
+
+License: MIT
+@MIT@
+
+License: OFL-1.1
+@OFL@

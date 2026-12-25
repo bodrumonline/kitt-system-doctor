@@ -22,5 +22,3 @@ Thumbs.db
 /.claude/*
 !/.claude/skills/
 /build/
-/rproc-*.AppImage
-/rproc-*.flatpak

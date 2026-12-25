@@ -1,181 +1,103 @@
-<div align="center">
+# KITT System Doctor
 
-# rproc
+[Türkçe](README.tr.md)
 
-**A resource & process monitor for Linux, inspired by the Windows 11 Task Manager.**
+Why is this computer slow? KITT System Doctor measures a Linux machine and
+answers with the cause, the program responsible, the evidence and how certain
+it is. What could not be measured is said, never shown as zero.
 
-Built in Rust with [`Slint`](https://slint.dev)
+It is **free forever**: every feature, no advertising, no subscription, no
+account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
-[![CI](https://github.com/Trystan-SA/rproc/actions/workflows/ci.yml/badge.svg)](https://github.com/Trystan-SA/rproc/actions/workflows/ci.yml)
-[![Release](https://github.com/Trystan-SA/rproc/actions/workflows/release.yml/badge.svg)](https://github.com/Trystan-SA/rproc/actions/workflows/release.yml)
-[![Latest release](https://img.shields.io/github/v/release/Trystan-SA/rproc?sort=semver)](https://github.com/Trystan-SA/rproc/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#license)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)
+> Not released yet. Version 0.1.0 is a test build.
 
-<img src="img/capture1.png" alt="Performance view" width="900">
+## What it does
 
-</div>
+- **Smart diagnosis.** Names bottlenecks of processor, memory, disk, graphics
+  card, Wi-Fi, DNS, router, internet line and remote server, and tells what is
+  going on now from what the system log recorded earlier.
+- **Network centre.** Traffic by program, service and protocol, remote
+  addresses, delay, loss, route, Wi-Fi, VPN, and a speed test on request.
+- **Hardware pages.** Processor, memory, every graphics card, every disk with
+  its health, sensors, fans, batteries, USB and peripherals.
+- **Software pages.** Processes, services, startup applications, automatic jobs
+  and system errors.
+- **Command line.** `ksd-cli` prints the same measurements and the diagnosis.
 
-## Features
+Turkish and English.
 
-- **Processes**: CPU, memory, disk I/O, threads and status, with app icons from the freedesktop icon theme. Sort, filter and kill.
-- **Performance**: live charts for CPU (global + per-core), memory, disks, network and GPU (NVIDIA / AMD / Intel).
-- **Per-process graph attribution** *(opt-in)*: hover a point on a Performance graph to see the top 5 processes behind that sample (CPU, RAM, disk and GPU). Off by default; enable it in Settings.
-- **Startup**: XDG autostart entries and enabled systemd units.
-- **Services**: systemctl system and user units.
-- **Settings**: adjustable refresh rate, GPU monitoring toggle (off avoids loading NVML/CUDA, ~20 MB), background-history toggle and the per-process attribution toggle.
+## What it does not do
 
-### RAM Usage
+- No service stays behind; nothing runs once the window is closed.
+- Nothing is sent anywhere. Delay, route and speed tests run only when you
+  start them.
+- Nothing is changed on its own. Every action first shows its effects and the
+  exact command and waits for approval.
+- The window never runs as administrator.
 
-rproc is far more memory-frugal than most monitors with similar features. The
-Slint software renderer needs no OpenGL driver or texture atlas, GPU monitoring
-is an opt-out toggle (NVML/CUDA cost ~20 MB), and the background daemon is off
-by default.
+## Install on Debian, Ubuntu, Linux Mint, Pop!_OS
 
-| Solution | RAM |
-| ------------- | ------------- |
-| rproc (GPU off) | ~25 MB |
-| rproc (GPU on, default) | ~45 MB |
-| Gnome System Monitor | 185 MB |
-| Resources | 200 MB |
-| Mission Center | 239 MB |
+There is no download yet. Build the package yourself:
 
-The optional background daemon adds ~28 MB while enabled.
-
-<div align="center">
-  <img src="./img/capture2.png" alt="Processes tab" width="450">
-  <img src="./img/capture3.png" alt="Startup apps" width="450">
-</div>
-
-## Install
-
-Prebuilt packages for every release are on the
-[**Releases page**](https://github.com/Trystan-SA/rproc/releases/latest).
-Download the file for your distribution, then:
-
-### Debian / Ubuntu (`.deb`)
-
-```bash
-sudo apt install ./rproc_<version>_amd64.deb
+```sh
+packaging/deb/build.sh
+sudo apt install ./target/deb/kitt-system-doctor_0.1.0_amd64.deb
 ```
 
-### Fedora / RHEL / openSUSE (`.rpm`)
+It needs glibc 2.34 or newer (Debian 12, Ubuntu 22.04). Remove it with
+`sudo apt remove kitt-system-doctor`. For other distributions see the
+[distribution report](docs/DAGITIM-RAPORU.md) (Turkish).
 
-```bash
-sudo dnf install ./rproc-<version>-1.x86_64.rpm
+## Build from source
+
+Needs a Rust toolchain with edition 2024 and, by their Debian names,
+`libfontconfig1-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxcb1-dev`,
+`libwayland-dev`.
+
+```sh
+cargo build --release --locked
+target/release/ksd              # window
+target/release/ksd-cli teshis   # diagnosis, about 11 seconds
+target/release/ksd-cli ozet     # system summary
+target/release/ksd-cli ag 3     # TCP use by service, process, connection
+target/release/ksd-cli gecikme  # round-trip time to the router
 ```
 
-### Arch Linux (AUR)
+`packaging/kullanici/kur.sh` adds a build from this folder to the applications
+menu of the current user, `kur.sh kaldir` removes it.
 
-```bash
-yay -S rproc-bin       # or: paru -S rproc-bin
-```
+## Optional programs
 
-The [`rproc-bin`](https://aur.archlinux.org/packages/rproc-bin) package
-wraps the prebuilt release tarball, so no Rust toolchain is needed.
+| Program | Adds |
+|---|---|
+| `udisks2` | disk health |
+| `upower` | batteries of wireless devices |
+| `curl` | speed test |
+| `bpftrace` and `pkexec` | UDP/QUIC traffic by program; asks for the administrator's password, ends after 10 seconds |
 
-### Flatpak
+## Limits
 
-```bash
-flatpak install --user ./rproc-<version>-x86_64.flatpak
-flatpak run io.github.trystan_sa.rproc
-```
+- The kernel does not count UDP/QUIC bytes per process. Without the counter
+  above such values are an estimate or a minimum, and marked as such.
+- Developed and tested on one AMD machine. NVIDIA and Intel cards, laptop
+  batteries, SATA disks and virtual machines were tested with imitated system
+  files only. The [compatibility list](docs/DONANIM-UYUMLULUGU.md) (Turkish)
+  keeps real and imitated tests apart.
+- What belongs to other users (disk and graphics use of their processes, their
+  Cron jobs) cannot be read without administrator rights.
+- Containers in their own network namespace are not visible.
+- Flatpak and Snap would hide the other processes from it and are not offered.
 
-### AppImage (any distribution)
+## Donations
 
-```bash
-chmod +x rproc-<version>-x86_64.AppImage
-./rproc-<version>-x86_64.AppImage
-```
-
-From a source checkout, `make appimage-install` builds the AppImage and
-installs it for the current user (on `$PATH`, with a launcher entry, all
-under `~/.local/`).
-
-### NixOS / Nix
-
-```bash
-nix run github:trystan-sa/rproc
-```
-
-```nix
-# Install via Flake:
-inputs = {
-  rproc = {
-      url = "github:trystan-sa/rproc";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-};
-
-# In nix configuration:
-{inputs, pkgs, ...}:{
-  environment.systemPackages = with pkgs; [
-    inputs.rproc.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ];
-}
-```
-
-### From source
-
-Requires the stable Rust toolchain ([rustup](https://rustup.rs/)) and a few
-system libraries. On Debian/Ubuntu:
-
-```bash
-sudo apt install pkg-config libfontconfig1-dev libxkbcommon-dev \
-    libx11-dev libxcb1-dev libwayland-dev
-```
-
-```bash
-git clone https://github.com/Trystan-SA/rproc.git
-cd rproc
-cargo run --release
-```
-
-## Requirements
-
-- Linux (X11 or Wayland)
-- `systemctl` for the Services and Startup tabs
-
-## Background sampling
-
-`rproc` can keep a 60-sample rolling window of system metrics
-(`~/.cache/rproc/history.bin`, ~2 KB, fixed size) so re-opening the window
-shows the last minute of activity even after a full close.
-
-It is **off by default** (the collector is a second process that also loads
-NVML/CUDA); enable *Background history* in the Settings page to turn it on.
-When enabled the collector runs as a detached background process
-(`setsid`-detached, so closing rproc leaves it running). You can also start it
-on its own:
-
-```bash
-rproc --daemon
-```
-
-Packages install a systemd **user** unit that you can enable to start the
-sampler at login:
-
-```bash
-systemctl --user enable --now rprocd
-```
-
-> Installing from source instead? Copy the unit first:
-> `mkdir -p ~/.config/systemd/user && cp packaging/rprocd.service ~/.config/systemd/user/`
-
-## Building packages
-
-Single-command targets via the included `Makefile`:
-
-```bash
-make deb               # build a .deb  -> target/debian/
-make rpm               # build an .rpm -> target/generate-rpm/
-make aur               # build rproc-bin from packaging/aur/PKGBUILD (needs makepkg)
-make flatpak           # build a local .flatpak bundle
-make flatpak-install   # build + install the Flatpak for the current user
-make appimage          # build a portable .AppImage -> rproc-<version>-x86_64.AppImage
-make appimage-install  # build + install the AppImage for the current user (~/.local/)
-```
+Anyone who wants to may donate 1 USD or more. Nothing is locked, delayed or
+nagged about for those who do not. There is no donation link yet.
 
 ## License
 
-[MIT](LICENSE)
+MIT, see [LICENSE](LICENSE). Forked from
+[rproc](https://github.com/Trystan-SA/rproc) by Trystan Sarrade at commit
+`9d53a25b`; its history is part of this repository, see [NOTICE.md](NOTICE.md).
+The window uses [Slint](https://slint.dev) under its Royalty-free License 2.0.
+All components with their notices:
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).

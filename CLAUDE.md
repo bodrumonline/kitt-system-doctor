@@ -1,48 +1,114 @@
 # CLAUDE.md
 
-Guidance for working on **rproc** — a resource & process monitor for Linux,
-built with `Slint` (software renderer). This file captures the project's
-conventions so changes stay consistent and pass CI on the first try.
+Guidance for working on **KITT System Doctor** — a local performance monitor
+for Linux that is meant to explain *why* a machine is slow. Forked from rproc
+(MIT, see `LICENSE` and `NOTICE.md`; never edit the text of `LICENSE`). Conventions below keep changes consistent.
 
 ## Project shape
 
-- Rust **edition 2024**, binary crate `rproc`.
-- GUI on `Slint`, rendered by the **software backend** (no GPU context, lowest
-  resident footprint); system data via `sysinfo`, GPU via `nvml-wrapper`.
-- The `.slint` views live at the crate root under `ui/` and are compiled by
-  `build.rs` (`slint::include_modules!()` in `main.rs` generates the Rust
-  bindings). `ui/` holds `app.slint` (the `MainWindow`), one file per tab,
-  plus `sidebar`, `widgets`, `structs`, `theme`.
+- Rust **edition 2024** workspace. The window is `Slint` with the **software
+  backend** (no GPU context, lowest resident footprint).
 - Layout:
-  - `src/main.rs` — entry point + `slint::include_modules!()`.
-  - `src/app.rs` — owns the `MainWindow`, the `Sampler`, per-tab state and the
-    `slint::Timer` that polls the snapshot and drives all callbacks.
-  - `src/monitor/` — data collection (system, processes, services, startup,
-    gpu, sampler). No UI here.
-  - `src/ui/` — the **glue**: each tab maps a `Snapshot` into the Slint models
-    (`performance`, `processes`, `services`, `startup`, `settings`), plus
-    `icons`, `graph`, `model`, and the pure formatting/sorting/filter helpers.
-    No drawing here (that's the `.slint` files).
-  - `src/daemon/` — background sampling daemon (`pidfile`, `storage`).
-  - `src/settings.rs`, `src/theme.rs` — config and a few `slint::Color`s.
+  - `crates/ksd-olcum` — measurement. No UI, no side effects on the system.
+  - `crates/ksd-eylem` — actions the user asked for (signals, services,
+    startup entries, the UDP/QUIC counter). Nothing here runs on its own.
+  - `crates/ksd-arayuz` — the window (binary `ksd`): `src/app.rs` owns the
+    sampler, state and callbacks; `src/ui/` maps a `Snapshot` into Slint
+    models; `ui/*.slint` draws.
+  - `src/ui/confirm.rs` holds the only way from the window to `ksd-eylem`;
+    `src/ui/task.rs` runs anything that can block on its own thread.
+  - Pages are numbered in `ui::tab`; `ui/sidebar.slint` groups them. Device
+    pages (`tab::CPU`, `MEMORY`, `GPU`, `DISKS`, `BATTERY`, `NETWORK`) share
+    `ui/performance`, the network centre adds `ui/network`.
+  - `crates/ksd-cli` — measurements on the command line (Turkish/English).
+  - `crates/ksd-teshis` — diagnosis. `observe.rs` gathers an `Evidence`,
+    `rules/*.rs` turn it into findings without touching the system, so every
+    rule can be tested with invented evidence. Depends only on `ksd-olcum`.
+- `docs/` holds the project documents (Turkish). No private service names,
+  addresses, serial numbers or host names in them or in test data.
+- `packaging/deb/build.sh` makes the Debian package; only its output may be
+  given to others (it removes build paths and pins font and glibc).
 
-Keep the **monitor (data) / ui (glue) / .slint (render)** separation intact:
-collection belongs under `src/monitor`, model-building under `src/ui`, drawing
-in `ui/*.slint`. The UI is retained-mode: update Slint model properties from
-the glue, don't try to "redraw". New optional or self-contained features go in
-their own module with minimal hooks elsewhere.
+### Measurement rules
+
+- **Never show an unmeasured value as zero.** Use `Reading` with a `Why`;
+  totals with missing parts are `Total { partial: true, .. }`.
+- Divide counters by the time that really passed, never by the configured
+  interval.
+- **Do not wake or keep awake a sleeping GPU.** Check `runtime_status` first;
+  load, power, clock and temperature reads restart its autosuspend timer (see
+  `gpu/rest.rs`). Do not read hwmon chips you do not need.
+- Do not touch network or cloud mounts.
+- A process is `ProcId` (PID + start time). Signal it through
+  `ksd_eylem::process::signal`, never by bare PID.
+- No daemon, no telemetry, no outside requests. `latency::ping`, name lookups,
+  the route trace and the speed test run only on demand. A speed test counts
+  only transfers curl itself reports as good.
+- The start page scans processes and connections every 15 s (`OVERVIEW_LIST`),
+  device pages every 5 s (`DEVICE_LIST`) without connections; those cost most
+  and are otherwise read every 2 s, on the network page every 3 s. Graphics
+  card sensors are read every 3 s. This keeps the idle window below 0.5 % of a
+  core; measure again before shortening them.
+- A card without a driver, a virtual one and a silent one are not idle ones:
+  see `gpu::Form` and `gpu/scan.rs`.
+- `sleep::Sleep` tells that the computer slept: graphs get a gap, findings from
+  before are dropped.
+- `route::out` asks over IPv4 and IPv6; only `Why::NoTarget` means no route.
+- `Unit::hidden` marks processes outside our own sandbox; conclude nothing
+  from their absence.
+- Changes to `udp::COUNTER` need a count against traffic of known size, first in
+  an offline virtual machine; see `docs/YETKILI-OLCUM-TEST-PLANI.md`.
+- UDP is an estimate: link total minus TCP, checked against the packet
+  counter. What neither explains is "unmeasured", not UDP.
+
+### Action rules
+
+- Every change goes through `ui::confirm`: it shows the effects read from
+  systemd and the exact command, and only the user's approval runs it. Never
+  call `ksd_eylem` from a callback directly.
+- Effects that could not be read keep the approval button disabled. Units the
+  session or network depends on (`service::critical`) need a second tick.
+- The window never runs as root. What needs root is one command through
+  `pkexec` with an end time (`ksd_eylem::counter`), or polkit's own question
+  from `systemctl`.
+- Live tests use only units they create themselves, named `ksd-test-…`.
+
+### Diagnosis rules
+
+- A finding names problem, responsible process or service, measurements,
+  effect, certainty, what stays unknown, and remedies. Remedies are advice;
+  nothing is changed for the user.
+- `Certainty::Proven` is for what the kernel or device states itself. Anything
+  another cause could also produce is `Likely`. Never name a hardware fault or
+  an empty battery without a reading.
+- `Standing` separates what is going on now from events in the log; only the
+  former may change the overall state. High usage alone is not a fault.
+- Keep estimate, candidate process and proven culprit apart in every text.
+- A missing measurement must lower the certainty, never count as "no load".
+- Every rule needs a case that triggers it and look-alikes that must not. Unit
+  tests alone missed real defects: also reproduce the case with real traffic in an
+  isolated network or a real, limited load on the hardware.
+
+### Text
+
+- All visible text exists in Turkish and English: `t("Türkçe", "English")` in
+  Rust, `Lang.tr ? "…" : "…"` in markup, `text!` in `ksd-teshis`. Tests fail on
+  text in one language only and on characters without a glyph.
 
 ### Slint / software-renderer gotchas
 
 - The software renderer can't take a dynamic `Path.commands` string, and `for`
-  is not allowed inside a `Path` — use a fixed set of child line elements
-  (graphs are 60-point polylines fed exactly 60 values; see `src/ui/graph.rs`).
+  is not allowed inside a `Path`. Graphs are therefore painted in
+  `ui/graph.rs` from exactly 60 values; unmeasured samples become `GAP`, never
+  NaN.
 - Don't replace a list's `ModelRc` every tick (it recreates delegates and drops
   in-flight clicks); reconcile a persistent `VecModel` in place via
   `ui::model::sync`.
+- Use `Scroll` and `ListView` from `widgets.slint`, never those of
+  std-widgets, around content that changes with every sample: the std thumb animation restarts on each layout
+  change and repaints the window without end.
+- Measure CPU with one visible window at a time; covered windows do not paint.
 - `Rectangle`'s `color` is reserved; name custom color props something else.
-- std-widgets follow the system light scheme — `MainWindow` forces
-  `Palette.color-scheme = ColorScheme.dark` so their scrollbars/sliders match.
 
 ## The hygiene loop — run before every commit
 
@@ -79,8 +145,9 @@ cargo build --release --locked
   `libxcb1-dev`, `libwayland-dev`). The CI/release workflows install these; keep
   them in sync if the dep set changes. No OpenGL dev package is needed (software
   renderer).
-- After any dependency change: `cargo build --locked` and commit the resulting
-  `Cargo.lock`.
+- After any dependency change: `cargo build --locked`, run
+  `scripts/third_party.py`, and commit the resulting `Cargo.lock` and
+  `THIRD-PARTY-LICENSES.txt`.
 - The release profile is tuned for a small binary (`lto = "thin"`,
   `codegen-units = 1`, `strip`, `panic = "abort"`). Don't undo these casually —
   note that `panic = "abort"` means no unwinding, so don't write code that
@@ -124,13 +191,14 @@ cargo build --release --locked
   Instead declare the test module and point it at its own file:
 
   ```rust
-  // in src/monitor/processes.rs — one line, no test bodies here
+  // in processes.rs — one line, no test bodies here
   #[cfg(test)]
+  #[path = "processes_tests.rs"]
   mod tests;
   ```
 
   ```rust
-  // in src/monitor/processes/tests.rs — the tests live here
+  // in processes_tests.rs — the tests live here
   use super::*;
 
   #[test]
@@ -139,18 +207,15 @@ cargo build --release --locked
 
   This keeps the working module readable while the test file still has access
   to the module's private items via `use super::*;`.
-- Cover pure data transforms in `monitor` (parsing, aggregation, sorting)
+- Cover pure data transforms in `ksd-olcum` (parsing, aggregation, sorting)
   especially. UI rendering is hard to unit-test — keep logic out of draw code
   so it *can* be tested from a sibling test file.
 - `cargo test --all-features --locked` must pass before pushing.
 
-## Packaging & release (don't touch unless asked)
+## Packaging & release
 
-- Packaging lives in `packaging/` and the `Makefile` (`make deb`, `make rpm`,
-  `make flatpak`). The version is read from `Cargo.toml`.
-- Releases go through `make release` (interactive: bump, tag `vX.Y.Z`, push) —
-  CI's release workflow then publishes artifacts. Don't hand-edit version
-  numbers or tags outside that flow.
+- `packaging/deb/build.sh` builds the package and checks it; the version is read
+  from `Cargo.toml`. There is no release workflow yet.
 
 ## Pull requests
 

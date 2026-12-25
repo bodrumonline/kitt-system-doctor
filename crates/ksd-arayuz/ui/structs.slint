@@ -1,0 +1,227 @@
+// Data records shared with the Rust glue. Slint generates matching Rust structs
+// for each `export struct`, and the glue fills the window's model properties
+// from a `Snapshot` every timer tick. No nested arrays inside structs — array
+// fields live as top-level window properties instead.
+
+// One left-hand card on the Performance tab (CPU / Memory / Disk / Net / GPU).
+// `values` is the 0..1 normalized history, oldest-first; rendered as bars.
+export struct CardData {
+    id: string,
+    title: string,
+    subtitle: string,
+    value: string,
+    temp: string,
+    color: color,
+    values: [float],
+    selected: bool,
+}
+
+// A plotted series in the detail graph: 0..1 normalized history, oldest-first.
+export struct GraphSeries {
+    color: color,
+    values: [float],
+}
+
+// One logical processor. share: 0..1.
+export struct CoreCell {
+    label: string,
+    value: string,
+    detail: string,
+    share: float,
+}
+
+// label/value line in a detail or properties panel. A separator row draws a
+// thin divider and ignores the text.
+export struct StatLine {
+    label: string,
+    value: string,
+    separator: bool,
+    // 0 normal, 1 not measured, 2 needs attention, 3 good.
+    level: int,
+}
+
+// Values that belong together, under one title.
+export struct InfoGroup {
+    title: string,
+    rows: [StatLine],
+    note: string,
+}
+
+// One program that uses a device.
+export struct UserRow {
+    name: string,
+    pid: int,
+    first: string,
+    second: string,
+}
+
+// Clickable path row in a properties panel.
+export struct PathField {
+    label: string,
+    path: string,
+    // false: full block (label + Open button row, then wrapped path).
+    // true: single compact line (path + Open button).
+    compact: bool,
+    // OpenTarget: open the path itself vs. its parent folder.
+    open-parent: bool,
+}
+
+// One process / group / section row in the flattened Processes table.
+// kind: 0 = section header, 1 = group header, 2 = single process, 3 = child.
+export struct ProcRow {
+    kind: int,
+    label: string,
+    pid: int,
+    pid-text: string,
+    user: string,
+    cpu: string,
+    mem: string,
+    disk: string,
+    net: string,
+    status: string,
+    status-color: color,
+    icon: image,
+    expanded: bool,
+    selected: bool,
+    group-key: string,
+    count: int,
+    indent: bool,
+    // Generations below the topmost ancestor, in the tree view.
+    depth: int,
+}
+
+export struct ServiceRow {
+    index: int,
+    name: string,
+    scope: string,
+    active: string,
+    active-color: color,
+    description: string,
+    running: bool,
+    memory: string,
+    cpu-time: string,
+}
+
+export struct StartupRow {
+    index: int,
+    name: string,
+    badge: string,
+    comment: string,
+    exec: string,
+    boot-time: string,
+    boot-known: bool,
+    enabled: bool,
+    locked: bool,
+    is-desktop: bool,
+}
+
+export struct RefreshPreset {
+    ms: int,
+    label: string,
+    selected: bool,
+}
+
+// Top-N process attribution row shown under a graph on hover.
+export struct AttribRow {
+    name: string,
+    pid: int,
+    value: string,
+}
+
+// One row in the right-click context menu. `action` is the index the Rust glue
+// uses to dispatch; a `separator` row draws a divider and ignores the rest.
+export struct MenuEntry {
+    label: string,
+    action: int,
+    enabled: bool,
+    separator: bool,
+}
+
+export struct FindingPart {
+    label: string,
+    text: string,
+}
+
+// One diagnosis. severity: -1 past event, 0 note, 1 warning, 2 serious.
+export struct FindingCard {
+    problem: string,
+    severity: int,
+    severity-text: string,
+    parts: [FindingPart],
+    brief: string,
+    expanded: bool,
+    // Pages that belong to it.
+    links: [string],
+}
+
+// level: 0 normal, 1 high, 2 at the limit. share < 0 draws no bar.
+export struct HomeTile {
+    id: string,
+    title: string,
+    value: string,
+    detail: string,
+    share: float,
+    level: int,
+}
+
+export struct HomeApp {
+    name: string,
+    cpu: string,
+    memory: string,
+    disk: string,
+}
+
+export struct HomeNet {
+    who: string,
+    down: string,
+    up: string,
+}
+
+export struct HomeLeftover {
+    who: string,
+    facts: string,
+}
+
+// One consequence of an action. level: 0 information, 1 caution, 2 danger.
+export struct EffectRow {
+    level: int,
+    text: string,
+}
+
+export struct UnitLink {
+    label: string,
+    name: string,
+}
+
+export struct JobRow {
+    index: int,
+    name: string,
+    scope: string,
+    schedule: string,
+    next: string,
+    last: string,
+    runs: string,
+    description: string,
+    state: string,
+    active: bool,
+}
+
+// share: part of the table's width, 0 hides the column.
+export struct TableColumn {
+    title: string,
+    share: float,
+    right: bool,
+}
+
+export struct TableRow {
+    id: int,
+    a: string,
+    b: string,
+    c: string,
+    d: string,
+    e: string,
+    f: string,
+    g: string,
+    level: int,
+    marked: bool,
+}

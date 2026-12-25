@@ -1,0 +1,321 @@
+import { Theme } from "theme.slint";
+import { GraphSeries, StatLine, PathField } from "structs.slint";
+
+// Rounded card matching the W11 panel look (card-bg).
+export component Card inherits Rectangle {
+    background: Theme.card-bg;
+    border-radius: 8px;
+    in-out property <length> pad: 12px;
+}
+
+export component Panel inherits Rectangle {
+    background: Theme.panel-bg;
+    border-radius: 8px;
+}
+
+// label on the left, strong value on the right.
+export component StatRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 8px;
+    Text { text: root.label; color: Theme.text-dim; vertical-alignment: center; }
+    Rectangle { horizontal-stretch: 1; }
+    Text { text: root.value; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+}
+
+// Paints a filled line in Rust (src/ui/graph.rs): values, colour, width and
+// height in pixels of the screen, thickness of the line, strength of the fill.
+export global Plot {
+    pure callback draw([float], color, int, int, float, float) -> image;
+}
+
+// `values` is 0..1, oldest first; below 0 means not measured.
+component Poly inherits Rectangle {
+    in property <[float]> values;
+    in property <color> line-color;
+    in property <length> thickness: 1.5px;
+    in property <float> fill-alpha: 0.18;
+    Image {
+        width: 100%;
+        height: 100%;
+        // The size decides what is painted, so it must not follow the picture.
+        preferred-width: 0px;
+        preferred-height: 0px;
+        image-fit: fill;
+        source: Plot.draw(root.values, root.line-color, ceil(root.width / 1phx), ceil(root.height / 1phx), root.thickness / 1phx, root.fill-alpha);
+    }
+}
+
+// Compact sparkline (line + faint fill).
+export component Sparkline inherits Rectangle {
+    in property <[float]> values;
+    in property <color> line-color;
+    Poly {
+        width: 100%;
+        height: 100%;
+        values: root.values;
+        line-color: root.line-color;
+        thickness: 1.5px;
+        fill-alpha: 0.18;
+    }
+}
+
+// Larger detail-view plot: faint horizontal grid + one filled line per metric.
+// The hover crosshair + readout is layered on top by the caller.
+export component Graph inherits Rectangle {
+    in property <[GraphSeries]> series;
+    clip: true;
+    for i in 4: Rectangle {
+        y: root.height * (i + 1) / 5;
+        height: 1px;
+        width: 100%;
+        background: Theme.text-dim.with-alpha(0.14);
+    }
+    for s in root.series: Poly {
+        width: 100%;
+        height: 100%;
+        values: s.values;
+        line-color: s.color;
+        thickness: 2px;
+        fill-alpha: 0.20;
+    }
+}
+
+// Generic small button used for header actions, table actions, Open, etc.
+export component SmallButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 26px;
+    border-radius: 6px;
+    // On a panel of the same colour the border is all that shows the button.
+    border-width: 1px;
+    border-color: Theme.divider;
+    background: !root.enabled ? Theme.panel-bg
+        : ta.has-hover ? Theme.active-bg : Theme.panel-bg;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-dim;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            font-size: 12px;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Pill-shaped toggle (Enabled / Disabled / Running only ...).
+export component Toggle inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled();
+    height: 28px;
+    border-radius: 6px;
+    background: root.checked ? Theme.selection-bg
+        : ta.has-hover && root.enabled ? Theme.active-bg : Theme.panel-bg;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            color: root.checked ? Theme.accent : (root.enabled ? Theme.text : Theme.text-dim);
+            font-weight: 700;
+            font-size: 12px;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(); }
+    }
+}
+
+// Themed slider. The std-widgets Slider ignores our forced dark palette and
+// renders with the light Fluent track/handle, so we draw our own.
+export component ThemedSlider inherits Rectangle {
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    callback changed(float);
+    height: 20px;
+    min-width: 80px;
+    property <float> ratio: Math.max(0, Math.min(1, (root.value - root.minimum) / Math.max(root.maximum - root.minimum, 0.001)));
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.panel-bg;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.ratio;
+            height: 100%;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    Rectangle {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        x: root.ratio * (parent.width - self.width);
+        y: (parent.height - self.height) / 2;
+        background: ta.has-hover || ta.pressed ? Theme.accent : Theme.text;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        moved => { root.set-from(self.mouse-x); }
+        clicked => { root.set-from(self.mouse-x); }
+    }
+    function set-from(px: length) {
+        root.value = root.minimum + Math.max(0, Math.min(1, px / root.width)) * (root.maximum - root.minimum);
+        root.changed(root.value);
+    }
+}
+
+// Single-line text input with a hint. Thin wrapper around the std LineEdit look,
+// kept local so the whole UI shares one style without importing the widget set.
+export component SearchBox inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text <=> input.text;
+    callback edited(string);
+    height: 28px;
+    width: 220px;
+    border-radius: 6px;
+    background: Theme.panel-bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : transparent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Rectangle {
+            if root.text == "": Text {
+                text: root.placeholder;
+                color: Theme.text-dim;
+                vertical-alignment: center;
+                x: 0;
+            }
+            input := TextInput {
+                color: Theme.text;
+                vertical-alignment: center;
+                single-line: true;
+                font-size: 13px;
+                edited => { root.edited(self.text); }
+            }
+        }
+    }
+}
+
+// Checkbox with a themed label (the std-widgets one renders its text in the
+// default style's near-black, which is invisible on our dark background).
+export component Check inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback toggled();
+    height: 24px;
+    box := Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: 1.5px;
+        border-color: root.checked ? Theme.accent : Theme.text-dim;
+        background: root.checked ? Theme.accent : transparent;
+        if root.checked: Path {
+            stroke: Theme.bg;
+            stroke-width: 2px;
+            viewbox-width: 18;
+            viewbox-height: 18;
+            width: 100%;
+            height: 100%;
+            MoveTo { x: 4; y: 9; }
+            LineTo { x: 7.5; y: 13; }
+            LineTo { x: 14; y: 5; }
+        }
+    }
+    Text {
+        x: 26px;
+        width: parent.width - 26px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        color: Theme.text;
+        font-weight: 700;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+// Vertical scroll area for content that changes with every sample. The
+// std-widgets ScrollView animates its thumb and restarts that animation on
+// each layout change, which repaints the window without end.
+component ScrollBase inherits Rectangle {
+    in-out property <length> viewport-width <=> flick.viewport-width;
+    in-out property <length> viewport-height <=> flick.viewport-height;
+    in-out property <length> viewport-y <=> flick.viewport-y;
+    out property <length> visible-width: flick.width;
+    out property <length> visible-height: flick.height;
+    property <length> hidden-part: max(0px, flick.viewport-height - flick.height);
+    min-height: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    preferred-width: 100%;
+    preferred-height: 100%;
+    clip: true;
+
+    flick := Flickable {
+        interactive: false;
+        @children
+    }
+
+    if root.hidden-part > 0px: bar := Rectangle {
+        x: root.width - self.width;
+        width: 10px;
+        height: 100%;
+
+        thumb := Rectangle {
+            property <length> travel: bar.height - self.height;
+            x: thumb-ta.has-hover || thumb-ta.pressed ? 3px : 5px;
+            y: -flick.viewport-y / root.hidden-part * self.travel;
+            width: thumb-ta.has-hover || thumb-ta.pressed ? 6px : 3px;
+            height: max(24px, bar.height * (flick.height / flick.viewport-height));
+            border-radius: self.width / 2;
+            background: Theme.text-dim.with-alpha(0.5);
+
+            thumb-ta := TouchArea {
+                x: -parent.x;
+                width: bar.width;
+                moved => {
+                    if (self.pressed && thumb.travel > 0px) {
+                        flick.viewport-y = clamp(
+                            flick.viewport-y - (self.mouse-y - self.pressed-y) / thumb.travel * root.hidden-part,
+                            -root.hidden-part, 0px);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Scroll inherits ScrollBase {
+    viewport-width: self.visible-width;
+    @children
+}
+
+// The compiler creates only the visible rows of a `for` in a component of this
+// name, and sets the viewport size itself.
+export component ListView inherits ScrollBase {
+    @children
+}

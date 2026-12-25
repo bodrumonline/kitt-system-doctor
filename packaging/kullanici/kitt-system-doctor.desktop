@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=KITT System Doctor
+GenericName=System Diagnosis
+GenericName[tr]=Sistem Teşhisi
+Comment=Shows why this computer is slow
+Comment[tr]=Bu bilgisayarın neden yavaşladığını gösterir
+Exec=@KSD@
+Icon=kitt-system-doctor
+Terminal=false
+Categories=System;Monitor;
+Keywords=process;monitor;cpu;memory;network;service;slow;
+Keywords[tr]=süreç;işlemci;bellek;ağ;internet;hizmet;yavaş;teşhis;
+StartupNotify=false
+StartupWMClass=kitt-system-doctor

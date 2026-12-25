@@ -1,0 +1,9 @@
+[package]
+name = "ksd-teshis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "KITT System Doctor: explains why the machine is slow, by rules on measurements"
+
+[dependencies]
+ksd-olcum = { path = "../ksd-olcum" }

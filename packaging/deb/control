@@ -1,0 +1,22 @@
+Package: kitt-system-doctor
+Version: @VERSION@
+Architecture: amd64
+Section: utils
+Priority: optional
+Installed-Size: @SIZE@
+Maintainer: KITT System Doctor <kitt-system-doctor@localhost>
+Depends: libc6 (>= 2.34), libgcc-s1, libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6
+Recommends: systemd, udisks2, upower, xdg-utils, iproute2
+Suggests: bpftrace, pkexec | policykit-1, curl
+Description: shows why this computer is slow
+ A local monitor that measures processor, memory, disks, graphics cards,
+ network, USB devices and services, and explains what slows the computer
+ down: the problem, the program responsible, the evidence and how certain
+ it is.
+ .
+ It runs only while its window is open, installs no service, sends nothing
+ anywhere and changes nothing without being asked. Turkish and English.
+ .
+ The optional packages add disk health (udisks2), batteries of wireless
+ devices (upower), UDP traffic by program (bpftrace, asks for the
+ administrator's password) and the speed test (curl).

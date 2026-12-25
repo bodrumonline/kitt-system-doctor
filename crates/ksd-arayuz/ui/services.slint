@@ -1,0 +1,105 @@
+import { Theme, Lang } from "theme.slint";
+import { Panel, SmallButton, SearchBox, Toggle, ListView } from "widgets.slint";
+import { ServiceRow } from "structs.slint";
+
+component Choices inherits HorizontalLayout {
+    in property <int> sort-key;
+    in property <bool> running-only;
+    callback sort(int);
+    callback running-only-toggled();
+    alignment: start;
+    spacing: 8px;
+        for name[i] in [Lang.tr ? "Ada göre" : "By name", Lang.tr ? "Belleğe göre" : "By memory", Lang.tr ? "İşlemciye göre" : "By CPU time"]: Toggle { text: name; checked: root.sort-key == i; toggled => { root.sort(i); } }
+        Toggle { text: Lang.tr ? "Yalnız çalışanlar" : "Running only"; checked: root.running-only; toggled => { root.running-only-toggled(); } }
+}
+
+export component Services inherits VerticalLayout {
+    // A small window keeps the buttons and drops what the details repeat.
+    property <bool> wide: self.width >= 1000px;
+    property <bool> small: self.width < 740px;
+    in property <[ServiceRow]> rows;
+    in property <string> count-label;
+    in property <bool> running-only;
+    // 0 name, 1 memory, 2 processor time.
+    in property <int> sort-key;
+    callback sort(int);
+    in-out property <string> filter;
+
+    callback reload();
+    callback running-only-toggled();
+    callback filter-changed(string);
+    callback action(int, string);
+    callback properties(int);
+    callback row-context(int, length, length);
+
+    spacing: 6px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: Lang.tr ? "Hizmetler" : "Services"; font-size: 20px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        SmallButton { text: "⟳"; clicked => { root.reload(); } }
+        if !root.small: Choices { sort-key: root.sort-key; running-only: root.running-only; sort(k) => { root.sort(k); } running-only-toggled => { root.running-only-toggled(); } }
+        SearchBox { width: 180px; placeholder: Lang.tr ? "Süz…" : "Filter…"; text <=> root.filter; edited(t) => { root.filter-changed(t); } }
+    }
+    if root.small: Choices { sort-key: root.sort-key; running-only: root.running-only; sort(k) => { root.sort(k); } running-only-toggled => { root.running-only-toggled(); } }
+    Text { text: Lang.tr ? "systemd sistem ve kullanıcı hizmetleri (.service)." : "systemd system + user units (.service)."; color: Theme.text-dim; }
+
+    Panel {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 8px;
+            // Header. Same spacing as the rows below so columns line up.
+            HorizontalLayout {
+                height: 26px;
+                spacing: 4px;
+                Text { horizontal-stretch: 2; min-width: 130px; preferred-width: 0px; text: Lang.tr ? "Birim" : "Unit"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if !root.small: Text { width: 70px; text: Lang.tr ? "Kapsam" : "Scope"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text { width: 80px; text: Lang.tr ? "Etkinlik" : "Active"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if !root.small: Text { width: 80px; text: Lang.tr ? "Bellek" : "Memory"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if !root.small: Text { width: 110px; text: Lang.tr ? "İşlemci süresi" : "CPU time"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if root.wide: Text { horizontal-stretch: 3; min-width: 60px; preferred-width: 0px; overflow: elide; text: Lang.tr ? "Açıklama" : "Description"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text { width: 250px; text: Lang.tr ? "İşlemler" : "Actions"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for row in root.rows: Rectangle {
+                    height: 30px;
+                    background: ta.has-hover ? #ffffff0A : transparent;
+                    // Below the action buttons so they keep their clicks; it still
+                    // catches double-click and right-click on the row body.
+                    ta := TouchArea {
+                        mouse-cursor: pointer;
+                        double-clicked => { root.properties(row.index); }
+                        pointer-event(e) => {
+                            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                                root.row-context(row.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        Text { horizontal-stretch: 2; min-width: 130px; preferred-width: 0px; text: row.name; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                        if !root.small: Text { width: 70px; text: row.scope; color: Theme.text-dim; vertical-alignment: center; }
+                        Text { width: 80px; text: row.active; color: row.active-color; vertical-alignment: center; }
+                        if !root.small: Text { width: 80px; text: row.memory; color: Theme.text; vertical-alignment: center; }
+                        if !root.small: Text { width: 110px; text: row.cpu-time; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                        if root.wide: Text { horizontal-stretch: 3; min-width: 60px; preferred-width: 0px; text: row.description; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                        HorizontalLayout {
+                            width: 250px;
+                            padding-top: 2px;
+                            padding-bottom: 2px;
+                            spacing: 4px;
+                            alignment: start;
+                            SmallButton { text: Lang.tr ? "Ayrıntı" : "Details"; clicked => { root.properties(row.index); } }
+                            if !row.running: SmallButton { text: Lang.tr ? "Başlat" : "Start"; clicked => { root.action(row.index, "start"); } }
+                            if row.running: SmallButton { text: Lang.tr ? "Durdur" : "Stop"; clicked => { root.action(row.index, "stop"); } }
+                            if row.running: SmallButton { text: Lang.tr ? "Yeniden başlat" : "Restart"; clicked => { root.action(row.index, "restart"); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Text { text: root.count-label; color: Theme.text-dim; font-size: 11px; }
+}

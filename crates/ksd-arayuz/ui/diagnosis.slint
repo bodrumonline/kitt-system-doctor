@@ -1,0 +1,105 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Scroll, SmallButton, Toggle } from "widgets.slint";
+import { Field } from "parts.slint";
+import { MainButton } from "ask.slint";
+import { FindingView, LineCard, StateLine } from "finding.slint";
+import { FindingCard } from "structs.slint";
+
+export component Diagnosis inherits VerticalLayout {
+    in property <int> level;
+    in property <string> headline;
+    in property <string> subline;
+    in property <int> symptom;
+    in property <bool> running;
+    in property <string> status;
+    in property <bool> detailed;
+    in property <[FindingCard]> findings;
+    // Worth knowing but no problem; numbered on after the findings.
+    in property <[FindingCard]> notes;
+    // Only a log remembers them; numbered on after the notes.
+    in property <[FindingCard]> past;
+    in property <string> fine;
+    in property <string> unmeasured;
+    in-out property <bool> options;
+    in-out property <string> period;
+    in-out property <string> down;
+    in-out property <string> up;
+    callback choose(int);
+    callback begin();
+    callback cancel();
+    callback copy();
+    callback back();
+    callback go(int, int);
+
+    spacing: 10px;
+
+    StateLine {
+        level: root.level;
+        headline: root.headline;
+        subline: root.subline;
+        if root.detailed && !root.running: SmallButton { height: 28px; text: Lang.tr ? "Raporu kopyala" : "Copy report"; clicked => { root.copy(); } }
+        if root.detailed && !root.running: SmallButton { height: 28px; text: Lang.tr ? "Raporu kapat" : "Close report"; clicked => { root.back(); } }
+        if !root.running: SmallButton { height: 28px; text: root.options ? (Lang.tr ? "Seçenekleri gizle" : "Hide options") : (Lang.tr ? "Seçenekler" : "Options"); clicked => { root.options = !root.options; } }
+        if root.running: SmallButton { height: 28px; text: Lang.tr ? "Vazgeç" : "Cancel"; clicked => { root.cancel(); } }
+        if !root.running: MainButton { text: Lang.tr ? "Ayrıntılı teşhis" : "Detailed diagnosis"; clicked => { root.begin(); } }
+    }
+    if root.options: Card {
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text { text: Lang.tr ? "Sorun" : "Symptom"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                for name[i] in [
+                    Lang.tr ? "Genel yavaşlık" : "Slow in general",
+                    Lang.tr ? "İnternet yavaş" : "Slow internet",
+                    Lang.tr ? "Fare durdu" : "Mouse stopped",
+                    Lang.tr ? "Sistem dondu" : "System froze",
+                ]: Toggle { text: name; checked: root.symptom == i; toggled => { root.choose(i); } }
+            }
+            if root.symptom < 2: HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                Field { label: Lang.tr ? "Hız testiniz, inen" : "Your speed test, down"; hint: "Mbit/s"; value <=> root.down; }
+                Field { label: Lang.tr ? "giden" : "up"; hint: "Mbit/s"; value <=> root.up; }
+                Text { text: Lang.tr ? "İsteğe bağlı" : "Optional"; color: Theme.text-faint; font-size: 12px; vertical-alignment: center; }
+            }
+            if root.symptom >= 2: HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                Field { label: Lang.tr ? "Ne zaman oldu?" : "When was it?"; hint: "19:40-19:51"; value <=> root.period; }
+                Text { text: Lang.tr ? "Boşsa son 10 dakika" : "Last 10 minutes if empty"; color: Theme.text-faint; font-size: 12px; vertical-alignment: center; }
+            }
+        }
+    }
+    if root.status != "": Text { text: root.status; color: Theme.accent; font-size: 12px; wrap: word-wrap; }
+    Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            for f[i] in root.findings: FindingView { data: f; index: i; go(a, b) => { root.go(a, b); } }
+            if root.findings.length + root.notes.length + root.past.length == 0 && root.level >= 0: LineCard {
+                title: Lang.tr ? "Bulgu yok" : "No findings";
+                body: Lang.tr ? "Bu bakışta ölçülenler arasında sorun, sınırında çalışan kaynak ya da geçmiş hata kaydı yok. Şikâyetiniz sürüyorsa ayrıntılı teşhisi o sırada çalıştırın." : "This look found no problem, no resource at its limit and no past error. If something is slow, run the detailed diagnosis while it is slow.";
+            }
+            if root.notes.length > 0: Text { text: Lang.tr ? "Sınırında çalışanlar ve bilgi notları · arıza değil" : "At their limit, and notes · no fault"; color: Theme.text-dim; font-weight: 700; }
+            for n[i] in root.notes: FindingView { data: n; index: root.findings.length + i; go(a, b) => { root.go(a, b); } }
+            if root.past.length > 0: Text { text: Lang.tr ? "Geçmiş olaylar · sistem günlüğünden, şu anki durum değil" : "Past events · from the system log, not the present state"; color: Theme.text-dim; font-weight: 700; }
+            for p[i] in root.past: FindingView { data: p; index: root.findings.length + root.notes.length + i; go(a, b) => { root.go(a, b); } }
+            if root.fine != "": LineCard { title: Lang.tr ? "Sorun görülmeyenler" : "Checked and fine"; body: root.fine; }
+            if root.unmeasured != "": LineCard { title: Lang.tr ? "Ölçülemeyenler" : "Not measured"; body: root.unmeasured; }
+        }
+    }
+    Text {
+        // Also carries every character that measured names and the report can
+        // need: only characters found in the markup have a glyph.
+        property <string> glyphs: "çğıöşüÇĞİÖŞÜâîûéèäß≥≤→←↑↓·…—–×°±“”‘’«»•€";
+        text: Lang.tr ? "Teşhis yalnız ölçer. Her değişiklik önce size gösterilir ve onayınızı bekler." : "The diagnosis only measures. Every change is shown first and waits for your approval.";
+        color: Theme.text-faint;
+        font-size: 11px;
+        accessible-description: glyphs;
+    }
+}

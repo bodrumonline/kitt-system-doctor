@@ -1,0 +1,318 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Scroll, SmallButton, Toggle } from "widgets.slint";
+import { PageHeader, Groups, PauseButton, Table, Field } from "parts.slint";
+import { MainButton } from "ask.slint";
+import { LiveGraph } from "performance.slint";
+import { CardData, GraphSeries, InfoGroup, AttribRow, TableColumn, TableRow } from "structs.slint";
+
+component Note inherits Text {
+    color: Theme.text-dim;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+// Everything about the network. Sections: 0 at a glance, 1 programs,
+// 2 connections, 3 delay and names, 4 speed of the line.
+export component Network inherits VerticalLayout {
+    in property <string> subtitle;
+    in property <bool> paused;
+    in property <int> section;
+    in property <string> note;
+    in property <[InfoGroup]> left;
+    in property <[InfoGroup]> right;
+    // Live graph of one link.
+    in property <[CardData]> cards;
+    in property <string> graph-title;
+    in property <[GraphSeries]> detail-series;
+    in property <[GraphSeries]> aux-series;
+    in property <string> aux-title;
+    in property <bool> hover-active;
+    in property <float> hover-x;
+    in property <string> hover-label;
+    in property <bool> attrib-active;
+    in property <[AttribRow]> attrib-rows;
+    in property <bool> attrib-empty;
+    // Programs.
+    in property <[TableRow]> programs;
+    in property <[TableRow]> processes;
+    in property <[TableRow]> udp;
+    in property <string> udp-note;
+    // Connections.
+    in property <[TableRow]> connections;
+    in property <string> chosen;
+    in property <bool> can-walk;
+    in property <bool> walking;
+    // Delay and names.
+    in property <[TableRow]> dns;
+    in property <bool> probing;
+    // Speed.
+    in-out property <string> down;
+    in-out property <string> up;
+    in property <int> quota;
+    in property <bool> testing;
+    in property <bool> can-adopt;
+
+    callback choose(int);
+    callback toggle-pause();
+    callback select(string);
+    callback hovered(float);
+    callback hover-cleared();
+    callback open-program(int);
+    callback open-process(int);
+    callback count-udp();
+    callback open-connection(int);
+    callback walk();
+    callback measure();
+    callback save-line();
+    callback choose-quota(int);
+    callback test-speed();
+    callback cancel-speed();
+    callback adopt();
+
+    property <bool> narrow: root.width < 760px;
+    property <bool> few-columns: root.width < 640px;
+    property <[string]> names: [
+        Lang.tr ? "Genel" : "Overview",
+        Lang.tr ? "Programlar" : "Programs",
+        Lang.tr ? "Bağlantılar" : "Connections",
+        Lang.tr ? "Gecikme ve DNS" : "Delay and DNS",
+        Lang.tr ? "Hız ve kapasite" : "Speed and capacity",
+    ];
+    // Titles for typed properties: only those fill in missing fields.
+    property <TableColumn> down-column: { title: Lang.tr ? "İndirme" : "Download", share: 0.16, right: true };
+    property <TableColumn> up-column: { title: Lang.tr ? "Yükleme" : "Upload", share: 0.16, right: true };
+    property <[TableColumn]> program-columns: [
+        { title: Lang.tr ? "Ad" : "Name", share: 0.34 },
+        root.down-column,
+        root.up-column,
+        { title: "TCP", share: 0.08, right: true },
+        { title: "UDP", share: 0.08, right: true },
+        { title: Lang.tr ? "Başlatan" : "Started by", share: 0.30 },
+    ];
+    property <[TableColumn]> program-columns-narrow: [
+        { title: Lang.tr ? "Ad" : "Name", share: 0.46 },
+        root.down-column,
+        root.up-column,
+    ];
+    property <[TableColumn]> process-columns: [
+        { title: Lang.tr ? "Süreç" : "Process", share: 0.34 },
+        root.down-column,
+        root.up-column,
+        { title: "TCP", share: 0.08, right: true },
+        { title: "UDP", share: 0.08, right: true },
+        { title: Lang.tr ? "Not" : "Note", share: 0.30 },
+    ];
+    property <[TableColumn]> udp-columns: [
+        { title: Lang.tr ? "Süreç ya da hizmet" : "Process or service", share: 0.34 },
+        { title: Lang.tr ? "Kesinlik" : "Certainty", share: 0.16 },
+        root.down-column,
+        root.up-column,
+        { title: Lang.tr ? "Olası amaç" : "Likely purpose", share: 0.30 },
+    ];
+    property <[TableColumn]> connection-columns: [
+        { title: Lang.tr ? "Uzak adres" : "Remote address", share: 0.24 },
+        { title: Lang.tr ? "Program" : "Program", share: 0.19 },
+        { title: Lang.tr ? "İndirme" : "Download", share: 0.10, right: true },
+        { title: Lang.tr ? "Yükleme" : "Upload", share: 0.10, right: true },
+        { title: Lang.tr ? "Yanıt" : "Answer", share: 0.08, right: true },
+        { title: Lang.tr ? "Kuyruk" : "Queue", share: 0.16 },
+        { title: Lang.tr ? "Sınırlayan" : "Limited by", share: 0.19 },
+    ];
+    property <[TableColumn]> connection-columns-narrow: [
+        { title: Lang.tr ? "Uzak adres" : "Remote address", share: 0.36 },
+        { title: Lang.tr ? "Program" : "Program", share: 0.28 },
+        { title: Lang.tr ? "İndirme" : "Download", share: 0.18, right: true },
+        { title: Lang.tr ? "Yükleme" : "Upload", share: 0.18, right: true },
+    ];
+    property <[TableColumn]> dns-columns: [
+        { title: Lang.tr ? "Ad sunucusu" : "Name server", share: 0.36 },
+        { title: Lang.tr ? "Durum" : "State", share: 0.32 },
+        { title: Lang.tr ? "Yanıt süresi" : "Answer time", share: 0.16, right: true },
+        { title: Lang.tr ? "Yanıtlanan" : "Answered", share: 0.16, right: true },
+    ];
+
+    spacing: 10px;
+
+    PageHeader {
+        title: Lang.tr ? "Ağ ve İnternet" : "Network and Internet";
+        subtitle: root.subtitle;
+        PauseButton { paused: root.paused; clicked => { root.toggle-pause(); } }
+    }
+    if root.width >= 560px: HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        for n[i] in root.names: Toggle { text: n; checked: root.section == i; toggled => { root.choose(i); } }
+    }
+    if root.width < 560px: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for i in [0, 1, 2]: Toggle { text: root.names[i]; checked: root.section == i; toggled => { root.choose(i); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for i in [3, 4]: Toggle { text: root.names[i]; checked: root.section == i; toggled => { root.choose(i); } }
+        }
+    }
+
+    if root.section == 0: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            if root.cards.length > 1: HorizontalLayout {
+                alignment: start;
+                spacing: 6px;
+                for c in root.cards: Toggle { text: c.title + "  " + c.value; checked: c.selected; toggled => { root.select(c.id); } }
+            }
+            LiveGraph {
+                graph-title: root.graph-title;
+                detail-series: root.detail-series;
+                aux-series: root.aux-series;
+                aux-title: root.aux-title;
+                hover-active: root.hover-active;
+                hover-x: root.hover-x;
+                hover-label: root.hover-label;
+                attrib-active: root.attrib-active;
+                attrib-rows: root.attrib-rows;
+                attrib-empty: root.attrib-empty;
+                hovered(x) => { root.hovered(x); }
+                hover-cleared => { root.hover-cleared(); }
+            }
+            Groups { left: root.left; right: root.right; narrow: root.narrow; }
+        }
+    }
+
+    if root.section == 1: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            Note { text: root.note; }
+            Table {
+                title: Lang.tr ? "Uygulamalar ve hizmetler" : "Applications and services";
+                columns: root.few-columns ? root.program-columns-narrow : root.program-columns;
+                rows: root.programs;
+                clickable: true;
+                open(i) => { root.open-program(i); }
+            }
+            Table {
+                title: Lang.tr ? "Süreçler" : "Processes";
+                columns: root.few-columns ? root.program-columns-narrow : root.process-columns;
+                rows: root.processes;
+                clickable: true;
+                open(i) => { root.open-process(i); }
+            }
+            Table {
+                title: Lang.tr ? "UDP ve QUIC kullananlar" : "Users of UDP and QUIC";
+                columns: root.udp-columns;
+                rows: root.udp;
+            }
+            Note { text: root.udp-note; }
+            HorizontalLayout {
+                alignment: start;
+                SmallButton { height: 28px; text: Lang.tr ? "Yönetici izniyle 10 saniye say…" : "Count for 10 seconds as administrator…"; clicked => { root.count-udp(); } }
+            }
+        }
+    }
+
+    if root.section == 2: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            Note { text: root.note; }
+            if root.chosen == "": Note { text: Lang.tr ? "Ayrıntısı ve sunucuya giden yol için bir bağlantıya tıklayın." : "Click a connection for its details and the way to its server."; }
+            if root.chosen != "": Groups { left: root.left; right: root.right; narrow: root.narrow; }
+            if root.chosen != "": HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                SmallButton {
+                    height: 28px;
+                    enabled: root.can-walk && !root.walking;
+                    text: root.walking ? (Lang.tr ? "İnceleniyor…" : "Tracing…") : (Lang.tr ? "Rotayı incele" : "Trace route");
+                    clicked => { root.walk(); }
+                }
+                if !root.can-walk: Text { text: Lang.tr ? "Rota yalnız IPv4 adresleri için incelenebilir." : "Only routes to IPv4 addresses can be traced."; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+            }
+            Table {
+                columns: root.few-columns ? root.connection-columns-narrow : root.connection-columns;
+                rows: root.connections;
+                clickable: true;
+                open(i) => { root.open-connection(i); }
+            }
+        }
+    }
+
+    if root.section == 3: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            HorizontalLayout {
+                alignment: start;
+                MainButton { enabled: !root.probing; text: root.probing ? (Lang.tr ? "Ölçülüyor…" : "Measuring…") : (Lang.tr ? "Gecikmeyi ölç" : "Measure delay"); clicked => { root.measure(); } }
+            }
+            Note { text: root.note; }
+            Groups { left: root.left; right: root.right; narrow: root.narrow; }
+            if root.dns.length > 0: Table {
+                title: Lang.tr ? "Ad sunucuları (DNS)" : "Name servers (DNS)";
+                columns: root.dns-columns;
+                rows: root.dns;
+                note: Lang.tr ? "Yavaş ya da yanıtsız bir ad sunucusu sayfaların geç açılmasına yol açar; açılmış bir indirmeyi yavaşlatmaz." : "A slow or silent name server delays opening pages; it does not slow down a running download.";
+            }
+        }
+    }
+
+    if root.section == 4: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            Card {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    Text { text: Lang.tr ? "Hattın hızı" : "Speed of the line"; color: Theme.text; font-weight: 700; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 14px;
+                        Field { label: Lang.tr ? "İndirme" : "Download"; hint: "Mbit/s"; value <=> root.down; }
+                        Field { label: Lang.tr ? "Yükleme" : "Upload"; hint: "Mbit/s"; value <=> root.up; }
+                        SmallButton { height: 28px; text: Lang.tr ? "Kaydet" : "Save"; clicked => { root.save-line(); } }
+                    }
+                    Note { text: root.note; }
+                }
+            }
+            Card {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    Text { text: Lang.tr ? "İsteğe bağlı hız testi" : "Optional speed test"; color: Theme.text; font-weight: 700; }
+                    Note { text: Lang.tr ? "İnternet kotanızı kullanır ve yalnız siz başlatırsanız çalışır. Hızlı hatlarda büyük sınır daha doğru sonuç verir." : "Uses your data allowance and runs only when you start it. On fast lines a larger limit gives a better result."; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 6px;
+                        Text { text: Lang.tr ? "En çok" : "At most"; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                        for n[i] in ["25 MB", "100 MB", "300 MB"]: Toggle { text: n; enabled: !root.testing; checked: root.quota == i; toggled => { root.choose-quota(i); } }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        MainButton { enabled: !root.testing; text: root.testing ? (Lang.tr ? "Test sürüyor…" : "Test running…") : (Lang.tr ? "Hız testi…" : "Speed test…"); clicked => { root.test-speed(); } }
+                        if root.testing: SmallButton { height: 28px; text: Lang.tr ? "Vazgeç" : "Cancel"; clicked => { root.cancel-speed(); } }
+                        if root.can-adopt: SmallButton { height: 28px; text: Lang.tr ? "Sonucu hattın hızı olarak kaydet" : "Save result as speed of the line"; clicked => { root.adopt(); } }
+                    }
+                }
+            }
+            Groups { left: root.left; right: root.right; narrow: root.narrow; }
+        }
+    }
+}

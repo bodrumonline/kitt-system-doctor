@@ -1,0 +1,226 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Toggle, StatRow, Check, ThemedSlider, Scroll } from "widgets.slint";
+import { RefreshPreset } from "structs.slint";
+import { AboutSlint } from "std-widgets.slint";
+
+export component Settings inherits Scroll {
+    in property <[RefreshPreset]> presets;
+    in property <int> refresh-ms;
+    in property <string> refresh-label;
+    in property <bool> attribution-enabled;
+    in property <string> attribution-status;
+    in property <bool> gpu-enabled;
+    in property <string> gpu-status;
+    in property <int> ui-scale;
+    in property <string> version;
+    in property <string> build;
+    in property <int> theme-index;
+    in property <int> language;
+    callback language-changed(int);
+
+    callback set-refresh(int);
+    callback attribution-toggled(bool);
+    callback gpu-toggled(bool);
+    callback theme-changed(int);
+    callback set-ui-scale(int);
+
+    VerticalLayout {
+        spacing: 12px;
+        padding-right: 12px;
+        Text { text: Lang.tr ? "Ayarlar" : "Settings"; font-size: 20px; font-weight: 700; color: Theme.text; }
+        Text { text: Lang.tr ? "Ölçüm ve görünüm ayarları." : "Tweak how System Doctor samples and displays system data."; color: Theme.text-dim; }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "Görünüm" : "Appearance"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text {
+                    text: Lang.tr ? "Renk düzenini seçin. \"Sistem\" masaüstü tercihinizi izler." : "Choose a colour scheme. \"System\" follows your desktop preference.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    Toggle {
+                        text: Lang.tr ? "Koyu" : "Dark";
+                        min-width: 76px;
+                        checked: root.theme-index == 0;
+                        toggled => { root.theme-changed(0); }
+                    }
+                    Toggle {
+                        text: Lang.tr ? "Açık" : "Light";
+                        min-width: 76px;
+                        checked: root.theme-index == 1;
+                        toggled => { root.theme-changed(1); }
+                    }
+                    Toggle {
+                        text: Lang.tr ? "Sistem" : "System";
+                        min-width: 86px;
+                        checked: root.theme-index == 2;
+                        toggled => { root.theme-changed(2); }
+                    }
+                }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "Dil" : "Language"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for name[i] in [Lang.tr ? "Sistem" : "System", "Türkçe", "English"]: Toggle {
+                        text: name;
+                        min-width: 86px;
+                        checked: root.language == i;
+                        toggled => { root.language-changed(i); }
+                    }
+                }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "Yenileme sıklığı" : "Refresh rate"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text {
+                    text: Lang.tr ? "Sistemin ne sıklıkta ölçüleceği. Kısa aralık daha canlıdır ama daha çok işlemci kullanır." : "How often the sampler thread polls the system. Lower intervals feel snappier but use more CPU.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    // start-aligned so chips size to their content instead of
+                    // each stretching to an equal share of the full width.
+                    alignment: start;
+                    for p in root.presets: Toggle {
+                        text: p.label;
+                        min-width: 76px;
+                        checked: p.selected;
+                        toggled => { root.set-refresh(p.ms); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: Lang.tr ? "Özel" : "Custom"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+                    ThemedSlider {
+                        horizontal-stretch: 1;
+                        minimum: 100;
+                        maximum: 30000;
+                        value: root.refresh-ms;
+                        changed(v) => { root.set-refresh(v); }
+                    }
+                    Text { text: root.refresh-ms + " ms"; color: Theme.text; vertical-alignment: center; }
+                }
+                Text { text: root.refresh-label; color: Theme.accent; font-weight: 700; }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "Grafikte süreç payları" : "Per-process graph attribution"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text {
+                    text: Lang.tr ? "İşlemci, bellek, disk, GPU ve pil grafiklerindeki her nokta için en yoğun süreçleri kaydeder. Açıkken bir noktanın üzerine gelince süreçler görünür (pil tüketimi işlemci payından tahmin edilir). Her ölçümde bütün süreçler taranacağı için varsayılan olarak kapalıdır." : "Record the heaviest processes behind each point on the CPU, memory, disk, GPU and battery graphs. When on, hover any point to see the top processes (battery drain is estimated from each process's CPU share). This makes the sampler scan the full process list every tick, so it's off by default.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                Check {
+                    text: Lang.tr ? "Grafiğin üzerine gelince en yoğun süreçleri göster" : "Show top processes on graph hover";
+                    checked: root.attribution-enabled;
+                    toggled => { root.attribution-toggled(!root.attribution-enabled); }
+                }
+                Text { text: root.attribution-status; color: root.attribution-enabled ? Theme.accent : Theme.text-dim; font-weight: 700; }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "GPU ölçümü" : "GPU monitoring"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text {
+                    text: Lang.tr ? "GPU yükünü, belleğini, sıcaklığını ve gücünü okur. NVIDIA kartlarda NVML/CUDA kitaplıklarını yükler (yaklaşık 20 MB bellek). Gerekmiyorsa kapatın; bellek ancak uygulama yeniden başlayınca tümüyle geri gelir." : "Read GPU utilization, VRAM, temperature and power. On NVIDIA this loads the NVML/CUDA libraries (~20 MB resident). Turn it off to reclaim that memory if you don't need GPU stats — restart the app for the full saving once it has been loaded.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                Check {
+                    text: Lang.tr ? "GPU ölç" : "Monitor the GPU";
+                    checked: root.gpu-enabled;
+                    toggled => { root.gpu-toggled(!root.gpu-enabled); }
+                }
+                Text { text: root.gpu-status; color: root.gpu-enabled ? Theme.accent : Theme.text-dim; font-weight: 700; }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Text { text: Lang.tr ? "Arayüz ölçeği" : "Interface scale"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text {
+                    text: Lang.tr ? "Bütün yazı ve düğmeleri büyütür ya da küçültür. Varsayılanın küçük kaldığı yüksek çözünürlüklü (4K) ekranlar için kullanışlıdır." : "Enlarge or shrink all text and controls. Handy on high-DPI (4K) screens where the default UI feels too small.";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for pct in [100, 125, 150, 175, 200]: Toggle {
+                        text: pct + "%";
+                        min-width: 64px;
+                        checked: root.ui-scale == pct;
+                        toggled => { root.set-ui-scale(pct); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: Lang.tr ? "Özel" : "Custom"; color: Theme.text-dim; font-size: 11px; vertical-alignment: center; }
+                    ThemedSlider {
+                        horizontal-stretch: 1;
+                        minimum: 75;
+                        maximum: 250;
+                        value: root.ui-scale;
+                        changed(v) => { root.set-ui-scale(v); }
+                    }
+                    Text { text: root.ui-scale + "%"; color: Theme.text; vertical-alignment: center; }
+                }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                Text { text: Lang.tr ? "Hakkında" : "About"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                StatRow { label: Lang.tr ? "Sürüm" : "Version"; value: root.version; }
+                StatRow { label: Lang.tr ? "Derleme" : "Build"; value: root.build; }
+                StatRow { label: Lang.tr ? "Lisans" : "License"; value: "MIT"; }
+                Text {
+                    text: Lang.tr ? "Free Forever: bütün özellikler ücretsizdir. Reklam, abonelik, hesap ve telemetri yok; internet bağlantısı gerekmez." : "Free Forever: every feature is free. No advertising, subscription, account or telemetry, and no internet connection needed.";
+                    color: Theme.text; font-size: 12px; wrap: word-wrap;
+                }
+                Text {
+                    text: Lang.tr ? "Trystan Sarrade'ın rproc uygulamasından geliştirildi (MIT, © 2026 Trystan Sarrade)." : "Developed from rproc by Trystan Sarrade (MIT, © 2026 Trystan Sarrade).";
+                    color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    padding-top: 8px;
+                    // Its text follows the widget palette, not ours, and is
+                    // dark in both themes.
+                    Rectangle {
+                        width: 190px;
+                        height: 104px;
+                        border-radius: 8px;
+                        background: #f4f4f4;
+                        AboutSlint { x: 5px; y: 5px; width: 180px; height: 94px; }
+                    }
+                }
+            }
+        }
+        // Takes what is left in a tall window, or the cards would grow.
+        Rectangle { min-height: 8px; vertical-stretch: 1000; }
+    }
+}

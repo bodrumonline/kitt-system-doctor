@@ -1,0 +1,78 @@
+import { Theme, Lang } from "theme.slint";
+import { Scroll, SmallButton, Toggle } from "widgets.slint";
+import { PageHeader, Table } from "parts.slint";
+import { TableRow, TableColumn } from "structs.slint";
+
+export component Errors inherits VerticalLayout {
+    in property <int> period;
+    in property <bool> loading;
+    in property <[TableRow]> rows;
+    in property <string> note;
+    in property <[TableRow]> units;
+    callback choose(int);
+    callback reload();
+    callback open-unit(int);
+    callback open-log();
+    property <bool> narrow: root.width < 760px;
+    property <[TableColumn]> few: [
+        { title: Lang.tr ? "Son görülme" : "Last seen", share: 0.20 },
+        { title: Lang.tr ? "Olay" : "Event", share: 0.32 },
+        { title: Lang.tr ? "Aygıt" : "Device", share: 0 },
+        { title: Lang.tr ? "Kayıt" : "Record", share: 0.36 },
+        { title: Lang.tr ? "Yineleme" : "Repeated", share: 0.12 },
+    ];
+    property <[TableColumn]> wide: [
+        { title: Lang.tr ? "Son görülme" : "Last seen", share: 0.11 },
+        { title: Lang.tr ? "Olay" : "Event", share: 0.22 },
+        { title: Lang.tr ? "Aygıt" : "Device", share: 0.12 },
+        { title: Lang.tr ? "Kayıt" : "Record", share: 0.47 },
+        { title: Lang.tr ? "Yineleme" : "Repeated", share: 0.08 },
+    ];
+    spacing: 10px;
+    PageHeader {
+        title: Lang.tr ? "Sistem Hataları" : "System Errors";
+        subtitle: root.loading ? (Lang.tr ? "Günlük okunuyor…" : "Reading the log…") : (Lang.tr ? "Çekirdeğin ve systemd'nin kendi kayıtları" : "Records of the kernel and systemd themselves");
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                SmallButton { height: 28px; text: Lang.tr ? "Çekirdek günlüğü" : "Kernel log"; clicked => { root.open-log(); } }
+                SmallButton { height: 28px; text: "⟳"; clicked => { root.reload(); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for name[i] in [
+            Lang.tr ? "Son 1 saat" : "Last hour",
+            Lang.tr ? "Son 24 saat" : "Last 24 hours",
+            Lang.tr ? "Son 7 gün" : "Last 7 days",
+        ]: Toggle { text: name; checked: root.period == i; toggled => { root.choose(i); } }
+    }
+    Scroll {
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            Table {
+                title: Lang.tr ? "Şu anda başarısız durumda olan hizmetler" : "Services in the failed state now";
+                clickable: true;
+                columns: [
+                    { title: Lang.tr ? "Hizmet" : "Service", share: 0.40 },
+                    { title: Lang.tr ? "Kapsam" : "Scope", share: 0.14 },
+                    { title: Lang.tr ? "Açıklama" : "Description", share: 0.46 },
+                ];
+                rows: root.units;
+                note: root.units.length > 0 ? (Lang.tr ? "Nedenini görmek için satıra tıklayın." : "Click a row to see why.") : (Lang.tr ? "Başarısız hizmet yok." : "No failed service.");
+                open(i) => { root.open-unit(i); }
+            }
+            Table {
+                title: Lang.tr ? "Günlükteki hata kayıtları" : "Errors in the log";
+                columns: root.narrow ? root.few : root.wide;
+                rows: root.rows;
+                note: root.note;
+            }
+        }
+    }
+}

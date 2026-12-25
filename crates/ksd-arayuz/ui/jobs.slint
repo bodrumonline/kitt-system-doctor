@@ -1,0 +1,92 @@
+import { Theme, Lang } from "theme.slint";
+import { Panel, SmallButton, SearchBox, Toggle, ListView } from "widgets.slint";
+import { JobRow } from "structs.slint";
+
+export component Jobs inherits VerticalLayout {
+    // A small window keeps the buttons and drops what the details repeat.
+    property <bool> wide: self.width >= 1000px;
+    property <bool> small: self.width < 680px;
+    property <length> name-width: root.small ? 170px : 210px;
+    in property <[JobRow]> rows;
+    in property <string> count-label;
+    in property <int> kind;
+    in-out property <string> filter;
+    callback reload();
+    callback choose(int);
+    callback filter-changed(string);
+    callback open(int);
+    spacing: 6px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: Lang.tr ? "Otomatik görevler" : "Automatic jobs"; font-size: 20px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        SmallButton { height: 28px; text: "⟳"; clicked => { root.reload(); } }
+        SearchBox { width: 180px; placeholder: Lang.tr ? "Süz…" : "Filter…"; text <=> root.filter; edited(t) => { root.filter-changed(t); } }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for name[i] in [
+            Lang.tr ? "Tümü" : "All",
+            Lang.tr ? "Zamanlayıcı" : "Timers",
+            "Cron",
+            Lang.tr ? "Dosya izleyen" : "File watchers",
+            Lang.tr ? "Bağlantı bekleyen" : "Sockets",
+        ]: Toggle { text: name; checked: root.kind == i; toggled => { root.choose(i); } }
+    }
+    Text { text: Lang.tr ? "Kendiliğinden iş başlatan her şey. Başka kullanıcıların kişisel Cron görevleri yönetici yetkisi olmadan okunamaz." : "Everything that starts work by itself. Personal Cron jobs of other users cannot be read without administrator rights."; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+    Panel {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 8px;
+            HorizontalLayout {
+                height: 26px;
+                spacing: 6px;
+                Text { width: root.name-width; text: Lang.tr ? "Görev" : "Job"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text { horizontal-stretch: 1; min-width: 40px; preferred-width: 0px; text: Lang.tr ? "Ne sıklıkta" : "How often"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Text { width: root.small ? 130px : 165px; text: Lang.tr ? "Sonraki çalışma" : "Next run"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if root.wide: Text { width: 165px; text: Lang.tr ? "Son çalışma" : "Last run"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if root.wide: Text { horizontal-stretch: 2; min-width: 60px; preferred-width: 0px; text: Lang.tr ? "Başlattığı" : "Starts"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                if !root.small: Text { width: 60px; text: Lang.tr ? "Durum" : "State"; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                Rectangle { width: 84px; }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for row in root.rows: Rectangle {
+                    height: 40px;
+                    background: ta.has-hover ? Theme.hover-bg.with-alpha(0.5) : transparent;
+                    ta := TouchArea { mouse-cursor: pointer; double-clicked => { root.open(row.index); } }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        VerticalLayout {
+                            width: root.name-width;
+                            alignment: center;
+                            Text { text: row.name; color: Theme.text; overflow: elide; }
+                            Text { text: row.scope; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+                        }
+                        Text { horizontal-stretch: 1; min-width: 40px; preferred-width: 0px; text: row.schedule; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        Text { width: root.small ? 130px : 165px; text: row.next; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        if root.wide: Text { width: 165px; text: row.last; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        if root.wide: VerticalLayout {
+                            horizontal-stretch: 2;
+                            min-width: 60px;
+                            preferred-width: 0px;
+                            alignment: center;
+                            Text { text: row.runs; color: Theme.text; font-size: 12px; overflow: elide; }
+                            if row.description != "": Text { text: row.description; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+                        }
+                        if !root.small: Text { width: 60px; text: row.state; color: row.active ? Theme.ok : Theme.text-dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        VerticalLayout {
+                            width: 84px;
+                            padding-right: 10px;
+                            alignment: center;
+                            SmallButton { text: Lang.tr ? "Ayrıntı" : "Details"; clicked => { root.open(row.index); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Text { text: root.count-label; color: Theme.text-dim; font-size: 11px; }
+}
