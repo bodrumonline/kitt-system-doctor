@@ -5,6 +5,8 @@ import { StatLine, FindingPart, UnitLink } from "structs.slint";
 
 // Everything about one systemd unit, with the actions it allows.
 export component UnitPanel inherits Rectangle {
+    // 0 a unit, 1 the kernel log, 2 records that are already here.
+    in property <int> kind;
     in property <string> title;
     in property <string> subtitle;
     in property <bool> loading;
@@ -29,24 +31,25 @@ export component UnitPanel inherits Rectangle {
     callback copy-log();
     callback close();
     background: #00000099;
-    TouchArea { clicked => { root.close(); } }
+    // The page behind must not scroll with the wheel.
+    TouchArea { clicked => { root.close(); } scroll-event => { accept } }
     Card {
         width: Math.min(760px, root.width - 60px);
         height: root.height - 60px;
         x: (root.width - self.width) / 2;
         y: 30px;
-        TouchArea {}
+        TouchArea { scroll-event => { accept } }
         VerticalLayout {
             padding: 18px;
             spacing: 10px;
             HorizontalLayout {
                 spacing: 8px;
                 Text { text: root.title; font-size: 16px; font-weight: 700; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
-                SmallButton { text: "⟳"; clicked => { root.reload(); } }
+                if root.kind != 2: SmallButton { text: "⟳"; clicked => { root.reload(); } }
                 SmallButton { text: "✕"; clicked => { root.close(); } }
             }
             Text { text: root.loading ? (Lang.tr ? "Okunuyor…" : "Reading…") : root.subtitle; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
-            if !root.loading: HorizontalLayout {
+            if !root.loading && root.kind == 0: HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
                 if !root.running: SmallButton { text: Lang.tr ? "Başlat" : "Start"; enabled: root.can-start; clicked => { root.act("start"); } }

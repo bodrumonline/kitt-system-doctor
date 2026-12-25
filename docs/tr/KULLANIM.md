@@ -46,7 +46,7 @@ izni yok", "aygıt uykuda", "sistem bildirmiyor". `≥` en az, `~` tahmin demekt
 | Hizmetler | Bellek, işlemci süresi ve günlüğüyle systemd hizmetleri |
 | Başlangıç Uygulamaları | Bilgisayarla birlikte ne başlıyor, ne kadar sürmüş |
 | Otomatik Görevler | Zamanlayıcılar, Cron görevleri, dosya izleyen ve bağlantı bekleyenler |
-| Sistem Hataları | Başarısız hizmetler ve çekirdek günlüğündeki hatalar |
+| Sistem Hataları | Ne ters gitti, sürüyor mu, kodlar ne demek, ne yapılabilir? |
 | Ayarlar | Tema, dil, yenileme sıklığı, boyut, hakkında |
 
 ### Ağ sayfası
@@ -60,6 +60,27 @@ izni yok", "aygıt uykuda", "sistem bildirmiyor". `≥` en az, `~` tahmin demekt
 - **Gecikme ve DNS** modemi, ad sunucusunu ve interneti karşılaştırır.
 - **Hız ve kapasite**: sözleşmenizdeki hızı girin ya da hız testini başlatın.
   En çok 25, 100 ya da 300 MB kullanır ve önce sunucusunun adını söyler.
+
+### Sistem Hataları sayfası
+
+Çekirdeğin, systemd'nin ve programların birbirine ait kayıtları tek kart olur:
+aynı aygıt, hizmet ya da program ve aynı tür olay.
+
+- **Sürüyor** yalnızca az önce denetlenen şey için yazılır: başarısız durumdaki
+  bir hizmet, salt okunura düşmüş bir dosya sistemi ya da daha önce de birkaç
+  kez olup son beş dakikada yeniden yazılan bir hata. **Tekrarlıyor** ayrı
+  zamanlarda olmuştur, **geçmiş** bir kez olmuştur.
+- Her kartta ilk ve son zaman, tekrar sayısı, kodların anlamı, olası nedenler,
+  öneriler ve bilinmeyenler vardır. Kayıt bir şeyin olduğunu kanıtlar, hangi
+  parçanın bozuk olduğunu değil.
+- **Aynı anda** beş saniye içindeki öteki hataları sayar. Bu bir ipucudur,
+  neden değildir.
+- **Ham kayıtlar** günlükte yazanı olduğu gibi gösterir. **Çekirdek günlüğü**
+  son yedi günün bütün uyarılarını açar.
+- **Önemsizleri göster** tek seferlik komutları (`systemd-run`, `bwrap`),
+  kapanış sırasında yazılanları ve arıza göstermeyen uyarıları ekler. Tek
+  seferlik komutun kartında komutu, günlük ya da dosya yolu söylüyorsa
+  uygulaması yazar.
 
 ## İşlemler
 

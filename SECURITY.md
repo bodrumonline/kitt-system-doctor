@@ -11,10 +11,12 @@
 
 ## Reporting a problem
 
-**There is no private reporting address yet.** It will be written here when the
-project page opens. Until then please do not put the details of a
-vulnerability into a public place; say only that you found one and ask for a
-private way to send it.
+Use **Security → Report a vulnerability** on the project page,
+<https://github.com/bodrumonline/kitt-system-doctor>. Only the maintainer sees
+such a report. Please do not put the details of a vulnerability into a public
+issue.
+
+The project page is not open yet; this way works from the day it opens.
 
 Useful in a report: version (`ksd-cli --version`), distribution, what you did,
 what happened, what an attacker would gain. Remove names and addresses you do

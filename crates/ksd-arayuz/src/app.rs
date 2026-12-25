@@ -446,7 +446,7 @@ fn page(window: &MainWindow, st: &mut UiState) {
         tab::JOBS => jobs::apply(window, &st.jobs),
         tab::SENSORS => sensors::apply(window, &mut st.sensors, &st.snapshot),
         tab::USB => usb::apply(window, &mut st.usb),
-        tab::ERRORS => errors::apply(window, &st.errors),
+        tab::ERRORS => errors::apply(window, &mut st.errors),
         _ => {}
     }
     apply_prop(window, st);
@@ -528,8 +528,16 @@ fn go_to(window: &MainWindow, st: &mut UiState, place: Place) {
         Place::Gpu(address) => index(s.gpus.iter().position(|g| g.address == address), "gpu"),
         Place::Network(name) => index(s.system.nets.iter().position(|n| n.name == name), "net"),
     };
-    if let Some(id) = section {
-        open_device(window, st, &id);
+    match section {
+        Some(id) => open_device(window, st, &id),
+        None => st.confirm.note(
+            false,
+            t(
+                "Bu aygıt şu anda bilgisayarda görünmüyor.",
+                "This device is not visible on the computer now.",
+            )
+            .into(),
+        ),
     }
 }
 
@@ -817,9 +825,19 @@ fn install_callbacks(window: &MainWindow, state: &Rc<RefCell<UiState>>) {
     window.on_error_reload(handler!(|w, s| {
         s.errors.reload();
     }));
-    window.on_error_open_unit(handler!(|w, s, i: i32| {
-        if let Some((name, scope)) = s.errors.unit(i as usize) {
-            s.unit.show(&name, scope);
+    window.on_error_choose_area(handler!(|w, s, i: i32| {
+        s.errors.choose_area(i as usize);
+    }));
+    window.on_error_show_minor(handler!(|w, s| {
+        s.errors.toggle_minor();
+    }));
+    window.on_error_go(handler!(|w, s, i: i32, link: i32| {
+        match s.errors.follow(i as usize, link as usize) {
+            Some(errors::Link::Place(p)) => go_to(&w, &mut s, p),
+            Some(errors::Link::Raw(title, below, records)) => {
+                s.unit.show_records(title, below, records);
+            }
+            None => {}
         }
     }));
     window.on_error_open_log(handler!(|w, s| {

@@ -11,7 +11,7 @@ use crate::run;
 
 const LIMIT: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Boot,
     /// The system ended itself in order.
@@ -102,9 +102,11 @@ pub fn events(since: f64, until: f64) -> Result<Vec<Event>, Why> {
         until,
     )?;
     if text.trim().is_empty() {
-        // An unprivileged user outside the `adm` group sees no kernel records.
-        // Even a quiet kernel writes some during start.
-        return Err(Why::PermissionDenied);
+        return if kernel_hidden() {
+            Err(Why::PermissionDenied)
+        } else {
+            Ok(vec![])
+        };
     }
     Ok(parse(&text))
 }
@@ -123,11 +125,32 @@ pub fn activity(since: f64, until: f64) -> Result<Activity, Why> {
 }
 
 fn read(matches: &[&str], since: f64, until: f64) -> Result<String, Why> {
-    let since = format!("--since=@{since:.0}");
-    let until = format!("--until=@{until:.0}");
-    let mut args = vec!["--no-pager", "-q", "-o", "short-unix", &since, &until];
+    let span = span(since, until, now());
+    let mut args = vec!["-o", "short-unix"];
+    args.extend(span.iter().map(String::as_str));
     args.extend(matches);
-    run::output("journalctl", &args, LIMIT).map_err(|why| {
+    query(&args)
+}
+
+/// `journalctl` finds nothing before `--until` once the clock was set back,
+/// so a period that lasts until now goes without it.
+fn span(since: f64, until: f64, now: f64) -> Vec<String> {
+    let mut out = vec![format!("--since=@{since:.0}")];
+    if until < now - 2.0 {
+        out.push(format!("--until=@{until:.0}"));
+    }
+    out
+}
+
+/// An unprivileged user outside the `adm` group sees no kernel records at all;
+/// even a quiet kernel writes some during start.
+pub(crate) fn kernel_hidden() -> bool {
+    query(&["-n", "1", "_TRANSPORT=kernel"]).is_ok_and(|s| s.trim().is_empty())
+}
+
+pub(crate) fn query(args: &[&str]) -> Result<String, Why> {
+    let all: Vec<&str> = ["--no-pager", "-q"].iter().chain(args).copied().collect();
+    run::output("journalctl", &all, LIMIT).map_err(|why| {
         // journalctl ends with an error when it may open none of the files.
         if why == Why::ReadFailed && closed(&["/var/log/journal", "/run/log/journal"]) {
             Why::PermissionDenied
@@ -200,7 +223,8 @@ pub fn parse(text: &str) -> Vec<Event> {
         .collect()
 }
 
-fn kernel(m: &str) -> Option<(Kind, &str, &str)> {
+/// Kind, device and text of a message of the kernel, when it is a known one.
+pub fn kernel(m: &str) -> Option<(Kind, &str, &str)> {
     let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
     if m.starts_with("Linux version ") {
         return Some((Kind::Boot, "", m));

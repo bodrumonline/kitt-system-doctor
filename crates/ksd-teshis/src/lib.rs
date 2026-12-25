@@ -4,6 +4,7 @@
 
 pub mod evidence;
 pub mod finding;
+pub mod incidents;
 pub mod observe;
 mod rules;
 pub mod text;

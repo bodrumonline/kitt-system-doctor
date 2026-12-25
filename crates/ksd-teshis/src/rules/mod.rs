@@ -5,7 +5,7 @@ mod background;
 mod compute;
 mod hardware;
 mod input;
-mod local_network;
+pub(crate) mod local_network;
 mod network;
 mod remote;
 mod storage;

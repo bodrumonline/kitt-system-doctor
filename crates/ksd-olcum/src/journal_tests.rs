@@ -98,3 +98,10 @@ fn a_log_that_may_not_be_opened_is_a_missing_right() {
     assert_eq!(closed(&roots), !root_user);
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn a_period_until_now_is_asked_without_an_end() {
+    // With a clock that was set back, an end finds nothing at all.
+    assert_eq!(span(100.0, 1000.0, 1000.4), ["--since=@100"]);
+    assert_eq!(span(100.0, 500.0, 1000.0), ["--since=@100", "--until=@500"]);
+}

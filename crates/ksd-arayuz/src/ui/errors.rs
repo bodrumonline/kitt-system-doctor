@@ -1,66 +1,97 @@
-//! What went wrong in the system according to its own log, and services that
-//! failed.
+//! The errors in the system's log as incidents: grouped, explained and told
+//! apart by whether they still go on.
 
-use std::rc::Rc;
 use std::time::Duration;
 
-use ksd_olcum::journal::{self, Event, Kind};
 use ksd_olcum::reading::Why;
 use ksd_olcum::schedule::local_time;
-use ksd_olcum::services::{self, ServiceInfo, ServiceScope};
-use slint::{ModelRc, VecModel};
+use ksd_olcum::service_detail::Record;
+use ksd_olcum::{journal, records, services};
+use ksd_teshis::finding::Place;
+use ksd_teshis::incidents::{self, Area, Incident, moment};
+use ksd_teshis::text::Lang;
+use slint::{ModelRc, SharedString, VecModel};
 
 use crate::lang::{self, t};
-use crate::ui::model::sync;
+use crate::ui::diagnosis::place_label;
 use crate::ui::task::Task;
-use crate::{MainWindow, TableRow};
+use crate::{ErrorItem, FindingCard, FindingPart, MainWindow};
 
 const PERIODS: [Duration; 3] = [
     Duration::from_secs(3600),
     Duration::from_secs(86_400),
     Duration::from_secs(7 * 86_400),
 ];
-const ROWS: usize = 60;
+/// Filters in the first row; the rest goes below.
+const FIRST_ROW: usize = 6;
 
 struct Data {
-    events: Result<Vec<Event>, Why>,
-    failed: Vec<ServiceInfo>,
+    incidents: Vec<Incident>,
+    /// The log as a whole or the kernel's part of it could not be read.
+    log: Option<Why>,
+    kernel: Option<Why>,
+}
+
+pub enum Link {
+    Place(Place),
+    /// Title, what the records are, and the records.
+    Raw(String, String, Vec<Record>),
 }
 
 pub struct State {
     /// Index into `PERIODS`.
     pub period: i32,
+    area: Option<Area>,
+    minor: bool,
     data: Option<Data>,
     task: Option<Task<Data>>,
-    rows: Rc<VecModel<TableRow>>,
-    units: Rc<VecModel<TableRow>>,
+    /// The language the cards were made in; `None` when they must be remade.
+    /// Doing that with every sample would close the open ones.
+    shown: Option<Lang>,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            period: 1,
+            // Only a longer period shows what repeats.
+            period: 2,
+            area: None,
+            minor: false,
             data: None,
             task: None,
-            rows: Rc::default(),
-            units: Rc::default(),
+            shown: None,
         }
+    }
+}
+
+fn load(period: Duration) -> Data {
+    let now = journal::now();
+    match records::read(now - period.as_secs_f64()) {
+        Ok(log) => Data {
+            incidents: incidents::find(&log, &services::list(), &records::present(), now),
+            log: None,
+            kernel: log.kernel,
+        },
+        Err(why) => Data {
+            incidents: incidents::find(
+                &records::Log {
+                    kernel: Some(why),
+                    ..records::Log::default()
+                },
+                &services::list(),
+                &records::Present::default(),
+                now,
+            ),
+            log: Some(why),
+            kernel: None,
+        },
     }
 }
 
 impl State {
     pub fn reload(&mut self) {
         let period = PERIODS[(self.period.max(0) as usize).min(PERIODS.len() - 1)];
-        self.task = Some(Task::run(move || {
-            let now = journal::now();
-            Data {
-                events: journal::events(now - period.as_secs_f64(), now),
-                failed: services::list()
-                    .into_iter()
-                    .filter(|s| s.active == "failed")
-                    .collect(),
-            }
-        }));
+        self.task = Some(Task::run(move || load(period)));
     }
 
     pub fn poll(&mut self) -> bool {
@@ -70,15 +101,84 @@ impl State {
         match Task::take(&mut self.task) {
             Some(d) => {
                 self.data = Some(d);
+                self.shown = None;
                 true
             }
             None => false,
         }
     }
 
-    pub fn unit(&self, index: usize) -> Option<(String, ServiceScope)> {
-        let s = self.data.as_ref()?.failed.get(index)?;
-        Some((s.name.clone(), s.scope.clone()))
+    pub fn choose_area(&mut self, index: usize) {
+        self.area = index
+            .checked_sub(1)
+            .and_then(|i| self.areas().get(i).map(|(a, _)| *a));
+        self.shown = None;
+    }
+
+    pub fn toggle_minor(&mut self) {
+        self.minor = !self.minor;
+        self.shown = None;
+    }
+
+    fn all(&self) -> &[Incident] {
+        self.data.as_ref().map_or(&[], |d| &d.incidents)
+    }
+
+    /// Areas with incidents that matter, and how many.
+    fn areas(&self) -> Vec<(Area, usize)> {
+        let mut out: Vec<(Area, usize)> = Vec::new();
+        for i in self.all().iter().filter(|i| self.minor || !i.minor) {
+            match out.iter_mut().find(|(a, _)| *a == i.area) {
+                Some((_, n)) => *n += 1,
+                None => out.push((i.area, 1)),
+            }
+        }
+        // The chosen one stays, or its filter could not be seen.
+        if let Some(a) = self.area.filter(|a| !out.iter().any(|(x, _)| x == a)) {
+            out.push((a, 0));
+        }
+        out.sort_by_key(|(a, _)| *a);
+        out
+    }
+
+    fn in_area(&self) -> impl Iterator<Item = &Incident> {
+        let area = self.area;
+        (self.all().iter()).filter(move |i| area.is_none_or(|a| a == i.area))
+    }
+
+    fn visible(&self) -> Vec<&Incident> {
+        self.in_area().filter(|i| self.minor || !i.minor).collect()
+    }
+
+    pub fn follow(&self, index: usize, link: usize) -> Option<Link> {
+        let i = *self.visible().get(index)?;
+        if let Some(p) = i.places.get(link) {
+            return Some(Link::Place(p.clone()));
+        }
+        let below = if i.raw.len() < i.records {
+            format!(
+                "{} {} · {} {}",
+                t("En yeni", "Newest"),
+                i.raw.len(),
+                t("toplam", "total"),
+                i.records
+            )
+        } else {
+            t(
+                "Günlükte yazdığı gibi, en yenisi üstte.",
+                "As the log has them, newest first.",
+            )
+            .into()
+        };
+        let raw = i.raw.iter().map(|(at, text)| Record {
+            at: *at,
+            text: text.clone(),
+        });
+        Some(Link::Raw(
+            i.problem.get(lang::current()).into(),
+            below,
+            raw.collect(),
+        ))
     }
 }
 
@@ -89,133 +189,192 @@ pub fn when(at: f64) -> String {
     })
 }
 
-/// Name of the event and how much it matters; `None` for ordinary ones.
-fn meaning(e: &Event) -> Option<(&'static str, i32)> {
-    Some(match &e.kind {
-        Kind::HardwareError => (t("Donanım hatası bildirimi", "Hardware error report"), 2),
-        Kind::DiskError => (t("Disk hatası", "Disk error"), 2),
-        Kind::FilesystemError => (t("Dosya sistemi hatası", "File system error"), 2),
-        Kind::GpuFault => (t("Ekran kartı takıldı", "Graphics card hang"), 2),
-        Kind::Lockup => (t("Çekirdek takılması", "Kernel lockup"), 2),
-        // The machine had memory left; a service or container reached its own limit.
-        Kind::OutOfMemory if e.text.contains("cgroup") => (
-            t(
-                "Program kendi bellek sınırını aştı",
-                "Program exceeded its own memory limit",
-            ),
-            2,
-        ),
-        Kind::OutOfMemory => (
-            t(
-                "Bellek bitti, süreç sonlandırıldı",
-                "Out of memory, process ended",
-            ),
-            2,
-        ),
-        Kind::Overheated => (t("Aşırı ısınma", "Overheating"), 2),
-        Kind::UsbError => (t("USB bağlantı hatası", "USB connection error"), 2),
-        Kind::WifiDropped(_) => (t("Wi-Fi bağlantısı kesildi", "Wi-Fi connection ended"), 0),
-        Kind::Boot | Kind::ShutdownBegun | Kind::UsbGone | Kind::UsbFound | Kind::MouseFound => {
-            return None;
-        }
-    })
+/// Colour of the card: what is over is no present alarm.
+fn severity(i: &Incident) -> i32 {
+    match (i.state, i.minor) {
+        (incidents::State::Ongoing, false) => i32::from(i.weight).max(1),
+        (incidents::State::Repeating, false) => i32::from(i.weight).min(1),
+        _ => -1,
+    }
 }
 
-/// Newest first; the same record again only raises its count.
-fn rows(events: &[Event]) -> Vec<TableRow> {
-    let mut seen: Vec<(&Event, usize)> = Vec::new();
-    for e in events.iter().rev().filter(|e| meaning(e).is_some()) {
-        match seen
-            .iter_mut()
-            .find(|(s, _)| s.kind == e.kind && s.device == e.device && same_text(&s.text, &e.text))
-        {
-            Some((_, n)) => *n += 1,
-            None => seen.push((e, 1)),
-        }
+fn brief(i: &Incident) -> String {
+    let times = match (i.first, i.last) {
+        (Some(a), Some(b)) if i.times > 1 => format!(
+            "{} {} · {} {} · {} {}",
+            t("İlk", "First"),
+            moment(a),
+            t("Son", "Last"),
+            moment(b),
+            i.times,
+            t("kez", "times")
+        ),
+        (_, Some(b)) => format!("{} · {}", moment(b), t("bir kez", "once")),
+        _ if i.hidden => t("Kayıtları okunamadı", "Its records could not be read").into(),
+        _ => t("Seçilen sürede kaydı yok", "No record in this period").into(),
+    };
+    let subject = match i.subject.as_str() {
+        s if s.is_empty() || i.problem.get(lang::current()).contains(s) => String::new(),
+        s => format!("{s} · "),
+    };
+    let l = lang::current();
+    // All services fail in the same words; the codes tell them apart.
+    let codes: Vec<&str> = i.codes.iter().take(2).map(|(_, m)| m.get(l)).collect();
+    let what = if i.area == Area::Service && !i.minor && !codes.is_empty() {
+        format!("{}: {}", t("Bildirilen", "Reported"), codes.join(" · "))
+    } else {
+        i.meaning.get(l).to_string()
+    };
+    format!("{subject}{times}\n{what}")
+}
+
+fn card(i: &Incident) -> FindingCard {
+    let l = lang::current();
+    let parts: Vec<FindingPart> = (i.parts(l).into_iter())
+        .map(|(label, lines)| FindingPart {
+            label: label.into(),
+            text: lines.join("\n").into(),
+        })
+        .collect();
+    let mut links: Vec<SharedString> = i.places.iter().map(|p| place_label(p).into()).collect();
+    if !i.raw.is_empty() {
+        let raw = format!("{} ({})", t("Ham kayıtlar", "Raw records"), i.records);
+        links.push(raw.into());
     }
-    seen.into_iter()
-        .take(ROWS)
-        .filter_map(|(e, n)| {
-            let (name, level) = meaning(e)?;
-            Some(TableRow {
-                a: when(e.at).into(),
-                b: name.into(),
-                c: match e.kind {
-                    // The log names no device here.
-                    Kind::OutOfMemory => Default::default(),
-                    _ => e.device.as_str().into(),
-                },
-                d: e.text.as_str().into(),
-                e: if n > 1 {
-                    format!("{n} {}", t("kez", "times")).into()
-                } else {
-                    Default::default()
-                },
-                level,
-                ..Default::default()
-            })
+    FindingCard {
+        problem: i.problem.get(l).into(),
+        severity: severity(i),
+        severity_text: format!("{} · {}", i.area.text(l), i.state.text(l)).into(),
+        parts: model(parts),
+        brief: brief(i).into(),
+        expanded: false,
+        links: model(links),
+    }
+}
+
+fn heading(i: &Incident) -> &'static str {
+    match (i.minor, i.state) {
+        (true, _) => t(
+            "Önemsiz: tek seferlik komutlar, kapanış sırasında yazılanlar ve arıza göstermeyen uyarılar",
+            "Unimportant: one-time commands, records from shutting down and warnings that show no fault",
+        ),
+        (_, incidents::State::Ongoing) => {
+            t("Sürüyor (şu anda doğrulandı)", "Ongoing (checked just now)")
+        }
+        (_, incidents::State::Repeating) => t("Tekrarlayan", "Repeating"),
+        (_, incidents::State::Past) => t("Geçmiş, bir kez oldu", "Past, happened once"),
+    }
+}
+
+fn items(list: &[&Incident]) -> Vec<ErrorItem> {
+    let mut last = "";
+    (list.iter())
+        .map(|i| {
+            let now = heading(i);
+            let new = std::mem::replace(&mut last, now) != now;
+            ErrorItem {
+                heading: if new { now.into() } else { Default::default() },
+                card: card(i),
+            }
         })
         .collect()
 }
 
-/// Records differ in addresses and counters although they say the same.
-fn same_text(a: &str, b: &str) -> bool {
-    let words = |s: &str| {
-        s.split_whitespace()
-            .filter(|w| !w.contains(|c: char| c.is_ascii_digit()))
-            .map(str::to_string)
+/// Lamp, headline and the line below it.
+fn overall(state: &State) -> (i32, String, String) {
+    let of = |s: incidents::State| {
+        (state.all().iter())
+            .filter(|i| !i.minor && i.state == s)
             .collect::<Vec<_>>()
     };
-    words(a) == words(b)
+    let (now, again, past) = (
+        of(incidents::State::Ongoing),
+        of(incidents::State::Repeating).len(),
+        of(incidents::State::Past).len(),
+    );
+    let minor = state.all().iter().filter(|i| i.minor).count();
+    let below = format!(
+        "{again} {} · {past} {} · {minor} {}",
+        t("tekrarlayan", "repeating"),
+        t("geçmiş", "past"),
+        t("önemsiz", "unimportant")
+    );
+    let unread = state.data.as_ref().is_some_and(|d| d.log.is_some());
+    let level = match now.iter().map(|i| severity(i)).max() {
+        Some(v) => v,
+        None if unread || again + past > 0 => -1,
+        None => 0,
+    };
+    let headline = match now.len() {
+        0 => t(
+            "Şu anda sürdüğü doğrulanan hata yok",
+            "No error is confirmed to go on now",
+        )
+        .into(),
+        n => format!("{n} {}", t("hata şu anda sürüyor", "errors go on now")),
+    };
+    (level, headline, below)
 }
 
-pub fn apply(window: &MainWindow, state: &State) {
+fn note(state: &State, shown: usize) -> String {
+    let l = lang::current();
+    match &state.data {
+        Some(Data { log: Some(w), .. }) => format!(
+            "{} {}",
+            t("Günlük okunamadı:", "The log could not be read:"),
+            w.text(l)
+        ),
+        Some(Data {
+            kernel: Some(w), ..
+        }) => format!(
+            "{} {}",
+            t(
+                "Çekirdeğin kayıtları okunamadı; donanım ve sürücü hataları burada eksik:",
+                "The kernel's records could not be read; errors of hardware and drivers are missing here:"
+            ),
+            w.text(l)
+        ),
+        Some(_) if shown == 0 => t(
+            "Bu seçimde önemli bir hata kaydı yok.",
+            "No error that matters in this selection.",
+        )
+        .into(),
+        _ => String::new(),
+    }
+}
+
+fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+pub fn apply(window: &MainWindow, state: &mut State) {
+    let l = lang::current();
     window.set_error_period(state.period);
     window.set_error_loading(state.task.is_some());
-    let Some(data) = &state.data else {
+    if state.data.is_none() || state.shown == Some(l) {
         return;
-    };
-    let (list, note) = match &data.events {
-        Err(w) => (vec![], w.text(lang::current()).to_string()),
-        Ok(e) => {
-            let list = rows(e);
-            let note = if list.is_empty() {
-                t(
-                    "Bu sürede çekirdek günlüğünde bilinen bir hata kaydı yok.",
-                    "The kernel log has no known error in this period.",
-                )
-            } else {
-                t(
-                    "Kayıtlar geçmişe aittir. Ne olduğunu söylerler, hangi parçanın bozuk olduğunu değil.",
-                    "Records are about the past. They say what happened, not which part is broken.",
-                )
-            };
-            (list, note.to_string())
-        }
-    };
-    sync(&state.rows, list);
-    window.set_error_rows(ModelRc::from(state.rows.clone()));
-    window.set_error_note(note.into());
-    sync(
-        &state.units,
-        data.failed
-            .iter()
-            .enumerate()
-            .map(|(i, s)| TableRow {
-                id: i as i32,
-                a: s.name.as_str().into(),
-                b: match s.scope {
-                    ServiceScope::System => t("sistem", "system"),
-                    ServiceScope::User => t("kullanıcı", "user"),
-                }
-                .into(),
-                c: s.description.as_str().into(),
-                level: 2,
-                ..Default::default()
-            })
-            .collect(),
-    );
-    window.set_error_units(ModelRc::from(state.units.clone()));
+    }
+    state.shown = Some(l);
+    let (level, headline, below) = overall(state);
+    window.set_error_level(level);
+    window.set_error_headline(headline.into());
+    window.set_error_subline(below.into());
+
+    let areas = state.areas();
+    let total: usize = areas.iter().map(|(_, n)| n).sum();
+    let mut names: Vec<SharedString> = vec![format!("{} ({total})", t("Tümü", "All")).into()];
+    names.extend((areas.iter()).map(|(a, n)| format!("{} ({n})", a.text(l)).into()));
+    let chosen = areas.iter().position(|(a, _)| Some(*a) == state.area);
+    let more = names.split_off(names.len().min(FIRST_ROW));
+    window.set_error_areas(model(names));
+    window.set_error_more_areas(model(more));
+    window.set_error_area(chosen.map_or(0, |i| i as i32 + 1));
+
+    let list = state.visible();
+    window.set_error_note(note(state, list.len()).into());
+    window.set_error_items(model(items(&list)));
+    window.set_error_minor(state.in_area().filter(|i| i.minor).count() as i32);
+    window.set_error_minor_shown(state.minor);
 }
 
 #[cfg(test)]

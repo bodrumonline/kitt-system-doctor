@@ -2,8 +2,9 @@
 
 [English](CONTRIBUTING.md)
 
-Proje sayfası henüz açılmadı; sorunların ve değişikliklerin nereye gönderileceği
-açılınca buraya yazılacak. Şunlar işe yarar.
+Sorunlar ve değişiklikler proje sayfasına gönderilir:
+<https://github.com/bodrumonline/kitt-system-doctor>. Sayfa henüz açılmadı.
+Şunlar işe yarar.
 
 ## Başka donanımlardan bildirim
 

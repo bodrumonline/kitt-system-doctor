@@ -98,6 +98,17 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   tests alone missed real defects: also reproduce the case with real traffic in an
   isolated network or a real, limited load on the hardware.
 
+### Rules for system errors (`ksd-teshis::incidents`)
+
+- `ksd-olcum::records` reads the fields of the journal, `incidents` groups them;
+  neither touches the system. `cargo run -p ksd-teshis --example incidents`
+  prints the result for this computer; never copy that into tests or documents.
+- `State::Ongoing` needs a check at this moment or a spread of records up to
+  now. An old record alone never does.
+- `minor` keeps one-time units and harmless warnings behind real errors. Units
+  that ran out of memory or crashed, mounts and targets are never minor.
+- Things at the same time are named together, not as cause and effect.
+
 ### Text
 
 - All visible text exists in Turkish and English: `t("Türkçe", "English")` in

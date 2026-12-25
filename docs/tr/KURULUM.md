@@ -19,7 +19,7 @@
 
 ## Debian, Ubuntu ve akrabaları
 
-Beta henüz yayımlanmadı. Yayımlanınca paket ve SHA-256 özeti proje sayfasında
+Beta henüz yayımlanmadı. Yayımlanınca paket ve SHA-256 özeti [proje sayfasında](https://github.com/bodrumonline/kitt-system-doctor/releases)
 olacak. Paket imzasızdır.
 
 ```sh

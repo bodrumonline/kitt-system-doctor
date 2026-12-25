@@ -18,6 +18,10 @@ First public beta.
   system errors.
 - Every change is shown with its effects and its exact command and waits for
   approval.
+- System errors as incidents: related records grouped by device, service,
+  program and time; ongoing, repeating and past ones apart; codes explained with
+  causes and remedies; one-time commands kept out of the way; raw records one
+  click away.
 - `ksd-cli`, with English and Turkish command names, `--version` and `--help`.
 - English and Turkish, light and dark.
 - Debian package.
@@ -41,6 +45,8 @@ First public beta.
 - A task in a scope of its own now names the application that started it.
 - A finding about a load that is over could stay on the start page for ten
   minutes. It is now marked as an earlier measurement and measured again.
+- After the clock was set back, the system log looked empty and the program said
+  "not permitted". It now reads the log in that case too.
 
 ### Please note
 

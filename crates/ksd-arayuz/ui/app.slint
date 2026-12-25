@@ -1,6 +1,6 @@
 import { Theme, Lang } from "theme.slint";
 import { Card, Panel, StatRow, SmallButton, Scroll, Plot } from "widgets.slint";
-import { CardData, GraphSeries, CoreCell, StatLine, PathField, ProcRow, ServiceRow, StartupRow, RefreshPreset, AttribRow, MenuEntry, FindingCard, HomeTile, HomeApp, HomeNet, HomeLeftover, EffectRow, UnitLink, JobRow, FindingPart, InfoGroup, UserRow, TableRow } from "structs.slint";
+import { CardData, GraphSeries, CoreCell, StatLine, PathField, ProcRow, ServiceRow, StartupRow, RefreshPreset, AttribRow, MenuEntry, FindingCard, ErrorItem, HomeTile, HomeApp, HomeNet, HomeLeftover, EffectRow, UnitLink, JobRow, FindingPart, InfoGroup, UserRow, TableRow } from "structs.slint";
 import { Sidebar } from "sidebar.slint";
 import { Performance } from "performance.slint";
 import { Processes } from "processes.slint";
@@ -148,12 +148,21 @@ export component MainWindow inherits Window {
     callback usb-reload();
     in property <int> error-period;
     in property <bool> error-loading;
-    in property <[TableRow]> error-rows;
+    in property <int> error-level: -1;
+    in property <string> error-headline;
+    in property <string> error-subline;
     in property <string> error-note;
-    in property <[TableRow]> error-units;
+    in property <[string]> error-areas;
+    in property <[string]> error-more-areas;
+    in property <int> error-area;
+    in property <[ErrorItem]> error-items;
+    in property <int> error-minor;
+    in property <bool> error-minor-shown;
     callback error-choose(int);
     callback error-reload();
-    callback error-open-unit(int);
+    callback error-choose-area(int);
+    callback error-show-minor();
+    callback error-go(int, int);
     callback error-open-log();
 
     // --- Approval of a change ---
@@ -173,6 +182,7 @@ export component MainWindow inherits Window {
 
     // --- One systemd unit ---
     in property <bool> unit-open;
+    in property <int> unit-kind;
     in property <string> unit-title;
     in property <string> unit-subtitle;
     in property <bool> unit-loading;
@@ -458,12 +468,21 @@ export component MainWindow inherits Window {
                 if root.tab == 14: Errors {
                     period: root.error-period;
                     loading: root.error-loading;
-                    rows: root.error-rows;
+                    level: root.error-level;
+                    headline: root.error-headline;
+                    subline: root.error-subline;
                     note: root.error-note;
-                    units: root.error-units;
+                    areas: root.error-areas;
+                    more-areas: root.error-more-areas;
+                    area: root.error-area;
+                    items: root.error-items;
+                    minor: root.error-minor;
+                    minor-shown: root.error-minor-shown;
                     choose(i) => { root.error-choose(i); }
                     reload => { root.error-reload(); }
-                    open-unit(i) => { root.error-open-unit(i); }
+                    choose-area(i) => { root.error-choose-area(i); }
+                    show-minor => { root.error-show-minor(); }
+                    go(i, k) => { root.error-go(i, k); }
                     open-log => { root.error-open-log(); }
                 }
 
@@ -632,6 +651,7 @@ export component MainWindow inherits Window {
     }
 
     if root.unit-open: UnitPanel {
+        kind: root.unit-kind;
         title: root.unit-title;
         subtitle: root.unit-subtitle;
         loading: root.unit-loading;

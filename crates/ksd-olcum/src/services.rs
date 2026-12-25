@@ -35,6 +35,7 @@ fn list_scope(scope: ServiceScope) -> Vec<ServiceInfo> {
         "--all",
         "--no-legend",
         "--plain",
+        "--full",
         "--no-pager",
     ]);
     let out = match cmd.output() {

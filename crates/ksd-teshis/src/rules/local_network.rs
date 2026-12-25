@@ -224,7 +224,7 @@ fn drops(e: &Evidence, r: &mut Report) {
     });
 }
 
-fn reason(code: u16) -> Text {
+pub(crate) fn reason(code: u16) -> Text {
     match code {
         2 => text!(
             "önceki kimlik doğrulama artık geçerli değil",

@@ -47,7 +47,7 @@ permitted", "device asleep", "not reported by the system". `≥` means at least,
 | Services | systemd services with memory, processor time and log |
 | Startup Applications | What starts with the computer and how long it took |
 | Automatic Jobs | Timers, Cron jobs, file and socket watchers |
-| System Errors | Failed services and errors of the kernel log |
+| System Errors | What went wrong, does it go on, what do the codes mean, what helps? |
 | Settings | Theme, language, refresh rate, size, about |
 
 ### Network page
@@ -61,6 +61,26 @@ permitted", "device asleep", "not reported by the system". `≥` means at least,
 - **Delay and DNS** compares router, name server and internet.
 - **Speed and capacity**: enter the speed of your contract, or run the speed
   test. It uses 25, 100 or 300 MB at most and names its server first.
+
+### System Errors page
+
+Records of the kernel, of systemd and of programs that belong together become
+one card: the same device, service or program and the same kind of event.
+
+- **Ongoing** is said only of what was checked just now: a service that is in
+  the failed state, a file system that became read-only, or an error that wrote
+  again within the last five minutes after several times before. **Repeating**
+  happened at separate times, **past** happened once.
+- Each card has the first and last time, the count, the meaning of the codes,
+  possible causes, what to do and what stays unknown. A record proves that
+  something happened, not which part is broken.
+- **Same time** lists other errors within five seconds. That is a hint,
+  not a cause.
+- **Raw records** shows what the log has, word for word. **Kernel log** opens
+  all warnings of the last seven days.
+- **Show unimportant** adds one-time commands (`systemd-run`, `bwrap`), records
+  from shutting down and warnings that show no fault. For a one-time command the
+  card shows its command, and its application if the log or its path names one.
 
 ## Actions
 

@@ -1,0 +1,507 @@
+use super::*;
+
+const NOW: f64 = 1_000_000.0;
+
+fn kernel(ago: f64, text: &str) -> Record {
+    Record {
+        at: NOW - ago,
+        boot: "b1".into(),
+        priority: 3,
+        kernel: true,
+        program: "kernel".into(),
+        text: text.into(),
+        ..Record::default()
+    }
+}
+
+fn unit(ago: f64, name: &str, note: Note) -> Record {
+    Record {
+        at: NOW - ago,
+        boot: "b1".into(),
+        priority: 4,
+        program: "systemd".into(),
+        unit: Some(name.into()),
+        note: Some(note),
+        text: format!("{name}: failed"),
+        ..Record::default()
+    }
+}
+
+fn failed(ago: f64, name: &str, result: &str) -> Record {
+    unit(ago, name, Note::Failed(result.into()))
+}
+
+fn said(ago: f64, program: &str, text: &str) -> Record {
+    Record {
+        at: NOW - ago,
+        boot: "b1".into(),
+        priority: 3,
+        program: program.into(),
+        text: text.into(),
+        ..Record::default()
+    }
+}
+
+fn service(name: &str, active: &str, sub: &str) -> ServiceInfo {
+    ServiceInfo {
+        name: name.into(),
+        load: "loaded".into(),
+        active: active.into(),
+        sub: sub.into(),
+        description: String::new(),
+        scope: ServiceScope::System,
+    }
+}
+
+fn log(mut records: Vec<Record>) -> Log {
+    records.sort_by(|a, b| a.at.total_cmp(&b.at));
+    Log {
+        records,
+        ..Log::default()
+    }
+}
+
+fn of(records: Vec<Record>) -> Vec<Incident> {
+    find(&log(records), &[], &Present::default(), NOW)
+}
+
+fn only(records: Vec<Record>) -> Incident {
+    let mut all = of(records);
+    assert_eq!(all.len(), 1, "{:?}", all);
+    all.remove(0)
+}
+
+const DISK: &str = "I/O error, dev sda, sector 512 op 0x0:(READ) flags 0x0";
+
+#[test]
+fn one_burst_is_one_occurrence_with_all_its_records() {
+    let i = only(vec![
+        kernel(9000.0, DISK),
+        kernel(8999.0, DISK),
+        kernel(8990.0, DISK),
+    ]);
+    assert_eq!((i.times, i.records), (1, 3));
+    assert_eq!(i.state, State::Past);
+    assert_eq!((i.first, i.last), (Some(NOW - 9000.0), Some(NOW - 8990.0)));
+    assert_eq!((i.area, i.subject.as_str()), (Area::Disk, "sda"));
+    assert_eq!(i.raw.len(), 3);
+    assert!(i.raw[0].0 > i.raw[2].0, "newest first");
+}
+
+#[test]
+fn separate_moments_repeat_and_devices_stay_apart() {
+    let all = of(vec![
+        kernel(90_000.0, DISK),
+        kernel(9000.0, DISK),
+        kernel(8000.0, &DISK.replace("sda", "sdb")),
+    ]);
+    let find = |s: &str| all.iter().find(|i| i.subject == s).unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(
+        (find("sda").state, find("sda").times),
+        (State::Repeating, 2)
+    );
+    assert_eq!(find("sdb").state, State::Past);
+}
+
+#[test]
+fn only_a_spread_run_up_to_now_goes_on() {
+    let on = only(vec![
+        kernel(1200.0, DISK),
+        kernel(600.0, DISK),
+        kernel(60.0, DISK),
+    ]);
+    assert_eq!(on.state, State::Ongoing);
+    // One burst a moment ago may be over.
+    let burst = only(vec![
+        kernel(62.0, DISK),
+        kernel(61.0, DISK),
+        kernel(60.0, DISK),
+    ]);
+    assert_eq!(burst.state, State::Past);
+    // The same run, but it ended a quarter of an hour ago.
+    let ended = only(vec![
+        kernel(1700.0, DISK),
+        kernel(1300.0, DISK),
+        kernel(900.0, DISK),
+    ]);
+    assert_eq!(ended.state, State::Repeating);
+}
+
+#[test]
+fn a_service_goes_on_failing_only_while_systemd_says_so() {
+    let records = || log(vec![failed(9000.0, "sync.service", "exit-code")]);
+    let state = |active: &str, sub: &str| {
+        let s = [service("sync.service", active, sub)];
+        find(&records(), &s, &Present::default(), NOW)[0].state
+    };
+    assert_eq!(state("failed", "failed"), State::Ongoing);
+    assert_eq!(state("activating", "auto-restart"), State::Ongoing);
+    assert_eq!(state("active", "running"), State::Past);
+    assert_eq!(state("inactive", "dead"), State::Past);
+}
+
+#[test]
+fn a_failed_service_without_a_record_in_the_period_is_not_lost() {
+    let s = [
+        service("old.service", "failed", "failed"),
+        service("fine.service", "active", "running"),
+    ];
+    let all = find(&Log::default(), &s, &Present::default(), NOW);
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].state, State::Ongoing);
+    assert_eq!((all[0].first, all[0].times), (None, 0));
+}
+
+#[test]
+fn a_read_only_file_system_goes_on_and_another_one_does_not() {
+    let l = log(vec![kernel(
+        9000.0,
+        "EXT4-fs error (device sda1): ext4_lookup:1: inode #2: comm x: bad entry",
+    )]);
+    let state = |ro: &str| {
+        let p = Present {
+            read_only: HashSet::from([ro.to_string()]),
+            ..Present::default()
+        };
+        find(&l, &[], &p, NOW)[0].state
+    };
+    assert_eq!(state("sda1"), State::Ongoing);
+    assert_eq!(state("sdb1"), State::Past);
+}
+
+#[test]
+fn a_program_at_its_own_limit_is_not_a_full_memory() {
+    let all = of(vec![
+        kernel(
+            900.0,
+            "Memory cgroup out of memory: Killed process 5 (php) total-vm:1kB",
+        ),
+        kernel(100.0, "Out of memory: Killed process 6 (php) total-vm:1kB"),
+    ]);
+    assert_eq!(all.len(), 2);
+    assert_ne!(all[0].problem, all[1].problem);
+    assert!(
+        all.iter()
+            .all(|i| i.area == Area::Memory && i.subject == "php")
+    );
+}
+
+#[test]
+fn the_ended_program_is_traced_to_its_application() {
+    let i = only(vec![
+        kernel(
+            100.0,
+            "oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),global_oom,task_memcg=/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-org.example.Editor-77.scope,task=editor,pid=77,uid=1000",
+        ),
+        kernel(
+            100.0,
+            "Out of memory: Killed process 77 (editor) total-vm:1kB",
+        ),
+    ]);
+    assert!(i.origin.unwrap().en.contains("org.example.Editor"));
+}
+
+#[test]
+fn a_dropped_wifi_connection_is_a_note_with_its_reason() {
+    let i = only(vec![kernel(
+        100.0,
+        "wlan0: deauthenticated from 02:00:00:00:00:01 (Reason: 4=DISASSOC_DUE_TO_INACTIVITY)",
+    )]);
+    assert_eq!((i.area, i.weight), (Area::Wifi, 0));
+    assert_eq!(i.codes[0].0, "4");
+}
+
+#[test]
+fn a_graphics_reset_names_the_program_and_whether_it_worked() {
+    let hang = "amdgpu 0000:03:00.0: ring gfx_0.0.0 timeout, signaled seq=1, emitted seq=2";
+    let recovered = of(vec![
+        kernel(100.0, hang),
+        kernel(
+            100.0,
+            "amdgpu 0000:03:00.0:  Process game pid 5 thread game:cs0 pid 6",
+        ),
+        kernel(
+            99.0,
+            "amdgpu 0000:03:00.0: GPU reset(1) succeeded! reset succeeded",
+        ),
+    ]);
+    let i = recovered.iter().find(|i| !i.minor).unwrap();
+    assert_eq!((i.area, i.subject.as_str()), (Area::Gpu, "0000:03:00.0"));
+    assert!(i.origin.as_ref().unwrap().en.contains("game"));
+    assert_eq!(i.weight, 1);
+    let alone = only(vec![kernel(100.0, hang)]);
+    assert_eq!((alone.weight, alone.origin), (2, None));
+}
+
+fn temporary(result: &str, command: &str) -> Incident {
+    let name = "run-p77-i78.service";
+    let mut l = log(vec![failed(100.0, name, result)]);
+    l.commands.insert(name.into(), command.into());
+    let mut all = find(&l, &[], &Present::default(), NOW);
+    assert_eq!(all.len(), 1);
+    all.remove(0)
+}
+
+#[test]
+fn a_one_time_command_is_unimportant_and_shows_what_it_ran() {
+    let i = temporary("exit-code", "/usr/bin/bwrap --ro-bind / / -- /usr/bin/true");
+    assert!(i.minor);
+    assert_eq!(i.subject, "bwrap → true");
+    // The log does not name the application, and that is said.
+    assert!(i.open.iter().any(|o| o.en.contains("PID 77")));
+}
+
+#[test]
+fn a_one_time_command_that_ran_out_of_memory_or_crashed_matters() {
+    assert!(!temporary("oom-kill", "/usr/bin/convert a b").minor);
+    assert!(!temporary("core-dump", "/usr/bin/convert a b").minor);
+}
+
+#[test]
+fn the_path_of_a_command_can_name_its_application() {
+    let i = temporary("exit-code", "/usr/bin/env A=1 /opt/editor/helper --x");
+    assert_eq!(i.origin.unwrap().en, "Application: editor");
+    let i = temporary("exit-code", "/usr/bin/true");
+    assert!(!i.origin.unwrap().en.starts_with("Application"));
+}
+
+#[test]
+fn temporary_units_never_stand_before_real_errors() {
+    let mut records: Vec<Record> = (0..40)
+        .map(|n| {
+            failed(
+                f64::from(n) * 100.0,
+                &format!("run-p{n}-i{n}.service"),
+                "exit-code",
+            )
+        })
+        .collect();
+    records.push(kernel(90_000.0, DISK));
+    let all = of(records);
+    assert_eq!(all[0].area, Area::Disk);
+    // Forty units without a known command are one matter, not forty.
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[1].times, 40);
+}
+
+#[test]
+fn wrappers_are_followed_to_the_program() {
+    for (command, expected) in [
+        ("/usr/bin/true", "true"),
+        ("/usr/bin/env -i A=1 /usr/libexec/tool --x", "env,tool"),
+        (
+            "timeout -k 5 10m prlimit --as=100 php /x.php",
+            "timeout,prlimit,php",
+        ),
+        ("bwrap --dev /dev --tmpfs /tmp", "bwrap"),
+        ("unshare --user --net -- /bin/sh -c 'x -- y'", "unshare,sh"),
+        ("env -i", "env"),
+        ("", ""),
+    ] {
+        assert_eq!(sort::programs(command).join(","), expected, "{command}");
+    }
+}
+
+fn shutdown(ago: f64) -> Record {
+    Record {
+        priority: 6,
+        ..said(
+            ago,
+            "systemd-shutdown",
+            "Syncing filesystems and block devices.",
+        )
+    }
+}
+
+#[test]
+fn what_only_fails_during_shutdown_is_unimportant() {
+    let closing = of(vec![
+        failed(1010.0, "sync.service", "timeout"),
+        shutdown(1000.0),
+    ]);
+    assert!(closing[0].minor);
+    // The same, but the computer kept running for long after it.
+    let before = of(vec![
+        failed(5000.0, "sync.service", "timeout"),
+        shutdown(1000.0),
+    ]);
+    assert!(!before[0].minor);
+    // No orderly end: the failure may be what broke it.
+    assert!(!only(vec![failed(1010.0, "sync.service", "timeout")]).minor);
+}
+
+#[test]
+fn only_a_start_without_a_shutdown_before_it_is_unclean() {
+    let boot = |ago: f64| kernel(ago, "Linux version 7.0.0 (builder)");
+    let end = |ago: f64| shutdown(ago);
+    assert!(of(vec![boot(9000.0), end(8000.0), boot(7900.0)]).is_empty());
+    // What was before the first start is unknown.
+    assert!(of(vec![boot(9000.0)]).is_empty());
+    let i = only(vec![boot(9000.0), end(8000.0), boot(7900.0), boot(7000.0)]);
+    assert_eq!((i.times, i.last), (1, Some(NOW - 7000.0)));
+}
+
+#[test]
+fn units_that_miss_the_same_one_are_one_incident() {
+    let miss = |ago: f64, n: &str| unit(ago, n, Note::NotStarted("dependency".into()));
+    let i = only(vec![
+        miss(900.0, "names-a.socket"),
+        miss(900.0, "names-b.socket"),
+        miss(100.0, "names-a.socket"),
+        miss(100.0, "names-b.socket"),
+    ]);
+    assert!(i.minor);
+    assert_eq!((i.times, i.records), (2, 4));
+    // A disk that is not mounted matters, whatever the reason.
+    assert!(!only(vec![miss(100.0, "data.mount")]).minor);
+}
+
+#[test]
+fn the_end_of_a_process_alone_is_no_failure() {
+    let ended = unit(
+        100.0,
+        "sync.service",
+        Note::Exited("exited".into(), "143".into()),
+    );
+    assert!(of(vec![ended.clone()]).is_empty());
+    let i = only(vec![ended, failed(100.0, "sync.service", "exit-code")]);
+    assert_eq!((i.times, i.records), (1, 2));
+    let codes: Vec<&str> = i.codes.iter().map(|(c, _)| c.as_str()).collect();
+    assert!(codes.contains(&"143") && codes.contains(&"exit-code"));
+}
+
+#[test]
+fn things_at_the_same_moment_are_named_together() {
+    let all = of(vec![
+        kernel(
+            1000.0,
+            "Out of memory: Killed process 6 (editor) total-vm:1kB",
+        ),
+        failed(998.0, "sync.service", "signal"),
+        failed(500.0, "other.service", "signal"),
+    ]);
+    let find = |s: &str| all.iter().find(|i| i.subject == s).unwrap();
+    assert!(find("sync.service").together[0].en.contains("editor"));
+    assert!(find("editor").together[0].en.contains("sync.service"));
+    assert!(find("other.service").together.is_empty());
+}
+
+#[test]
+fn a_flood_of_a_program_is_one_unimportant_line() {
+    let flood = (0..500).map(|n| said(90_000.0 - f64::from(n), "chatty", "cannot reach peer"));
+    let i = only(flood.collect());
+    assert!(i.minor);
+    assert_eq!(i.records, 500);
+    assert_eq!(i.raw.len(), RAW);
+}
+
+#[test]
+fn a_corrected_hardware_error_is_less_than_an_uncorrected_one() {
+    let i = only(vec![kernel(
+        100.0,
+        "pcieport 0000:00:01.1: AER: Corrected error message received from 0000:01:00.0",
+    )]);
+    assert_eq!((i.weight, i.area), (0, Area::Processor));
+}
+
+#[test]
+fn codes_of_the_kernel_are_explained_and_ordinary_numbers_are_not() {
+    let code = |m: &str| codes::of(&[&kernel(0.0, m)]);
+    assert_eq!(
+        code("usb 1-2: device descriptor read/64, error -71")[0].0,
+        "-71"
+    );
+    assert_eq!(code("x: probe failed (-110)")[0].0, "-110");
+    assert_eq!(
+        code("NVRM: Xid (PCI:0000:01:00): 79, pid=1, GPU has fallen off the bus.")[0].0,
+        "Xid 79"
+    );
+    assert!(code("usb 1-2: set to -71 volts").is_empty());
+    assert!(code("x: failed with error -9999").is_empty());
+}
+
+#[test]
+fn no_text_claims_a_broken_part() {
+    let words = [
+        "bozulmuş",
+        "arızalı",
+        "is broken",
+        "is defective",
+        "has failed hardware",
+    ];
+    let samples = vec![
+        kernel(100.0, DISK),
+        kernel(200.0, "usb 1-2: device descriptor read/64, error -71"),
+        kernel(300.0, "mce: [Hardware Error]: Machine check events logged"),
+        kernel(
+            400.0,
+            "INFO: task worker:5 blocked for more than 122 seconds.",
+        ),
+        kernel(500.0, "NVRM: Xid (PCI:0000:01:00): 79, pid=1, fell off"),
+    ];
+    let all = of(samples);
+    assert_eq!(all.len(), 5);
+    for i in &all {
+        assert!(
+            !i.open.is_empty(),
+            "{:?} says what stays unknown",
+            i.problem
+        );
+        for l in [Lang::Tr, Lang::En] {
+            for (_, lines) in i.parts(l) {
+                let text = lines.join(" ");
+                assert!(!words.iter().any(|w| text.contains(w)), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn every_part_has_text_in_both_languages() {
+    let i = only(vec![failed(100.0, "sync.service", "timeout")]);
+    let (tr, en) = (i.parts(Lang::Tr), i.parts(Lang::En));
+    assert_eq!(tr.len(), en.len());
+    for ((a, x), (b, y)) in tr.iter().zip(&en) {
+        assert_ne!(a, b);
+        assert_eq!(x.len(), y.len());
+    }
+}
+
+#[test]
+fn listed_one_time_commands_are_grouped_and_say_that_the_log_is_closed() {
+    let run = |n: u32| ServiceInfo {
+        description: "[systemd-run] /usr/bin/env A=1 /usr/bin/false".into(),
+        ..service(&format!("run-p{n}-i{n}.service"), "failed", "failed")
+    };
+    let units = [run(1), run(2), service("sync.service", "failed", "failed")];
+    let closed = Log {
+        kernel: Some(ksd_olcum::reading::Why::PermissionDenied),
+        ..Log::default()
+    };
+    let all = find(&closed, &units, &Present::default(), NOW);
+    assert_eq!(all.len(), 2);
+    assert_eq!((all[0].minor, all[1].minor), (false, true));
+    assert_eq!(all[1].subject, "env → false");
+    assert!(all.iter().all(|i| i.hidden));
+    assert!(!all[1].basis.en.contains("once"), "nothing says when");
+    let text = |l: &Log| {
+        format!(
+            "{:?}",
+            find(l, &units, &Present::default(), NOW)[0].parts(Lang::En)
+        )
+    };
+    assert!(text(&closed).contains("could not be read"));
+    assert!(text(&Log::default()).contains("no record in this period"));
+}
+
+#[test]
+fn records_from_the_future_prove_nothing_about_now() {
+    // The clock was set back after they were written.
+    let i = only(vec![
+        kernel(-100.0, DISK),
+        kernel(-400.0, DISK),
+        kernel(-900.0, DISK),
+    ]);
+    assert_eq!(i.state, State::Repeating);
+}

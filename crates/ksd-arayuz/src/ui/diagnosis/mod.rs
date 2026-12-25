@@ -484,7 +484,7 @@ fn options(symptom: i32, period: &str, down: &str, up: &str) -> Result<Options, 
     })
 }
 
-fn place_label(p: &Place) -> String {
+pub fn place_label(p: &Place) -> String {
     match p {
         Place::Process(pid) => format!("{} {pid}", t("Süreç", "Process")),
         Place::Unit { name, .. } => name.clone(),

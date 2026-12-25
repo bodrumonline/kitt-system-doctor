@@ -18,6 +18,8 @@ use crate::{FindingPart, MainWindow, StatLine, UnitLink};
 enum What {
     Unit(String, ServiceScope),
     Kernel,
+    /// Records already at hand: title and what they are.
+    Records(String, String),
 }
 
 struct Loaded {
@@ -39,6 +41,7 @@ pub struct State {
 
 fn load(what: &What) -> Loaded {
     match what {
+        What::Records(..) => at_hand(vec![]),
         What::Unit(name, scope) => Loaded {
             props: services::show_properties(name, scope),
             detail: service_detail::read(name, scope),
@@ -52,7 +55,23 @@ fn load(what: &What) -> Loaded {
     }
 }
 
+fn at_hand(records: Vec<Record>) -> Loaded {
+    Loaded {
+        props: ServiceProperties::default(),
+        detail: Err(Why::NotAsked),
+        records: Ok(records),
+    }
+}
+
 impl State {
+    pub fn show_records(&mut self, title: String, below: String, records: Vec<Record>) {
+        self.open = Some(Open {
+            what: What::Records(title, below),
+            data: Some(at_hand(records)),
+            task: None,
+        });
+    }
+
     pub fn show(&mut self, name: &str, scope: ServiceScope) {
         self.start(What::Unit(name.into(), scope));
     }
@@ -77,7 +96,9 @@ impl State {
     }
 
     pub fn reload(&mut self) {
-        if let Some(o) = &self.open {
+        if let Some(o) = &self.open
+            && !matches!(o.what, What::Records(..))
+        {
             self.start(o.what.clone());
         }
     }
@@ -100,7 +121,7 @@ impl State {
     pub fn scope(&self) -> Option<ServiceScope> {
         match &self.open.as_ref()?.what {
             What::Unit(_, scope) => Some(scope.clone()),
-            What::Kernel => None,
+            What::Kernel | What::Records(..) => None,
         }
     }
 
@@ -111,7 +132,7 @@ impl State {
                 scope: scope.clone(),
                 action,
             }),
-            What::Kernel => None,
+            What::Kernel | What::Records(..) => None,
         }
     }
 
@@ -271,14 +292,21 @@ pub fn apply(window: &MainWindow, state: &State) {
             t("Çekirdek uyarıları", "Kernel warnings").into(),
             ServiceScope::System,
         ),
+        What::Records(title, _) => (title.as_str().into(), ServiceScope::System),
     };
+    window.set_unit_kind(match o.what {
+        What::Unit(..) => 0,
+        What::Kernel => 1,
+        What::Records(..) => 2,
+    });
     window.set_unit_title(title);
     if let Some(data) = &o.data {
-        let kernel = o.what == What::Kernel;
+        let kernel = !matches!(o.what, What::Unit(..));
         let p = &data.props;
         let d = data.detail.as_ref().ok();
-        let subtitle = match (&data.detail, kernel) {
-            (_, true) => t(
+        let subtitle = match (&data.detail, &o.what) {
+            (_, What::Records(_, below)) => below.clone(),
+            (_, What::Kernel) => t(
                 "Son 7 günde donanım ve sürücülerden gelen uyarılar.",
                 "Warnings from hardware and drivers in the last 7 days.",
             )
@@ -310,6 +338,9 @@ pub fn apply(window: &MainWindow, state: &State) {
             d.is_some_and(|d| d.cpu_quota_pct.is_some() || d.memory_high.is_some()),
         );
         let title = match &data.records {
+            Ok(r) if matches!(o.what, What::Records(..)) => {
+                format!("{} ({})", t("Ham kayıtlar", "Raw records"), r.len())
+            }
             Ok(r) if r.is_empty() => t(
                 "Son 7 günde uyarı ya da hata kaydı yok",
                 "No warnings or errors in the last 7 days",

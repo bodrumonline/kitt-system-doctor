@@ -1,0 +1,250 @@
+//! Journal records with the fields systemd and the kernel give them, for the
+//! analysis of errors. Read once when the user asks, never in the background.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+
+use crate::journal;
+use crate::reading::Why;
+
+const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT";
+
+// Documented in systemd's `sd-messages.h`; they never change.
+const STARTED: &str = "39f53479d3a045ac8e11786248231fbf";
+const STARTING: &str = "7d4958e842da4a758f6c1cdc7b36dcc5";
+const UNIT_FAILED: &str = "d9b373ed55a64feb8242e02dbe79a49c";
+const START_FAILED: &str = "be02cf6855d2428ba40df7e9d022f03d";
+const EXITED: &str = "98e322203f7a4ed290d09fe03c09fe15";
+const CRASHED: &str = "fc2e22bc6ee647b6b90729ab34a250b1";
+
+/// What systemd itself says with a record.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Note {
+    /// The unit ended with this result, e.g. `exit-code` or `timeout`.
+    Failed(String),
+    /// Starting it did not work, e.g. `failed` or `dependency`.
+    NotStarted(String),
+    /// Its main process ended: `exited`, `killed` or `dumped`, and the status.
+    Exited(String, String),
+    /// A program crashed on this signal.
+    Crashed(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Record {
+    /// Seconds since 1970.
+    pub at: f64,
+    pub boot: String,
+    /// 0 emergency … 3 error, 4 warning … 7 debug.
+    pub priority: u8,
+    pub kernel: bool,
+    pub program: String,
+    /// The unit the record is about or comes from.
+    pub unit: Option<String>,
+    pub user: bool,
+    pub note: Option<Note>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Log {
+    /// Oldest first.
+    pub records: Vec<Record>,
+    /// Command of each unit that `systemd-run` made, by unit name.
+    pub commands: HashMap<String, String>,
+    /// Without membership in `adm` the kernel's records stay hidden.
+    pub kernel: Option<Why>,
+}
+
+/// Programs that tell about the system as a whole.
+const SYSTEM: [&str; 3] = ["systemd-shutdown", "systemd-journald", "systemd-oomd"];
+
+/// Records of the kernel, failures systemd reports and errors of programs from
+/// `since` until now.
+pub fn read(since: f64) -> Result<Log, Why> {
+    let kernel = export(
+        &[
+            "_TRANSPORT=kernel",
+            "+",
+            "SYSLOG_IDENTIFIER=systemd-shutdown",
+            "+",
+            "SYSLOG_IDENTIFIER=systemd-journald",
+            "+",
+            "SYSLOG_IDENTIFIER=systemd-oomd",
+        ],
+        since,
+    )?;
+    let notes = [UNIT_FAILED, START_FAILED, EXITED, CRASHED].map(|id| format!("MESSAGE_ID={id}"));
+    let notes: Vec<&str> = notes.iter().map(String::as_str).collect();
+    let units = export(&notes, since)?;
+    let programs = export(&["--priority=err"], since)?;
+
+    let mut out = Log::default();
+    let mut read_kernel = parse(&kernel);
+    if !read_kernel.iter().any(|r| r.kernel) {
+        // Even a quiet kernel writes some during start, but not every hour.
+        out.kernel = journal::kernel_hidden().then_some(Why::PermissionDenied);
+    }
+    read_kernel.retain(|r| match r.kernel {
+        true => r.priority <= 4 || known(&r.text),
+        false => SYSTEM.contains(&r.program.as_str()),
+    });
+    out.records = read_kernel;
+    out.records.extend(parse(&units));
+    let others = parse(&programs).into_iter();
+    out.records.extend(
+        others.filter(|r| !r.kernel && r.note.is_none() && !SYSTEM.contains(&r.program.as_str())),
+    );
+    out.records.sort_by(|a, b| a.at.total_cmp(&b.at));
+
+    let made = |r: &Record| matches!(r.note, Some(Note::Failed(_) | Note::NotStarted(_)));
+    if out.records.iter().any(made) {
+        // The start may lie before the period, its failure inside.
+        let ids = [STARTED, STARTING].map(|id| format!("MESSAGE_ID={id}"));
+        let started = export(&[&ids[0], &ids[1]], since - 86_400.0)?;
+        out.commands = commands(&started);
+    }
+    Ok(out)
+}
+
+fn known(text: &str) -> bool {
+    journal::kernel(text).is_some()
+        || text.contains("reset succeeded")
+        || text.starts_with("oom-kill:")
+        || text.contains("segfault at")
+        || text.contains("apparmor=\"DENIED\"")
+}
+
+fn export(matches: &[&str], since: f64) -> Result<String, Why> {
+    let since = format!("--since=@{since:.0}");
+    let mut args = vec!["-o", "export", FIELDS, &since];
+    args.extend(matches);
+    journal::query(&args)
+}
+
+/// `KEY=value` lines, an empty line after each record. A value that holds a
+/// line break comes as `KEY`, its length in eight bytes and the value; such a
+/// record is read as far as its lines allow.
+fn entries(text: &str) -> impl Iterator<Item = HashMap<&str, &str>> {
+    text.split("\n\n").map(|entry| {
+        entry
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .filter(|(k, _)| k.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'))
+            .collect()
+    })
+}
+
+fn parse(text: &str) -> Vec<Record> {
+    entries(text)
+        .filter_map(|e| {
+            let get = |k: &str| e.get(k).copied().filter(|v| !v.is_empty());
+            let own = |k: &str| get(k).unwrap_or("").to_string();
+            let note = match get("MESSAGE_ID") {
+                Some(UNIT_FAILED) => Some(Note::Failed(own("UNIT_RESULT"))),
+                Some(START_FAILED) => Some(Note::NotStarted(own("JOB_RESULT"))),
+                Some(EXITED) => Some(Note::Exited(own("EXIT_CODE"), own("EXIT_STATUS"))),
+                Some(CRASHED) => Some(Note::Crashed(own("COREDUMP_SIGNAL_NAME"))),
+                _ => None,
+            };
+            let crashed = matches!(note, Some(Note::Crashed(_)));
+            let user = if crashed {
+                get("COREDUMP_USER_UNIT")
+            } else {
+                get("USER_UNIT").or(get("_SYSTEMD_USER_UNIT").filter(|_| get("UNIT").is_none()))
+            };
+            let unit = if crashed {
+                user.or(get("COREDUMP_UNIT"))
+            } else {
+                user.or(get("UNIT")).or(get("_SYSTEMD_UNIT"))
+            };
+            let text = get("MESSAGE").unwrap_or("");
+            let program = match get("COREDUMP_EXE").filter(|_| crashed) {
+                Some(path) => path.rsplit('/').next().unwrap_or(path),
+                None => get("SYSLOG_IDENTIFIER").or(get("_COMM")).unwrap_or(""),
+            };
+            Some(Record {
+                at: get("__REALTIME_TIMESTAMP")?.parse::<f64>().ok()? / 1e6,
+                boot: own("_BOOT_ID"),
+                priority: get("PRIORITY").and_then(|p| p.parse().ok()).unwrap_or(6),
+                // Programs write into the kernel's buffer as well while the
+                // journal is closed, above all during shutdown.
+                kernel: get("_TRANSPORT") == Some("kernel") && program == "kernel",
+                program: program.to_string(),
+                unit: unit.map(str::to_string),
+                user: user.is_some(),
+                note: note.map(|n| result_from(n, text)),
+                text: text.trim().to_string(),
+            })
+        })
+        .collect()
+}
+
+/// Older versions of systemd name the result only in the sentence.
+fn result_from(note: Note, text: &str) -> Note {
+    match note {
+        Note::Failed(r) if r.is_empty() => {
+            let quoted = text.split('\'').nth(1).unwrap_or("");
+            Note::Failed(quoted.to_string())
+        }
+        n => n,
+    }
+}
+
+/// From `Started NAME - [systemd-run] COMMAND.`
+fn commands(text: &str) -> HashMap<String, String> {
+    entries(text)
+        .filter_map(|e| {
+            let command = e.get("MESSAGE")?.split_once("[systemd-run] ")?.1;
+            let unit = e.get("USER_UNIT").or(e.get("UNIT"))?;
+            Some((
+                unit.to_string(),
+                command.trim_end_matches('.').trim().to_string(),
+            ))
+        })
+        .collect()
+}
+
+/// What can be checked at this moment, to tell a present error from an old one.
+#[derive(Clone, Debug, Default)]
+pub struct Present {
+    /// File systems for data that are mounted read-only, e.g. `sda1`.
+    pub read_only: HashSet<String>,
+    /// Ports where a USB device is set up, e.g. `1-2.4`.
+    pub usb: HashSet<String>,
+}
+
+pub fn present() -> Present {
+    let usb = fs::read_dir("/sys/bus/usb/devices")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    let mounts = fs::read_to_string("/proc/mounts").unwrap_or_default();
+    Present {
+        read_only: read_only(&mounts),
+        usb,
+    }
+}
+
+fn read_only(mounts: &str) -> HashSet<String> {
+    mounts
+        .lines()
+        .filter_map(|l| {
+            let mut words = l.split(' ');
+            let device = words.next()?.strip_prefix("/dev/")?;
+            let kind = words.nth(1)?;
+            let ro = words
+                .next()?
+                .split(',')
+                // Newer kernels keep `rw` after an error and add their own word.
+                .any(|o| o == "ro" || o == "emergency_ro");
+            (ro && ["ext4", "xfs", "btrfs", "f2fs"].contains(&kind)).then(|| device.to_string())
+        })
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "records_tests.rs"]
+mod tests;

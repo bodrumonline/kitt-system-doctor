@@ -29,6 +29,11 @@
 - **Çekirdek günlüğü**: Debian dahil bazı dağıtımlarda `adm` ya da
   `systemd-journal` grubunda olmayan kullanıcı günlüğü okuyamaz. O zaman geçmiş
   hatalar eksik kalır ve sayfa bunu söyler.
+- **Sistem hataları**: yalnızca bilinen kayıt türleri açıklanır; çekirdeğin
+  diğer uyarıları yargısız, önemsiz olarak listelenir. USB, Wi-Fi ya da ekran
+  kartı hatasının sürüp sürmediği yalnızca yeni kayıtlardan anlaşılır.
+- **Tek seferlik komutlar**: günlük komutu ve isteyen süreci yazar, uygulamayı
+  yazmaz. Birimin adı ya da komutun yolu da söylemiyorsa uygulama bilinmez.
 - Birçok anakartta kasa ve işlemci fanları görünmez, çünkü sensör yongasının
   sürücüsü yüklü değildir.
 

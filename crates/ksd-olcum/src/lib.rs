@@ -30,6 +30,7 @@ pub mod pcie;
 pub mod pressure;
 pub mod processes;
 pub mod reading;
+pub mod records;
 pub mod route;
 pub mod run;
 pub mod sampler;

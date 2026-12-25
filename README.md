@@ -23,8 +23,10 @@ account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
   addresses, delay, loss, route, Wi-Fi, VPN, and a speed test on request.
 - **Hardware pages.** Processor, memory, every graphics card, every disk with
   its health, sensors, fans, batteries, USB and peripherals.
-- **Software pages.** Processes, services, startup applications, automatic jobs
-  and system errors.
+- **Software pages.** Processes, services, startup applications and automatic
+  jobs.
+- **System errors.** Records of the log grouped into incidents, with their codes
+  explained, causes, remedies and whether they still go on.
 - **Command line.** `ksd-cli` prints the same measurements and the diagnosis.
 
 Turkish and English.

@@ -2,8 +2,9 @@
 
 [Türkçe](CONTRIBUTING.tr.md)
 
-The project page is not open yet; where to send issues and changes will be
-written here when it is. This is what will help.
+Issues and changes go to the project page,
+<https://github.com/bodrumonline/kitt-system-doctor>. It is not open yet. This is
+what will help.
 
 ## Reports from other hardware
 

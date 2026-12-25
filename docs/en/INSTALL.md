@@ -20,7 +20,8 @@
 ## Debian, Ubuntu and related systems
 
 The beta is not published yet. When it is, the package and its SHA-256 sum will
-be on the project page. It is not signed.
+be on the [project page](https://github.com/bodrumonline/kitt-system-doctor/releases).
+It is not signed.
 
 ```sh
 sha256sum -c kitt-system-doctor_0.6.0~beta.1_amd64.deb.sha256

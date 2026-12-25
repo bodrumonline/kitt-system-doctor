@@ -11,9 +11,11 @@
 
 ## Sorun bildirme
 
-**Henüz özel bir bildirim adresi yok.** Proje sayfası açıldığında buraya
-yazılacak. O zamana kadar bir açığın ayrıntısını herkese açık bir yere
-yazmayın; yalnızca bulduğunuzu söyleyin ve özel bir yol isteyin.
+Proje sayfasında **Security → Report a vulnerability** yolunu kullanın:
+<https://github.com/bodrumonline/kitt-system-doctor>. Böyle bir bildirimi
+yalnızca geliştirici görür. Açığın ayrıntısını herkese açık bir kayda yazmayın.
+
+Proje sayfası henüz açılmadı; bu yol sayfa açıldığı gün çalışır.
 
 Bildirimde yararlı olanlar: sürüm (`ksd-cli --version`), dağıtım, ne yaptığınız,
 ne olduğu, saldırganın ne kazanacağı. Paylaşmak istemediğiniz adları ve

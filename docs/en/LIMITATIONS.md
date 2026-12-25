@@ -29,6 +29,12 @@
 - **Kernel log**: on some distributions, Debian among them, users outside the
   `adm` or `systemd-journal` group may not read it. Past errors are then
   missing, and the page says so.
+- **System errors**: only known kinds of records are explained; other warnings
+  of the kernel are listed as unimportant, without a verdict. Whether a USB,
+  Wi-Fi or graphics error goes on can be told only from new records.
+- **One-time commands**: the log names the command and the process that asked
+  for it, not the application. If neither the unit's name nor the path of the
+  command tells it, the application stays unknown.
 - On many boards case and processor fans are invisible, because no driver for
   the sensor chip is loaded.
 

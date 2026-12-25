@@ -23,8 +23,10 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
   gecikme, kayıp, rota, Wi-Fi, VPN ve istenince hız testi.
 - **Donanım sayfaları.** İşlemci, bellek, her ekran kartı, sağlığıyla her disk,
   sensörler, fanlar, piller, USB ve çevre birimleri.
-- **Yazılım sayfaları.** Süreçler, hizmetler, başlangıç uygulamaları, otomatik
-  görevler ve sistem hataları.
+- **Yazılım sayfaları.** Süreçler, hizmetler, başlangıç uygulamaları ve otomatik
+  görevler.
+- **Sistem hataları.** Olaylara gruplanmış günlük kayıtları; kodlarının anlamı,
+  nedenleri, önerileri ve hâlâ sürüp sürmediği.
 - **Komut satırı.** `ksd-cli` aynı ölçümleri ve teşhisi yazar.
 
 Türkçe ve İngilizce.

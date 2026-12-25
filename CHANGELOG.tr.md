@@ -17,6 +17,10 @@ Herkese açık ilk beta.
   süreçler, hizmetler, başlangıç uygulamaları, otomatik görevler ve sistem
   hataları sayfaları.
 - Her değişiklik etkileri ve tam komutuyla gösterilir, onay bekler.
+- Olaylara ayrılmış sistem hataları: aygıta, hizmete, programa ve zamana göre
+  gruplanan kayıtlar; ayrı duran süren, tekrarlayan ve geçmiş hatalar; nedenleri
+  ve önerileriyle açıklanan kodlar; gerçek hataları gölgelemeyen tek seferlik
+  komutlar; bir tık uzakta ham kayıtlar.
 - `ksd-cli`: Türkçe ve İngilizce komut adları, `--version` ve `--help`.
 - Türkçe ve İngilizce, açık ve koyu tema.
 - Debian paketi.
@@ -39,6 +43,8 @@ Herkese açık ilk beta.
 - Kendi kapsamında çalışan bir görev artık onu başlatan uygulamayı da söylüyor.
 - Bitmiş bir yükün bulgusu açılış sayfasında on dakikaya kadar kalabiliyordu.
   Artık önceki ölçüm olarak işaretleniyor ve yeniden ölçülüyor.
+- Saat geri alındıktan sonra sistem günlüğü boş görünüyor, program da "okuma izni
+  yok" diyordu. Artık günlüğü bu durumda da okuyor.
 
 ### Bilmeniz gerekenler
 

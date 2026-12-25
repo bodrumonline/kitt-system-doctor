@@ -154,6 +154,12 @@ export struct FindingCard {
     links: [string],
 }
 
+// One incident of the log; the first of a section carries its heading.
+export struct ErrorItem {
+    heading: string,
+    card: FindingCard,
+}
+
 // level: 0 normal, 1 high, 2 at the limit. share < 0 draws no bar.
 export struct HomeTile {
     id: string,
