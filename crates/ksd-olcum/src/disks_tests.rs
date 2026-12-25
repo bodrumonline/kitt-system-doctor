@@ -36,13 +36,20 @@ fn diskstats_are_in_sectors() {
 
 #[test]
 fn first_sample_has_no_rate() {
+    // Some machines have disks the kernel counts nothing for.
+    let stats = parse_diskstats(&fs::read_to_string("/proc/diskstats").unwrap_or_default());
+    let counted = |d: &DiskInfo| stats.contains_key(d.name.trim_start_matches("/dev/"));
     let mut c = DiskCollector::default();
     for d in c.collect() {
-        assert_eq!(d.read_bps.why(), Some(Why::NoBaseline));
+        let why = match counted(&d) {
+            true => Why::NoBaseline,
+            false => Why::NotReported,
+        };
+        assert_eq!(d.read_bps.why(), Some(why), "{}", d.name);
     }
     std::thread::sleep(Duration::from_millis(10));
     for d in c.collect() {
-        assert!(d.read_bps.get().is_some(), "{}", d.name);
+        assert_eq!(d.read_bps.get().is_some(), counted(&d), "{}", d.name);
     }
 }
 
