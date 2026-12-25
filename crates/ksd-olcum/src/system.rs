@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 
 use sysinfo::System;
 
+use super::cpu_temp::Limit;
 use super::disks::DiskInfo;
 use super::reading::{Reading, Why};
 use super::wifi::WifiInfo;
@@ -19,6 +20,7 @@ pub struct SystemSummary {
     pub cpu_freq_mhz: Reading<u64>,
     /// CPU package temperature in °C.
     pub cpu_temp_c: Reading<f32>,
+    pub cpu_limit: Option<Limit>,
     pub physical_cores: usize,
     pub logical_cores: usize,
     pub ram_total: u64,
@@ -59,7 +61,7 @@ impl SystemSummary {
     pub fn collect(
         sys: &System,
         mut nets: Vec<NetInfo>,
-        cpu_temp_c: Reading<f32>,
+        (cpu_temp_c, cpu_limit): (Reading<f32>, Option<Limit>),
         mut wifi: HashMap<String, WifiInfo>,
         disks: Vec<DiskInfo>,
     ) -> Self {
@@ -103,6 +105,7 @@ impl SystemSummary {
             cpu_brand,
             cpu_freq_mhz,
             cpu_temp_c,
+            cpu_limit,
             physical_cores,
             logical_cores,
             ram_total,

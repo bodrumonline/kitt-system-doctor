@@ -29,3 +29,16 @@ fn status_color_known_states_distinct_from_default() {
     // Unknown still hits default — guard against accidental match-all.
     assert_eq!(status_color("XyzUnknown"), default);
 }
+
+#[test]
+fn work_of_ended_processes_is_named_and_not_lost() {
+    let p = |cpu| ProcInfo {
+        cpu_pct: Reading::new(cpu, "test"),
+        ..ProcInfo::default()
+    };
+    let procs = [p(40.0), p(27.0)];
+    assert_eq!(ended_share(&procs, Some(98.0)), Some(31.0));
+    // Interrupts and rounding are no processes.
+    assert_eq!(ended_share(&procs, Some(69.0)), None);
+    assert_eq!(ended_share(&procs, None), None);
+}

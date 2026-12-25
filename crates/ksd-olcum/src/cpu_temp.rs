@@ -12,6 +12,65 @@ pub struct CpuTemp {
     inputs: Vec<PathBuf>,
 }
 
+/// Highest temperature the processor is made to run at; above it, it slows
+/// itself down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limit {
+    pub celsius: f32,
+    /// The driver reports it. Otherwise it is the figure the manufacturer
+    /// publishes for this model.
+    pub reported: bool,
+}
+
+/// This close to the limit is worth a warning.
+const NEAR: f32 = 5.0;
+/// Hot for any processor, when the limit of this one is not known.
+const HOT: f32 = 90.0;
+
+/// "Max. operating temperature (Tjmax)" from the product pages on amd.com, as
+/// AMD's driver does not report it. Only models looked up there belong here:
+/// neighbours such as 5800 and 5800X differ.
+const PUBLISHED: [(&str, f32); 15] = [
+    ("9950X3D", 95.0),
+    ("9950X", 95.0),
+    ("9900X", 95.0),
+    ("9800X3D", 95.0),
+    ("9700X", 95.0),
+    ("7950X3D", 89.0),
+    ("7950X", 95.0),
+    ("7800X3D", 89.0),
+    ("7700X", 95.0),
+    ("7600X", 95.0),
+    ("5950X", 90.0),
+    ("5800X3D", 90.0),
+    ("5800X", 90.0),
+    ("5800", 95.0),
+    ("5600X", 95.0),
+];
+
+pub fn is_near(celsius: f32, limit: Option<Limit>) -> bool {
+    celsius >= limit.map_or(HOT, |l| l.celsius - NEAR)
+}
+
+/// Name of the processor as the kernel gives it.
+pub fn model() -> String {
+    let info = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    info.lines()
+        .find_map(|l| l.strip_prefix("model name")?.split_once(": "))
+        .map_or(String::new(), |(_, name)| name.trim().to_string())
+}
+
+fn published(model: &str) -> Option<f32> {
+    let mut words = model.split_whitespace().skip_while(|w| *w != "Ryzen");
+    // "Ryzen 7 9800X3D"; other families put a name where the class is.
+    words.nth(1)?.parse::<u8>().ok()?;
+    let number = words.next()?;
+    PUBLISHED
+        .iter()
+        .find(|(m, _)| *m == number)
+        .map(|(_, limit)| *limit)
+}
+
 impl CpuTemp {
     pub fn find() -> Self {
         Self::find_in(Path::new("/sys/class/hwmon"))
@@ -46,6 +105,32 @@ impl CpuTemp {
                 .map(|(_, p)| p)
                 .collect(),
         }
+    }
+
+    /// `model` is the name from [`model`].
+    pub fn limit(&self, model: &str) -> Option<Limit> {
+        let reported = self.inputs.iter().find_map(|p| {
+            // For the zones of the firmware this is where the computer turns
+            // itself off, not a limit of the processor.
+            let chip = fs::read_to_string(p.with_file_name("name")).ok()?;
+            if rank_chip(chip.trim()) != Some(0) {
+                return None;
+            }
+            let input = p.file_name()?.to_str()?;
+            let file = input.replace("_input", "_crit");
+            let limit: f32 = fs::read_to_string(p.with_file_name(file))
+                .ok()?
+                .trim()
+                .parse()
+                .ok()?;
+            (50_000.0..=125_000.0)
+                .contains(&limit)
+                .then_some(limit / 1000.0)
+        });
+        let of = |reported| move |celsius| Limit { celsius, reported };
+        reported
+            .map(of(true))
+            .or_else(|| published(model).map(of(false)))
     }
 
     /// The hottest of the best sensors, in °C.

@@ -80,3 +80,21 @@ fn a_period_lies_in_the_past_and_may_cross_midnight() {
         assert_eq!(parse_period(bad), None, "{bad}");
     }
 }
+
+#[test]
+fn a_log_that_may_not_be_opened_is_a_missing_right() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("ksd-journal-{}", std::process::id()));
+    let log = root.join("machine/system.journal");
+    let roots = [root.to_str().unwrap()];
+    assert!(!closed(&roots), "no log at all");
+    fs::create_dir_all(log.parent().unwrap()).unwrap();
+    assert!(!closed(&roots), "a machine without a log");
+    fs::write(&log, "").unwrap();
+    assert!(!closed(&roots), "readable");
+    fs::set_permissions(&log, fs::Permissions::from_mode(0o000)).unwrap();
+    // SAFETY: no arguments, cannot fail.
+    let root_user = unsafe { libc::geteuid() } == 0;
+    assert_eq!(closed(&roots), !root_user);
+    fs::remove_dir_all(&root).unwrap();
+}

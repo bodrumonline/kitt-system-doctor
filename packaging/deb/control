@@ -4,7 +4,7 @@ Architecture: amd64
 Section: utils
 Priority: optional
 Installed-Size: @SIZE@
-Maintainer: KITT System Doctor <kitt-system-doctor@localhost>
+Maintainer: Gökhan Arslan <221538825+bodrumonline@users.noreply.github.com>
 Depends: libc6 (>= 2.34), libgcc-s1, libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6
 Recommends: systemd, udisks2, upower, xdg-utils, iproute2
 Suggests: bpftrace, pkexec | policykit-1, curl

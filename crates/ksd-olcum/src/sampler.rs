@@ -41,6 +41,9 @@ pub struct Snapshot {
     pub system: system::SystemSummary,
     pub history: History,
     pub processes: Arc<Vec<processes::ProcInfo>>,
+    /// Load of the machine over exactly the time `processes` covers;
+    /// `system.cpu_total` covers the last interval only.
+    pub processes_load: Option<f32>,
     pub network: Arc<network::NetworkSample>,
     /// The interfaces over exactly the time `network` covers, so that both can
     /// be compared; `system.nets` covers the last interval only.
@@ -314,6 +317,7 @@ fn sampler_loop(out: Arc<Mutex<Arc<Snapshot>>>, refresh_ms: Arc<AtomicU64>, swit
     let mut disks = DiskCollector::default();
     let cpu_temp = CpuTemp::find();
     let mut cpu_temp_c = cpu_temp.read();
+    let cpu_limit = cpu_temp.limit(&crate::cpu_temp::model());
     let mut scanner = processes::ProcessScanner::new();
     let mut network = network::NetworkCollector::new();
     let mut net_sample = Arc::new(network.sample());
@@ -427,6 +431,7 @@ fn sampler_loop(out: Arc<Mutex<Arc<Snapshot>>>, refresh_ms: Arc<AtomicU64>, swit
             }
             if want_procs {
                 working.processes = Arc::new(procs);
+                working.processes_load = scanner.machine_load();
             }
         }
 
@@ -440,7 +445,7 @@ fn sampler_loop(out: Arc<Mutex<Arc<Snapshot>>>, refresh_ms: Arc<AtomicU64>, swit
         let summary = system::SystemSummary::collect(
             &sys,
             nets.collect(),
-            cpu_temp_c,
+            (cpu_temp_c, cpu_limit),
             wifi_state.clone(),
             disks.collect(),
         );

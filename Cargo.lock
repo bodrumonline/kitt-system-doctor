@@ -2274,7 +2274,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "ksd-arayuz"
-version = "0.1.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "anyhow",
  "image",
@@ -2289,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-cli"
-version = "0.1.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "ksd-olcum",
  "ksd-teshis",
@@ -2298,7 +2298,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-eylem"
-version = "0.1.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "ksd-olcum",
  "libc",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-olcum"
-version = "0.1.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "libc",
  "nvml-wrapper",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-teshis"
-version = "0.1.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "ksd-olcum",
 ]

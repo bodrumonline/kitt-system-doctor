@@ -174,8 +174,18 @@ pub fn apply(window: &MainWindow, state: &mut State, snap: &Snapshot) {
     crate::ui::model::sync(&state.rows_model, rows);
     window.set_proc_tree(state.tree);
     window.set_proc_rows(ModelRc::from(state.rows_model.clone()));
+    let ended = ended_share(&snap.processes, snap.processes_load).map_or(String::new(), |v| {
+        format!(
+            " · {} {}",
+            t(
+                "Satırlarda olmayan CPU payı (çoğu bu arada biten süreçler):",
+                "CPU share missing from the rows (mostly processes that ended meanwhile):"
+            ),
+            pct(v.into(), 0)
+        )
+    });
     window.set_proc_count_label(ss(&format!(
-        "{} {}",
+        "{} {}{ended}",
         snap.processes.len(),
         t("süreç", "processes")
     )));
@@ -184,7 +194,11 @@ pub fn apply(window: &MainWindow, state: &mut State, snap: &Snapshot) {
     window.set_proc_sort_desc(state.descending);
     window.set_proc_cpu_header(ss(&format!(
         "CPU  {}",
-        pct(snap.system.cpu_total.into(), 0)
+        pct(
+            // Over the same time as the rows below it.
+            snap.processes_load.unwrap_or(snap.system.cpu_total).into(),
+            0
+        )
     )));
     window.set_proc_mem_header(ss(&format!(
         "{}  {}",
@@ -224,6 +238,13 @@ pub fn apply(window: &MainWindow, state: &mut State, snap: &Snapshot) {
         })
         .unwrap_or(t("Askıya al", "Suspend"));
     window.set_proc_suspend_label(ss(suspend_label));
+}
+
+/// Work of the machine that no listed process did. Processes that start and
+/// end between two looks, as in a build, are in no list.
+pub fn ended_share(procs: &[ProcInfo], machine: Option<f32>) -> Option<f32> {
+    let listed: f32 = procs.iter().filter_map(|p| p.cpu_pct.get()).sum();
+    machine.map(|m| m - listed).filter(|v| *v >= 5.0)
 }
 
 type Rows = (Vec<ProcRow>, Vec<RowRef>);

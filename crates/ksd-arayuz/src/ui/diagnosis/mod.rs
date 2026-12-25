@@ -15,7 +15,7 @@ use ksd_teshis::{Options, SpeedTest, Symptom, diagnose, observe};
 use slint::{ModelRc, SharedString, VecModel};
 
 use crate::lang::{self, t};
-use crate::ui::home::OFFLINE;
+use crate::ui::home::{HOT, LOADED, OFFLINE};
 use crate::{FindingCard, FindingPart, HomeLeftover, MainWindow};
 
 #[cfg(test)]
@@ -33,6 +33,8 @@ const LOOK_CHANGED: Duration = Duration::from_secs(20);
 const LOOK_HOLD: Duration = Duration::from_secs(3);
 const LOOK_BUSY: Duration = Duration::from_secs(60);
 const LOOK_QUIET: Duration = Duration::from_secs(600);
+/// After this many seconds a report tells what was, not what is.
+const OLD: f64 = 120.0;
 
 struct Run {
     /// Started by the start page, not by the user.
@@ -65,6 +67,8 @@ pub struct State {
     /// What stands out now and since when.
     alarms_since: Option<(u32, Instant)>,
     problem: Option<Problem>,
+    /// The report shown no longer speaks of this moment.
+    old: bool,
     /// The cards are replaced only for a new report, so that opened ones stay
     /// open: number of the report, and language.
     version: u32,
@@ -138,7 +142,12 @@ impl State {
         if self.run.is_none()
             && self.report.is_none()
             && due(
-                self.look.as_ref().map(|l| (l.1.elapsed(), l.2)),
+                self.look.as_ref().map(|l| Last {
+                    age: l.1.elapsed(),
+                    alarms: l.2,
+                    live: is_live(&l.0),
+                    faded: faded(&l.0, alarms),
+                }),
                 alarms,
                 since,
             )
@@ -181,6 +190,26 @@ impl State {
 
     pub fn leftover(&self, index: usize) -> Option<Place> {
         self.shown()?.leftovers.get(index).map(|l| l.place.clone())
+    }
+
+    /// Whether what is shown became old, or new again.
+    pub fn grow_old(&mut self) -> bool {
+        let calm = self
+            .alarms_since
+            .filter(|(_, t)| t.elapsed() >= LOOK_HOLD)
+            .map(|(a, _)| a);
+        let old = self.shown().is_some_and(|r| {
+            is_live(r) && (journal::now() - r.taken.at >= OLD || calm.is_some_and(|a| faded(r, a)))
+        });
+        let changed = old != self.old;
+        self.old = old;
+        self.version += u32::from(changed);
+        changed
+    }
+
+    /// Without new samples nothing is known about what stands out.
+    pub fn paused(&mut self) {
+        self.alarms_since = None;
     }
 
     fn detailed_run(&self) -> Option<&Run> {
@@ -257,13 +286,36 @@ impl State {
                 .into(),
             );
         };
-        let (level, headline) = verdict(r, self.past && self.report.is_some());
+        let (mut level, mut headline) = verdict(r, self.past && self.report.is_some());
+        if self.old {
+            level = -1;
+            headline = format!(
+                "{}: {headline}",
+                t("Önceki ölçümde", "At the last measurement")
+            );
+        }
         let mut below = vec![format!(
             "{}: {} ({})",
             t("Ölçüm", "Measured"),
             r.taken.text(lang::current()),
             age(journal::now() - r.taken.at)
         )];
+        if self.old {
+            below.push(
+                if self.report.is_some() {
+                    t(
+                        "güncel durum için yeniden teşhis çalıştırın",
+                        "run the diagnosis again for the present state",
+                    )
+                } else {
+                    t(
+                        "durum değişti, yeniden ölçülecek",
+                        "things changed, it will be measured again",
+                    )
+                }
+                .into(),
+            );
+        }
         if self.report.is_none() {
             below.push(
                 t(
@@ -307,7 +359,7 @@ fn more(problems: usize, notes: usize, all: usize) -> String {
 /// How old a measurement is, in steps that do not redraw the line every second.
 fn age(secs: f64) -> String {
     match secs.max(0.0) as u64 {
-        0..60 => t("az önce", "just now").into(),
+        s if s < 60 => format!("{s} {}", t("sn önce", "s ago")),
         s if s < 3600 => format!("{} {}", s / 60, t("dk önce", "min ago")),
         s => format!("{} {}", s / 3600, t("saat önce", "h ago")),
     }
@@ -364,16 +416,40 @@ fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
 
 /// `last` is the age of the last look and what stood out then, `since` how
 /// long the present state has lasted.
-fn due(last: Option<(Duration, u32)>, alarms: u32, since: Duration) -> bool {
-    last.is_none_or(|(age, before)| {
-        let changed = alarms != before && since >= LOOK_HOLD;
-        age >= if changed {
-            LOOK_CHANGED
-        } else if alarms & before & !OFFLINE != 0 {
-            LOOK_BUSY
-        } else {
-            LOOK_QUIET
-        }
+/// The look before, for deciding on the next.
+struct Last {
+    age: Duration,
+    /// What stood out when it began.
+    alarms: u32,
+    live: bool,
+    faded: bool,
+}
+
+/// Findings about this moment, which has to be looked at again.
+fn is_live(r: &Report) -> bool {
+    r.findings.iter().any(|f| f.standing() < Standing::Info)
+}
+
+/// The report speaks of a busy or hot processor, and it is neither any more.
+/// The alarms alone do not tell: the load may have come during the look.
+fn faded(r: &Report, alarms: u32) -> bool {
+    [("cpu-full", LOADED), ("cpu-hot", HOT)]
+        .iter()
+        .any(|(id, bit)| alarms & bit == 0 && r.findings.iter().any(|f| f.id == *id))
+}
+
+fn due(last: Option<Last>, alarms: u32, since: Duration) -> bool {
+    last.is_none_or(|l| {
+        let before = l.alarms;
+        let changed = (alarms != before || l.faded) && since >= LOOK_HOLD;
+        l.age
+            >= if changed {
+                LOOK_CHANGED
+            } else if l.live || alarms & before & !OFFLINE != 0 {
+                LOOK_BUSY
+            } else {
+                LOOK_QUIET
+            }
     })
 }
 
@@ -422,7 +498,7 @@ fn place_label(p: &Place) -> String {
     }
 }
 
-fn card(f: &Finding, taken: Taken, expanded: bool) -> FindingCard {
+fn card(f: &Finding, taken: Taken, old: bool, expanded: bool) -> FindingCard {
     let l = lang::current();
     let parts: Vec<FindingPart> = f
         .parts(l, taken)
@@ -445,12 +521,16 @@ fn card(f: &Finding, taken: Taken, expanded: bool) -> FindingCard {
     FindingCard {
         problem: f.problem.get(l).into(),
         // What is over is no present alarm, however serious it was.
-        severity: if f.standing() == Standing::Past {
+        severity: if old || f.standing() == Standing::Past {
             -1
         } else {
             f.severity as i32
         },
-        severity_text: f.label(l).into(),
+        severity_text: if old && f.standing() != Standing::Past {
+            format!("{} · {}", t("Önceki ölçüm", "Earlier"), f.label(l)).into()
+        } else {
+            f.label(l).into()
+        },
         parts: ModelRc::new(VecModel::from(parts)),
         brief: format!(
             "{who}{} {}",
@@ -507,7 +587,7 @@ pub fn apply(window: &MainWindow, state: &mut State) {
         .enumerate()
         .map(|(i, f)| {
             let worst = i == 0 && f.severity == Severity::Serious;
-            card(f, r.taken, detailed || (worst && first_note > 0))
+            card(f, r.taken, state.old, detailed || (worst && first_note > 0))
         })
         .collect();
     // The start page shows the worst problems only, closed but for a serious

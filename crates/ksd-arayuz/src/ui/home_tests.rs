@@ -65,3 +65,13 @@ fn traffic_without_tcp_is_shown_without_a_culprit() {
     assert_eq!(rows.len(), 1);
     assert!(rows[0].who.starts_with("UDP/QUIC") && !note.is_empty());
 }
+
+#[test]
+fn a_hot_processor_stands_out_without_load() {
+    let mut s = snap(30.0, 40.0);
+    s.system.cpu_temp_c = Reading::new(93.0, "test");
+    let calm = state(0.0, 0.0, 0.0);
+    assert_eq!(calm.alarms(&s), HOT);
+    s.system.cpu_temp_c = Reading::new(80.0, "test");
+    assert_eq!(calm.alarms(&s), 0);
+}

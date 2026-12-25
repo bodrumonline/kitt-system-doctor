@@ -15,6 +15,8 @@ pub struct CpuInfo {
     pub cores: Vec<(u32, u32)>,
     pub min_mhz: Option<u32>,
     pub max_mhz: Option<u32>,
+    /// What all cores are meant to reach under load without boost.
+    pub base_mhz: Option<u32>,
     pub driver: Option<String>,
     pub governor: Option<String>,
     /// What the driver leans to, e.g. `balance_performance`.
@@ -90,6 +92,10 @@ fn info_in(root: &Path, logical: usize) -> CpuInfo {
             .collect(),
         min_mhz: mhz("cpuinfo_min_freq"),
         max_mhz: mhz("cpuinfo_max_freq"),
+        base_mhz: mhz("base_frequency").or_else(|| {
+            let n = number("cpu0/acpi_cppc/nominal_freq".into())? as u32;
+            (n > 0).then_some(n)
+        }),
         driver: text("cpu0/cpufreq/scaling_driver".into()),
         governor: text("cpu0/cpufreq/scaling_governor".into()),
         preference: text("cpu0/cpufreq/energy_performance_preference".into()),

@@ -306,7 +306,7 @@ fn tick(window: &MainWindow, st: &mut UiState) {
         st.diag.woke();
         diagnosis::apply(window, &mut st.diag);
     }
-    if st.diag.poll() {
+    if st.diag.poll() | st.diag.grow_old() {
         diagnosis::apply(window, &mut st.diag);
     }
     let (changed, done) = st.confirm.poll();
@@ -337,6 +337,9 @@ fn tick(window: &MainWindow, st: &mut UiState) {
     let looks = matches!(page_now, tab::OVERVIEW | tab::DIAGNOSIS);
     if !looks {
         st.diag.stop_look();
+    }
+    if !looks || window.get_paused() {
+        st.diag.paused();
     }
     // Paused: keep the displayed snapshot frozen and skip the periodic
     // re-render; interactions still render on demand via their callbacks.

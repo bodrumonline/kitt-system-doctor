@@ -13,6 +13,7 @@ use std::time::Instant;
 
 use sysinfo::Users;
 
+use crate::cpu;
 use crate::reading::{Reading, Why};
 
 const STAT: &str = "/proc/PID/stat";
@@ -155,6 +156,8 @@ pub struct ProcessScanner {
     boot_time: u64,
     scans: u64,
     last: Option<Instant>,
+    machine: Option<cpu::Cores>,
+    machine_load: Option<f32>,
     text: String,
 }
 
@@ -171,13 +174,27 @@ impl ProcessScanner {
             boot_time: sysinfo::System::boot_time(),
             scans: 0,
             last: None,
+            machine: None,
+            machine_load: None,
             text: String::new(),
         }
+    }
+
+    /// Load of the whole machine between the last two scans. It is more than
+    /// its processes add up to when some of them ended in between.
+    pub fn machine_load(&self) -> Option<f32> {
+        self.machine_load
     }
 
     /// `detailed` also fills command line, executable, user and app id.
     pub fn scan(&mut self, detailed: bool) -> Vec<ProcInfo> {
         let previous_scan = self.last.replace(Instant::now());
+        let cores = cpu::read().ok();
+        self.machine_load = cores.as_ref().zip(self.machine.as_ref()).map(|(n, b)| {
+            let cores = n.since(b);
+            cores.iter().sum::<f32>() / cores.len().max(1) as f32
+        });
+        self.machine = cores;
         self.scans += 1;
         let mut out = Vec::with_capacity(self.known.len() + 16);
         let mut known = HashMap::with_capacity(self.known.len() + 16);

@@ -17,6 +17,10 @@ pub fn read() -> Result<Cores, Why> {
 }
 
 impl Cores {
+    pub fn count(&self) -> usize {
+        self.0.len()
+    }
+
     /// Load of every core since `before`, 0..100.
     pub fn since(&self, before: &Cores) -> Vec<f32> {
         self.0

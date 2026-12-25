@@ -3,6 +3,7 @@
 //! Only what the kernel wrote is reported. A record says what happened, not
 //! which part is broken.
 
+use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::reading::Why;
@@ -126,7 +127,27 @@ fn read(matches: &[&str], since: f64, until: f64) -> Result<String, Why> {
     let until = format!("--until=@{until:.0}");
     let mut args = vec!["--no-pager", "-q", "-o", "short-unix", &since, &until];
     args.extend(matches);
-    run::output("journalctl", &args, LIMIT)
+    run::output("journalctl", &args, LIMIT).map_err(|why| {
+        // journalctl ends with an error when it may open none of the files.
+        if why == Why::ReadFailed && closed(&["/var/log/journal", "/run/log/journal"]) {
+            Why::PermissionDenied
+        } else {
+            why
+        }
+    })
+}
+
+/// Whether there is a system log below `roots` that this user may not open.
+fn closed(roots: &[&str]) -> bool {
+    let logs: Vec<_> = roots
+        .iter()
+        .filter_map(|r| fs::read_dir(r).ok())
+        .flatten()
+        .flatten()
+        .map(|machine| fs::File::open(machine.path().join("system.journal")))
+        .collect();
+    let denied = |e: &std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+    !logs.iter().any(Result::is_ok) && logs.iter().any(|l| l.as_ref().is_err_and(denied))
 }
 
 /// `(time, program, message)` of a `short-unix` line.

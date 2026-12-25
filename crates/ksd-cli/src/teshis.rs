@@ -17,19 +17,25 @@ pub fn options(args: &[String]) -> Option<Options> {
     while let Some(name) = args.next() {
         let value = args.next()?;
         match name.as_str() {
-            "--belirti" => {
+            "--belirti" | "--symptom" => {
                 o.symptom = match value.as_str() {
                     "internet" => Symptom::SlowInternet,
-                    "fare" => Symptom::MouseLost,
-                    "donma" => Symptom::Freeze,
+                    "fare" | "mouse" => Symptom::MouseLost,
+                    "donma" | "freeze" => Symptom::Freeze,
                     _ => return None,
                 }
             }
-            "--saat" => o.period = Some(journal::parse_period(value)?),
-            "--hiz-testi-inen" => o.speed_test.down_bps = Some(parse_speed(value)?),
-            "--hiz-testi-giden" => o.speed_test.up_bps = Some(parse_speed(value)?),
-            "--sure" => o.seconds = value.parse().ok().filter(|s| (2..=120).contains(s))?,
-            "--hedef" => o.target = Some(value.parse().ok()?),
+            "--saat" | "--time" => o.period = Some(journal::parse_period(value)?),
+            "--hiz-testi-inen" | "--speed-down" => {
+                o.speed_test.down_bps = Some(parse_speed(value)?);
+            }
+            "--hiz-testi-giden" | "--speed-up" => {
+                o.speed_test.up_bps = Some(parse_speed(value)?);
+            }
+            "--sure" | "--seconds" => {
+                o.seconds = value.parse().ok().filter(|s| (2..=120).contains(s))?;
+            }
+            "--hedef" | "--target" => o.target = Some(value.parse().ok()?),
             _ => return None,
         }
     }
@@ -90,3 +96,7 @@ pub fn udp(lang: Lang, seconds: u32) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+#[cfg(test)]
+#[path = "teshis_tests.rs"]
+mod tests;

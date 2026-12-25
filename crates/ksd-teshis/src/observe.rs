@@ -19,8 +19,8 @@ use ksd_olcum::reading::{Reading, Why};
 use ksd_olcum::units::{self, Unit};
 use ksd_olcum::wifi::{WifiCollector, WifiCounters, WifiInfo};
 use ksd_olcum::{
-    cpu, cpu_temp, display, dns, gpu, gpu_attribution, input, interfaces, journal, memory,
-    pressure, route, udp,
+    cpu, cpu_info, cpu_temp, display, dns, gpu, gpu_attribution, input, interfaces, journal,
+    memory, pressure, route, udp,
 };
 
 use crate::evidence::{
@@ -134,9 +134,18 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
 
     let mut unread = UnreadWatch::new();
     let mut gpu_load: HashMap<String, Vec<f32>> = HashMap::new();
+    let cpu_temp = cpu_temp::CpuTemp::find();
+    let logical = cores_before.as_ref().map_or(0, cpu::Cores::count);
+    let clocks_before = cpu_info::read(logical, None);
+    let mut heat = Vec::new();
+    let mut fastest = Vec::new();
     for i in 0..o.seconds.saturating_mul(1000) / LOOK_EVERY.as_millis() as u32 {
         wait(LOOK_EVERY, cancel)?;
         unread.look();
+        // Both change with the load, so they are read while it is measured.
+        heat.extend(cpu_temp.read().get());
+        let clocks = cpu_info::read(logical, Some(clocks_before.info.clone()));
+        fastest.extend(clocks.mhz.iter().filter_map(Reading::get).max());
         if i % 2 == 1 {
             for g in gpus.sample(&all_pids, gpu::Depth::Load) {
                 gpu_load
@@ -156,6 +165,21 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
     let cores = match (cpu::read(), cores_before) {
         (Ok(now), Ok(before)) => now.since(&before),
         _ => Vec::new(),
+    };
+    let throttled_before = clocks_before.throttled.get().unwrap_or(0);
+    let cpu = Cpu {
+        cores,
+        temp_c: match mean(heat.iter().copied().map(f64::from)) {
+            Some(t) => Reading::new(t as f32, "hwmon"),
+            None => cpu_temp.read(),
+        },
+        peak_c: heat.iter().copied().max_by(f32::total_cmp),
+        limit: cpu_temp.limit(&cpu_temp::model()),
+        throttled: cpu_info::read(logical, Some(clocks_before.info.clone()))
+            .throttled
+            .map(|now| now.saturating_sub(throttled_before)),
+        fastest_mhz: mean(fastest.into_iter().map(f64::from)),
+        base_mhz: clocks_before.info.base_mhz,
     };
     let stalls = stalls_before.and_then(|b| {
         let n = pressure::read()?;
@@ -273,10 +297,7 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
         period,
         observed_secs: secs,
         uptime_secs: uptime,
-        cpu: Cpu {
-            cores,
-            temp_c: cpu_temp::CpuTemp::find().read(),
-        },
+        cpu,
         pressure: stalls,
         memory,
         gpus,
@@ -304,6 +325,11 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
             speed_test: o.speed_test,
         },
     })
+}
+
+fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
+    let (sum, n) = values.fold((0.0, 0), |(s, n), v| (s + v, n + 1));
+    (n > 0).then(|| sum / f64::from(n))
 }
 
 fn wait(time: Duration, cancel: &AtomicBool) -> Option<()> {

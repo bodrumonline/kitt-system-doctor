@@ -1,6 +1,7 @@
 [package]
 name = "ksd-arayuz"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "KITT System Doctor: desktop window"

@@ -204,8 +204,10 @@ fn parse_mounts(text: &str) -> Vec<Mount> {
             let mut r = right.split(' ');
             let fs = r.next()?.to_string();
             let device = unescape(r.next()?);
-            // Snap and disc images are read-only loops, not disks.
-            let image = fs == "squashfs" || device.starts_with("/dev/loop");
+            // Snap images are loops. A disc or an installation stick is written
+            // once and always full.
+            let image = matches!(fs.as_str(), "squashfs" | "erofs" | "iso9660")
+                || device.starts_with("/dev/loop");
             (device.starts_with("/dev/") && !image).then_some(Mount { point, fs, device })
         })
         .collect()

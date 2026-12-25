@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 
+use ksd_olcum::cpu_temp::Limit;
 use ksd_olcum::disks::DiskInfo;
 use ksd_olcum::dns::DnsServer;
 use ksd_olcum::gpu::GpuInfo;
@@ -54,6 +55,7 @@ fn healthy() -> Evidence {
         cpu: Cpu {
             cores: vec![4.0; 16],
             temp_c: on(52.0),
+            ..Cpu::default()
         },
         pressure: Ok(Stalls::default()),
         memory: Ok(MemoryUse {
@@ -1209,4 +1211,111 @@ fn every_present_finding_says_when_and_over_how_long() {
     let (name, lines) = time.last().unwrap();
     assert_eq!(*name, "Zaman");
     assert!(lines[0].contains("8 saniyenin ortalaması"), "{lines:?}");
+}
+
+fn hot(celsius: f32, load: f32) -> Evidence {
+    let mut e = healthy();
+    e.cpu.cores = vec![load; 16];
+    e.cpu.temp_c = on(celsius);
+    e.cpu.peak_c = Some(celsius + 1.0);
+    e.cpu.limit = Some(Limit {
+        celsius: 95.0,
+        reported: false,
+    });
+    e.cpu.fastest_mhz = Some(5150.0);
+    e.cpu.base_mhz = Some(4700);
+    e
+}
+
+#[test]
+fn a_processor_near_its_limit_is_reported_beside_the_load() {
+    let e = hot(94.0, 98.0);
+    let r = diagnose(&e);
+    find(&r, "cpu-full");
+    let f = find(&r, "cpu-hot");
+    assert_eq!(f.severity, Severity::Warning);
+    assert_eq!(f.certainty, Certainty::Strong);
+    // No counter: throttling is neither claimed nor ruled out.
+    assert!(says(&f.open, "doğrulanamaz"), "{:?}", f.open);
+    assert!(f.impact.tr.contains("Ölçülen bir yavaşlama yok"));
+    assert!(says(&f.evidence, "95 °C") && says(&f.evidence, "5,15 GHz"));
+}
+
+#[test]
+fn warm_is_not_hot() {
+    assert!(!ids(&hot(82.0, 98.0)).contains(&"cpu-hot"));
+    // The same temperature is close to the limit of another model.
+    let mut e = hot(86.0, 98.0);
+    assert!(!ids(&e).contains(&"cpu-hot"));
+    e.cpu.limit = Some(Limit {
+        celsius: 89.0,
+        reported: false,
+    });
+    assert!(ids(&e).contains(&"cpu-hot"));
+}
+
+#[test]
+fn an_unknown_limit_lowers_the_certainty() {
+    let mut e = hot(92.0, 98.0);
+    e.cpu.limit = None;
+    let r = diagnose(&e);
+    let f = find(&r, "cpu-hot");
+    assert_eq!(f.certainty, Certainty::Likely);
+    assert!(says(&f.open, "sınırı bilinmiyor"), "{:?}", f.open);
+}
+
+#[test]
+fn only_the_counter_proves_throttling() {
+    let mut e = hot(97.0, 98.0);
+    e.cpu.throttled = on(0);
+    let r = diagnose(&e);
+    let f = find(&r, "cpu-hot");
+    assert!(says(&f.evidence, "yavaşlatma saymadı") && f.open.is_empty());
+
+    e.cpu.throttled = on(12);
+    let r = diagnose(&e);
+    let f = find(&r, "cpu-throttled");
+    assert_eq!(f.certainty, Certainty::Proven);
+    assert!(!ids(&e).contains(&"cpu-hot"));
+
+    // A clock below the base may have two reasons and stays a suspicion.
+    let mut e = hot(94.5, 98.0);
+    e.cpu.fastest_mhz = Some(3900.0);
+    let r = diagnose(&e);
+    let f = find(&r, "cpu-hot");
+    assert!(says(&f.open, "güç sınırı"), "{:?}", f.open);
+    assert_ne!(f.certainty, Certainty::Proven);
+}
+
+#[test]
+fn a_processor_without_a_sensor_is_not_called_cool() {
+    let mut e = hot(94.0, 98.0);
+    e.cpu.temp_c = Reading::Unmeasured(Why::NotReported);
+    let r = diagnose(&e);
+    assert!(!r.findings.iter().any(|f| f.id == "cpu-hot"));
+    assert!(says(&r.unmeasured, "İşlemci sıcaklığı"));
+}
+
+#[test]
+fn a_build_is_charged_with_its_ended_compilers_and_names_who_started_it() {
+    let mut e = healthy();
+    e.cpu.cores = vec![98.0; 16];
+    program(&mut e, 10, 1, "assistant");
+    program(&mut e, 11, 10, "bash");
+    program(&mut e, 12, 11, "cargo");
+    for pid in 13..16 {
+        program(&mut e, pid, 12, "rustc");
+        e.programs.get_mut(&pid).unwrap().cpu_pct = 190.0;
+    }
+    unit(&mut e, "app-org.example.Assistant-7.scope", &[10, 11]);
+    let i = unit(&mut e, "build-1.scope", &[12, 13, 14, 15]);
+    // The kernel's own sum, with the compilers that ended meanwhile.
+    e.units[i].cpu_pct = Some(1500.0);
+    let r = diagnose(&e);
+    let f = find(&r, "cpu-full");
+    let who = &f.responsible.as_ref().unwrap().tr;
+    assert!(who.contains("build-1.scope"), "{who}");
+    assert!(who.contains("başlatan: assistant"), "{who}");
+    assert!(says(&f.evidence, "15,0 çekirdeklik"), "{:?}", f.evidence);
+    assert!(says(&f.evidence, "rustc, 3 süreç, 5,7 çekirdek"));
 }

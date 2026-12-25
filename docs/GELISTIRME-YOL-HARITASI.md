@@ -9,13 +9,15 @@ Temel kurallar: [MIMARI-KARAR.md](MIMARI-KARAR.md). Süre tahmini verilmez.
 ## Sıradaki adaylar
 
 - **Mikro takılma ölçümü** ([CULPRIT-KARSILASTIRMA.md](CULPRIT-KARSILASTIRMA.md)): teşhis sırasında zamanlayıcı gecikmesi. Culprit'ten kod alınmaz (GPL-3.0).
-- **Temiz sistemlerde kurulum sınaması**, ardından RPM ve Arch paketi ([DAGITIM-RAPORU.md](DAGITIM-RAPORU.md)).
+- **Debian 12 ve Ubuntu 22.04 üzerinde kurulum sınaması**, ardından RPM ve Arch paketi ([DAGITIM-RAPORU.md](DAGITIM-RAPORU.md)).
 - UDP/QUIC sayacını gerçek tarayıcı trafiğiyle karşılaştırmak ([YETKILI-OLCUM-TEST-PLANI.md](YETKILI-OLCUM-TEST-PLANI.md)).
 - Wi-Fi güç tasarrufu kuralını gerçek radyoda doğrulamak.
-- NVIDIA, Intel, SATA ve dizüstü piliyle gerçek sınama ([DONANIM-UYUMLULUGU.md](DONANIM-UYUMLULUGU.md)).
+- NVIDIA, Intel, SATA ve dizüstü piliyle gerçek sınama ([DONANIM.md](tr/DONANIM.md)).
 - Eylemden sonra tek tıkla geri alma; Cron satırlarını düzenleme.
 - İsteğe bağlı, boyutu sınırlı olay geçmişi; varsayılan kapalı.
 
 ## Yayın kabulü
 
-Temiz bir Ubuntu ve Debian kurulumunda çalışır, kapanışta iz bırakmaz, 8 saatlik koşuda RAM artışı 10 MB altındadır.
+- Temiz Ubuntu 26.04 kurulumunda çalışır, kaldırınca iz bırakmaz: **görüldü** (sanal makine).
+- Temiz Debian kararlı sürümünde aynısı: denenmedi; Debian testing tabanlı Kali'de görüldü.
+- 8 saatlik koşuda RAM artışı 10 MB altındadır: denenmedi. Kararlı sürümden önce gerekir.

@@ -1,13 +1,14 @@
 //! Processor, memory and graphics card.
 
+use std::collections::HashMap;
+
+use ksd_olcum::cpu_temp::is_near;
 use ksd_olcum::journal::Kind;
 
-use super::{culprit, unmeasured};
+use super::unmeasured;
 use crate::evidence::{Evidence, Program, Source, UnitUse};
 use crate::finding::{Certainty, Finding, Place, Report, Severity, Who};
 use crate::text::{Text, bytes, duration, num, pct, text};
-
-const HOT_CPU_C: f32 = 95.0;
 
 pub fn check(e: &Evidence, r: &mut Report) {
     cpu(e, r);
@@ -39,14 +40,8 @@ fn cpu(e: &Evidence, r: &mut Report) {
     }
     let load = e.cpu.load();
     let waiting = e.pressure.as_ref().ok().map(|p| p.cpu.some);
-    let busiest = top(e, |p| p.cpu_pct);
     let cores = e.cpu.cores.len() as f64;
     let full = load >= 0.9 || waiting.is_some_and(|w| w >= 0.4);
-    let mut heat = e
-        .cpu
-        .temp_c
-        .get()
-        .filter(|t| *t >= HOT_CPU_C && load >= 0.3);
     if full {
         let mut evidence = vec![text!(l =>
             format!("Bütün çekirdeklerin ortalama yükü {}.", pct(l, load)),
@@ -56,15 +51,15 @@ fn cpu(e: &Evidence, r: &mut Report) {
                 format!("Sürenin {} kadarında en az bir iş çekirdek bekledi.", pct(l, w)),
                 format!("At least one task waited for a core {} of the time.", pct(l, w))));
         }
-        let main = culprit(e, load * cores * 100.0, 0.25, |p| p.cpu_pct);
-        if let Some((_, used)) = main {
+        let main = busiest(e, load * cores * 100.0);
+        if let Some((_, used, _)) = main {
             let c = used / 100.0;
             evidence.push(text!(l =>
                 format!("Sorumlu {} çekirdeklik iş yapıyor.", num(l, c, 1)),
                 format!("The responsible one does the work of {} cores.", num(l, c, 1))));
         }
-        if let Some(t) = heat.take() {
-            evidence.push(text!(l => format!("İşlemci sıcaklığı {t:.0} °C."), format!("Processor temperature {t:.0} °C.")));
+        if let Some((_, _, Some(unit))) = &main {
+            evidence.extend(at_work(e, unit));
         }
         r.findings.push(Finding {
             id: "cpu-full",
@@ -78,41 +73,257 @@ fn cpu(e: &Evidence, r: &mut Report) {
             },
             problem: text!("İşlemci tamamen dolu", "The processor is fully loaded"),
             cause: match &main {
-                Some((who, _)) => {
-                    text!(l => format!("Yükün en büyük payı: {}.", who.get(l)), format!("The largest share comes from {}.", who.get(l)))
-                }
-                None => text!("Yük birçok sürece dağılmış; tek bir sorumlu yok.", "The load is spread over many processes; none stands out."),
+                Some(_) => text!(
+                    "Yükün en büyük payı bu işten geliyor.",
+                    "Most of the load comes from this work."
+                ),
+                None => text!(
+                    "Yük birçok sürece dağılmış; tek bir sorumlu yok.",
+                    "The load is spread over many processes; none stands out."
+                ),
             },
-            responsible: main.map(|(who, _)| who),
+            responsible: main.map(|(who, ..)| who),
             certainty: Certainty::Proven,
             evidence,
             impact: if waiting.is_some_and(|w| w < 0.1) {
-                text!("Şu an bekleyen iş yok; yeni işler aynı çekirdekleri paylaşır.", "Nothing has to wait right now; new work shares the same cores.")
+                text!(
+                    "Şu an bekleyen iş yok; yeni işler aynı çekirdekleri paylaşır.",
+                    "Nothing has to wait right now; new work shares the same cores."
+                )
             } else {
-                text!("İşler sıra bekler; pencereler ve ses takılabilir.", "Work has to queue; windows and sound may stutter.")
+                text!(
+                    "İşler sıra bekler; pencereler ve ses takılabilir.",
+                    "Work has to queue; windows and sound may stutter."
+                )
             },
             open: vec![],
-            remedies: vec![text!("Acil değilse bu işi bekletin ya da önceliğini düşürün (nice).", "If it is not urgent, postpone this work or lower its priority (nice).")],
+            remedies: vec![text!(
+                "Acil değilse bu işi bekletin ya da önceliğini düşürün (nice).",
+                "If it is not urgent, postpone this work or lower its priority (nice)."
+            )],
         });
     } else {
         r.fine.push(text!(l => format!("İşlemci yükü {}.", pct(l, load)), format!("Processor load {}.", pct(l, load))));
         single_core(e, r);
     }
-    if let Some(t) = heat {
-        r.findings.push(Finding {
-            id: "cpu-hot",
-            places: vec![Place::Cpu],
-            severity: Severity::Warning,
-            problem: text!("İşlemci üst sıcaklık sınırında", "The processor is at its temperature limit"),
-            responsible: busiest.map(|(pid, _)| who_pid(e, pid)),
-            cause: text!("Yük altında ulaşılan sıcaklık, işlemcinin hızını düşürdüğü bölgede.", "The temperature under load is in the range where the processor slows itself down."),
-            certainty: Certainty::Likely,
-            evidence: vec![text!(l => format!("Sıcaklık {t:.0} °C, yük {}.", pct(l, load)), format!("Temperature {t:.0} °C at a load of {}.", pct(l, load)))],
-            impact: text!("Uzun işler beklenenden yavaş bitebilir.", "Long jobs may take longer than expected."),
-            open: vec![text!("Bu işlemci hız kesmeyi ayrıca bildirmiyor; yavaşlama doğrudan ölçülmedi.", "This processor does not report throttling; the slowdown itself was not measured.")],
-            remedies: vec![text!("Soğutucuyu ve hava akışını kontrol edin.", "Check the cooler and the airflow.")],
+    heat(e, load, r);
+}
+
+/// Who does at least a quarter of the work, how much of it in percent of one
+/// core, and the unit if it is spread over several processes. The kernel
+/// charges a unit also for processes that have ended meanwhile, which a
+/// compiler starts by the hundred.
+fn busiest(e: &Evidence, all: f64) -> Option<(Who, f64, Option<&UnitUse>)> {
+    let enough = |v: &f64| *v > 0.0 && *v >= all * 0.25;
+    let living = |u: &UnitUse| -> f64 {
+        (u.unit.pids.iter())
+            .filter_map(|p| Some(e.programs.get(p)?.cpu_pct))
+            .sum()
+    };
+    let one = top(e, |p| p.cpu_pct).map(|(pid, p)| (pid, p.cpu_pct));
+    let unit = (e.units.iter())
+        .map(|u| (u, u.cpu_pct.unwrap_or(0.0).max(living(u))))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .filter(|(_, v)| enough(v));
+    match (one.filter(|(_, v)| enough(v)), unit) {
+        (Some((pid, v)), Some((_, whole))) if v >= whole * 0.7 => Some((who_pid(e, pid), v, None)),
+        (_, Some((u, whole))) => Some((e.who_unit(u), whole, Some(u))),
+        (Some((pid, v)), None) => Some((who_pid(e, pid), v, None)),
+        (None, None) => None,
+    }
+}
+
+/// The program of the unit that worked most among those still running.
+fn at_work(e: &Evidence, u: &UnitUse) -> Option<Text> {
+    let mut by_name: HashMap<String, (f64, usize)> = HashMap::new();
+    for p in u.unit.pids.iter().filter_map(|p| e.programs.get(p)) {
+        let sum = by_name.entry(p.label()).or_default();
+        *sum = (sum.0 + p.cpu_pct, sum.1 + 1);
+    }
+    let (name, (used, n)) = by_name.into_iter().max_by(|a, b| a.1.0.total_cmp(&b.1.0))?;
+    let cores = used / 100.0;
+    (cores >= 0.5).then(|| {
+        text!(l =>
+            format!("Şu an en çok çalışan: {name}, {n} süreç, {} çekirdek. Bu arada biten süreçler yalnız toplamda sayılır.", num(l, cores, 1)),
+            format!("Working most right now: {name}, {n} processes, {} cores. Processes that ended meanwhile count only in the total.", num(l, cores, 1)))
+    })
+}
+
+/// A high temperature and a processor slowed down by it are two things: the
+/// first is measured everywhere, the second only where the processor counts it.
+fn heat(e: &Evidence, load: f64, r: &mut Report) {
+    let c = &e.cpu;
+    let held_back = c.throttled.get();
+    let temp = c.temp_c.get();
+    let limit = c.limit;
+    let throttled = held_back.is_some_and(|n| n > 0);
+    let Some(t) = temp.filter(|t| throttled || is_near(*t, limit)) else {
+        match (temp, throttled) {
+            (_, true) => {}
+            (None, _) => {
+                let why = c.temp_c.why().unwrap_or_default();
+                r.unmeasured.push(unmeasured(
+                    text!("İşlemci sıcaklığı", "Processor temperature"),
+                    why,
+                ));
+                return;
+            }
+            (Some(t), _) => {
+                r.fine.push(match limit {
+                    Some(m) => text!(l =>
+                        format!("İşlemci sıcaklığı {t:.0} °C, sınırı {:.0} °C.", m.celsius),
+                        format!("Processor temperature {t:.0} °C, its limit is {:.0} °C.", m.celsius)),
+                    None => text!(l =>
+                        format!("İşlemci sıcaklığı {t:.0} °C."),
+                        format!("Processor temperature {t:.0} °C.")),
+                });
+                return;
+            }
+        }
+        return r
+            .findings
+            .push(slowed(e, load, None, held_back.unwrap_or(0)));
+    };
+    if let Some(n) = held_back.filter(|n| *n > 0) {
+        return r.findings.push(slowed(e, load, Some(t), n));
+    }
+    let below_base = c
+        .fastest_mhz
+        .zip(c.base_mhz)
+        .filter(|(now, base)| *now < f64::from(*base) * 0.97);
+    let working = load >= 0.3;
+    let mut open = vec![];
+    let mut evidence = temperatures(e, Some(t), load);
+    if held_back.is_some() {
+        evidence.push(text!(
+            "Çekirdek bu sürede ısı yüzünden yavaşlatma saymadı.",
+            "The kernel counted no slowdown by heat meanwhile."
+        ));
+    } else {
+        open.push(text!("Bu işlemci ısıl kısıtlamayı işletim sistemine bildirmiyor; yaşanıp yaşanmadığı doğrulanamaz.", "This processor does not report thermal throttling to the system; whether it happens cannot be confirmed."));
+    }
+    if limit.is_none() {
+        open.push(text!("Bu modelin sıcaklık sınırı bilinmiyor; 90 °C her işlemci için yüksek sayıldı.", "The temperature limit of this model is not known; 90 °C was taken as high for any processor."));
+    }
+    if below_base.is_some() {
+        open.push(text!(
+            "Taban hızın altına düşmenin nedeni ısı da olabilir, güç sınırı da.",
+            "Heat may be why it runs below its base clock, and so may a power limit."
+        ));
+    }
+    r.findings.push(Finding {
+        id: "cpu-hot",
+        places: vec![Place::Cpu],
+        severity: Severity::Warning,
+        problem: match limit {
+            Some(_) => text!(
+                "İşlemci sıcaklık sınırına yakın",
+                "The processor is close to its temperature limit"
+            ),
+            None => text!("İşlemci sıcaklığı yüksek", "The processor is hot"),
+        },
+        responsible: busiest(e, load * c.cores.len() as f64 * 100.0)
+            .filter(|_| working)
+            .map(|(who, ..)| who),
+        cause: if working {
+            text!(
+                "Soğutma, bu yükün ısısını ancak bu sıcaklıkta dengeliyor.",
+                "The cooling balances the heat of this load only at this temperature."
+            )
+        } else {
+            text!(
+                "Yük düşükken bu sıcaklık beklenmez; ısı yeterince uzaklaştırılmıyor.",
+                "This is not expected at a low load; the heat is not carried away well enough."
+            )
+        },
+        certainty: if limit.is_some() {
+            Certainty::Strong
+        } else {
+            Certainty::Likely
+        },
+        evidence,
+        impact: if below_base.is_some() {
+            text!(
+                "İşlemci taban hızının altında çalışıyor; uzun işler yavaşlar.",
+                "The processor runs below its base clock; long jobs take longer."
+            )
+        } else {
+            text!(
+                "Ölçülen bir yavaşlama yok. Sınıra ulaşırsa işlemci kendini yavaşlatır.",
+                "No slowdown was measured. At the limit the processor slows itself down."
+            )
+        },
+        open,
+        remedies: cooling(),
+    });
+}
+
+fn slowed(e: &Evidence, load: f64, t: Option<f32>, times: u64) -> Finding {
+    let mut evidence = vec![text!(l =>
+        format!("Çekirdek bu sürede {times} kez ısı yüzünden yavaşlatma saydı."),
+        format!("The kernel counted {times} slowdowns by heat meanwhile."))];
+    evidence.extend(temperatures(e, t, load));
+    Finding {
+        id: "cpu-throttled",
+        places: vec![Place::Cpu],
+        severity: Severity::Warning,
+        problem: text!(
+            "İşlemci ısı yüzünden yavaşlatılıyor",
+            "Heat is slowing the processor down"
+        ),
+        responsible: busiest(e, load * e.cpu.cores.len() as f64 * 100.0).map(|(who, ..)| who),
+        cause: text!(
+            "İşlemcinin kendi sayacı ısıl kısıtlamayı kaydetti.",
+            "The processor's own counter recorded thermal throttling."
+        ),
+        certainty: Certainty::Proven,
+        evidence,
+        impact: text!(
+            "Ağır işler olması gerekenden yavaş ilerler.",
+            "Heavy work runs slower than it could."
+        ),
+        open: vec![],
+        remedies: cooling(),
+    }
+}
+
+fn temperatures(e: &Evidence, t: Option<f32>, load: f64) -> Vec<Text> {
+    let c = &e.cpu;
+    let mut out = Vec::new();
+    if let Some(t) = t {
+        let peak = c.peak_c.unwrap_or(t);
+        out.push(text!(l =>
+            format!("Ortalama {t:.0} °C, en yüksek {peak:.0} °C; ortalama yük {}.", pct(l, load)),
+            format!("{t:.0} °C on average, {peak:.0} °C at most; average load {}.", pct(l, load))));
+    }
+    if let Some(m) = c.limit {
+        let c = m.celsius;
+        out.push(if m.reported {
+            text!(l => format!("Bu işlemcinin bildirdiği sınır {c:.0} °C."), format!("The limit this processor reports is {c:.0} °C."))
+        } else {
+            text!(l => format!("Üreticinin bu model için yayımladığı sınır {c:.0} °C."), format!("The limit the manufacturer publishes for this model is {c:.0} °C."))
         });
     }
+    if let Some((now, base)) = c.fastest_mhz.zip(c.base_mhz) {
+        let base = f64::from(base) / 1000.0;
+        out.push(text!(l =>
+            format!("En hızlı çekirdek ortalama {} GHz; taban hız {} GHz.", num(l, now / 1000.0, 2), num(l, base, 2)),
+            format!("Fastest core {} GHz on average; base clock {} GHz.", num(l, now / 1000.0, 2), num(l, base, 2))));
+    }
+    out
+}
+
+fn cooling() -> Vec<Text> {
+    vec![
+        text!(
+            "Soğutucuyu, fanları ve kasanın hava akışını kontrol edin.",
+            "Check the cooler, the fans and the airflow of the case."
+        ),
+        text!(
+            "Acil değilse ağır işi daha az çekirdekle çalıştırın.",
+            "If it is not urgent, run the heavy work on fewer cores."
+        ),
+    ]
 }
 
 fn single_core(e: &Evidence, r: &mut Report) {

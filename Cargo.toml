@@ -3,7 +3,8 @@ resolver = "3"
 members = ["crates/ksd-olcum", "crates/ksd-teshis", "crates/ksd-eylem", "crates/ksd-arayuz", "crates/ksd-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.6.0-beta.1"
+authors = ["Gökhan Arslan"]
 edition = "2024"
 license = "MIT"
 

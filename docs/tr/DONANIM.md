@@ -1,8 +1,10 @@
-# Donanım uyumluluğu
+# Desteklenen donanımlar
+
+[English](../en/HARDWARE.md) · [Belgeler](../README.md)
 
 Üç kanıt düzeyi ayrı tutulur:
 
-- **Gerçek:** bu bilgisayarda, gerçek aygıtla sınandı.
+- **Gerçek:** sınama bilgisayarında, gerçek aygıtla sınandı.
 - **Sentetik:** başka makinelerin `/sys` dosyaları taklit edilerek ya da kayıtlı metinlerle sınandı. Programın o dosyaları doğru okuduğunu gösterir. Gerçek sürücünün o dosyaları doğru yazdığını **göstermez**.
 - **Doğrulanmadı:** kod var, hiçbir düzeyde uçtan uca sınanamadı.
 
@@ -15,7 +17,7 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 | AMD ayrı kart (`amdgpu`): yük, VRAM, sıcaklık, güç, fan, saat, bağlantı | `/sys`, hwmon | Gerçek |
 | AMD dahili kart | aynı | Gerçek |
 | İki kart bir arada | PCI listesi | Gerçek (AMD + AMD); sentetik (Intel + NVIDIA) |
-| Uyuyan kartı uyandırmama | `runtime_status` önce okunur | Gerçek; bu makinede ayrı kartın uykusu sistemce kapalı |
+| Uyuyan kartı uyandırmama | `runtime_status` önce okunur | Gerçek; sınama bilgisayarında ayrı kartın uykusu sistemce kapalı |
 | Süreç başına GPU yükü ve belleği | `/proc/*/fdinfo` | Gerçek, yalnızca kullanıcının kendi süreçleri; başkalarınınki yönetici ister ve öyle yazılır |
 | Intel dahili (`i915`): frekans, süreçlerden toplanan yük | `/sys`, fdinfo | Sentetik |
 | Intel ayrı (`xe`): frekans, sıcaklık, enerji sayacından güç | aynı | Sentetik; süreç yükü **doğrulanmadı** |
@@ -23,7 +25,8 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 | NVIDIA, `nouveau` | hwmon | Sentetik; yük bildirilmez, öyle yazılır |
 | Sürücüsüz kart | PCI listesi | Sentetik; ad ve üretici görünür, uyarı çıkar, değer uydurulmaz |
 | Harici kart (Thunderbolt/USB4) | PCI listesi 10 saniyede bir yeniden okunur | Çalışırken eklenen/çıkan kart sentetik; gerçek kutuyla **doğrulanmadı** |
-| Sanal makine kartı (virtio, QXL, VMware…) | PCI listesi | Sentetik; "sanal kart" yazılır |
+| Sanal makine kartı, virtio | PCI listesi | Gerçek sanal makinede; "sanal kart" ve "yükünü bildirmiyor" yazılır |
+| Diğer sanal kartlar (QXL, VMware…) | PCI listesi | Sentetik |
 
 ## Depolama
 
@@ -46,13 +49,14 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 | Dizüstü pili: doluluk, güç, sağlık, çevrim, kalan süre | Sentetik |
 | İki pil birden | Sentetik; tek pil gibi toplanır |
 | Eksik bilgi veren pil | Sentetik; her eksik alan "bildirilmiyor" yazılır |
-| Kablosuz fare/klavye pili | Bilgisayar pili sayılmaz (sentetik). USB sayfasında UPower üzerinden gösterilir; bu makinedeki kablosuz alıcı pil bildirmediği için **doğrulanmadı** |
+| Kablosuz fare/klavye pili | Bilgisayar pili sayılmaz (sentetik). USB sayfasında UPower üzerinden gösterilir; sınama bilgisayarındaki kablosuz alıcı pil bildirmediği için **doğrulanmadı** |
 
 ## Sensörler ve sanal makineler
 
 - İşlemci sıcaklığı: AMD (`k10temp`) gerçek; Intel (`coretemp`) **doğrulanmadı**, ad eşleşmesi birim testinde.
+- Sıcaklık sınırına yaklaşma uyarısı: Ryzen 7 9800X3D üzerinde 92–94 °C ile gerçek; diğer modeller sentetik. Intel kısıtlama sayacı: sentetik.
 - Sensör yoksa ilgili satır nedeniyle birlikte boş kalır; `0 °C` yazılmaz (sentetik).
-- Sanal makine: sanal disk, sanal kart ve sensörsüz durum sentetik sınandı. Tam bir masaüstü sanal makinesinde pencere **açılmadı**; `ksd-cli` gerçek bir QEMU makinesinde çalıştı (yalnızca UDP sayacı).
+- Sanal makine: pencerenin 15 sayfası QEMU/KVM üzerinde iki tam masaüstünde açıldı (Ubuntu 26.04 GNOME/Wayland, Kali 2026.4 XFCE/X11). VirtualBox ve VMware **denenmedi**.
 
 ## Düzeltilen kusurlar
 
@@ -60,6 +64,8 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 - Yükü bildirilmeyen Intel kart `%0` yerine "bildirilmiyor".
 - Pilin bildirmediği güç, çevrim ve sağlık sıfır yerine "bildirilmiyor".
 - Kart, disk ve USB değişiklikleri pencere açıkken algılanıyor.
+- Kurulum diski ve CD hep dolu olduğu için "disk dolmak üzere" uyarısı veriyordu; artık disk sayılmıyor.
+- Sanal diske "dönen plakalı" deniyordu; artık türü "bildirilmiyor".
 - Yalnızca IPv6 kullanan makineye "internete çıkış yolu yok" denmiyor.
 
 ## Yayından önce gereken gerçek sınamalar
@@ -68,4 +74,4 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 2. Hibrit ekran kartlı bir dizüstü (pil, uykuya geçen kart, kapağı kapatıp açma).
 3. SATA SSD ve dönen disk (SMART, uyku).
 4. Intel Arc ya da yeni Intel dahili kart.
-5. Tam masaüstü sanal makine (GNOME Boxes/VirtualBox).
+5. VirtualBox ya da VMware içinde bir masaüstü.

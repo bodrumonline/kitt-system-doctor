@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use ksd_olcum::cpu_temp;
 use ksd_olcum::disks::{Bus, DiskInfo};
 use ksd_olcum::gpu::{Form, GpuInfo};
 use ksd_olcum::health::Health;
@@ -197,7 +198,22 @@ fn cpu(snap: &Snapshot) -> Detail {
 
     let heat = Group::new(t("Sıcaklık ve kısıtlama", "Temperature and limits"))
         .reading(t("İşlemci sıcaklığı", "Processor"), &s.cpu_temp_c, celsius)
-        .warn_if(s.cpu_temp_c.get().is_some_and(|v| v >= 95.0))
+        .warn_if(
+            s.cpu_temp_c
+                .get()
+                .is_some_and(|v| cpu_temp::is_near(v, s.cpu_limit)),
+        )
+        .some(
+            t("Sıcaklık sınırı", "Temperature limit"),
+            s.cpu_limit.map(|l| {
+                let source = if l.reported {
+                    t("işlemcinin bildirdiği", "as reported by the processor")
+                } else {
+                    t("üreticinin yayımladığı", "as published by the manufacturer")
+                };
+                format!("{} · {source}", celsius(l.celsius))
+            }),
+        )
         .reading(
             t("Isı yüzünden yavaşlama", "Slowed down by heat"),
             &c.throttled,
@@ -530,7 +546,8 @@ fn disk(d: &DiskInfo, snap: &Snapshot, health: Option<&Result<Health, Why>>) -> 
         )
         .some(
             t("Tür", "Kind"),
-            (h.size > 0).then(|| {
+            // Virtual disks call themselves rotating whatever lies behind them.
+            (h.size > 0 && h.bus != Bus::Virtual).then(|| {
                 if h.rotational {
                     t("Dönen plakalı (HDD)", "Spinning plates (HDD)")
                 } else {

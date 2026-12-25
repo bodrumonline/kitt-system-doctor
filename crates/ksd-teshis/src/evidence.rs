@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 
+use ksd_olcum::cpu_temp::Limit;
 use ksd_olcum::disks::DiskInfo;
 use ksd_olcum::dns::DnsServer;
 use ksd_olcum::gpu::GpuInfo;
@@ -68,7 +69,16 @@ pub struct Evidence {
 pub struct Cpu {
     /// Load per core, 0..100.
     pub cores: Vec<f32>,
+    /// Average during the observation.
     pub temp_c: Reading<f32>,
+    pub peak_c: Option<f32>,
+    pub limit: Option<Limit>,
+    /// How often heat held a core back during the observation. Only Intel
+    /// processors count it.
+    pub throttled: Reading<u64>,
+    /// Clock of the fastest core, averaged over the observation.
+    pub fastest_mhz: Option<f64>,
+    pub base_mhz: Option<u32>,
 }
 
 impl Cpu {
@@ -242,17 +252,50 @@ impl Evidence {
         };
         let text = match (program, unit) {
             (Some(p), Some(u)) => {
-                let t = describe(u);
+                let t = self.started_by(u);
                 text!(l => format!("{p} · {}", t.get(l)), format!("{p} · {}", t.get(l)))
             }
             (Some(p), None) => Text::name(&p),
-            (None, Some(u)) => describe(u),
+            (None, Some(u)) => self.started_by(u),
             (None, None) => text!("okunamayan süreç", "unreadable process"),
         };
         Who {
             text,
             source: Some(s.clone()),
             candidates: Vec::new(),
+        }
+    }
+
+    /// A scope made for one task has left the application that asked for it,
+    /// but its first process is still a child of it.
+    fn started_by(&self, u: &UnitUse) -> Text {
+        let own = describe(u);
+        let task = u.unit.name.ends_with(".scope")
+            && !u.unit.name.starts_with("session-")
+            && u.unit.app_id().is_none();
+        let outside = |pid: &u32| {
+            let mut at = self.programs.get(pid)?.parent?;
+            // Bounded, as a table read while processes end may hold a circle.
+            for _ in 0..64 {
+                if !u.unit.pids.contains(&at) {
+                    return Some(at);
+                }
+                at = self.programs.get(&at)?.parent?;
+            }
+            None
+        };
+        let origin = (u.unit.pids.iter().filter(|_| task))
+            .find_map(outside)
+            .and_then(|pid| {
+                let name = self.chain(pid).pop().filter(|n| n != "systemd")?;
+                let app = self.unit_of(pid).and_then(|u| u.unit.app_id());
+                Some(app.map_or(name.clone(), |a| format!("{name} ({a})")))
+            });
+        match origin {
+            Some(o) => text!(l =>
+                format!("{}, başlatan: {o}", own.get(l)),
+                format!("{}, started by {o}", own.get(l))),
+            None => own,
         }
     }
 

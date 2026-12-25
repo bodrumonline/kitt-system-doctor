@@ -1,6 +1,7 @@
 [package]
 name = "ksd-eylem"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "KITT System Doctor: user-approved actions on processes and services"

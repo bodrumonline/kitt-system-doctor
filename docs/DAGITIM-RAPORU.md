@@ -22,7 +22,8 @@ glibc sürümleri dağıtımların bilinen değerleridir; yayından önce her bi
 
 | Dağıtım | glibc | Paket | Durum |
 |---|---|---|---|
-| Ubuntu 26.04 | 2.43 | DEB | **Gerçek:** paket bu sistemde açıldı ve çalıştırıldı; sistem geneline kurulmadı |
+| Ubuntu 26.04 | 2.43 | DEB | **Gerçek:** temiz bir sanal makinede `apt` ile kuruldu, GNOME menüsünden açıldı, 15 sayfası gezildi, kaldırıldı |
+| Kali 2026.4 (Debian testing tabanlı) | 2.43 | DEB | **Gerçek:** aynı sınama, XFCE ve X11 ile |
 | Ubuntu 24.04 | 2.39 | DEB | **Kısmen gerçek:** pencere ve komut satırı 24.04'ün kendi kitaplıklarıyla çalıştırıldı (çekirdek 26.04'ünki) |
 | Linux Mint 22, Pop!_OS 24.04 | 2.39 | DEB | 24.04 tabanı; masaüstleri (Cinnamon, COSMIC) **denenmedi** |
 | Ubuntu 22.04, Pop!_OS 22.04 | 2.35 | DEB | Simge denetimi geçti, **çalıştırılmadı** |
@@ -64,12 +65,12 @@ Kalan kısım bir "görev yöneticisi" olurdu, "neden yavaş" sorusunu yanıtlay
 ## İlk DEB paketi
 
 ```sh
-packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.1.0_amd64.deb
-sudo apt install ./target/deb/kitt-system-doctor_0.1.0_amd64.deb
+packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
 sudo apt remove kitt-system-doctor
 ```
 
-6,2 MB; kurulu 23 MB. Betik ağ kullanmaz. Paket imzasızdır ve yayımlanmamıştır.
+6,2 MB; kurulu 24 MB. Betik ağ kullanmaz. Paket imzasızdır ve yayımlanmamıştır.
 
 Betiğin kendi denetimleri (geçmezse paket çıkmaz):
 
@@ -77,6 +78,8 @@ Betiğin kendi denetimleri (geçmezse paket çıkmaz):
 - glibc 2.34'ten yeni zorunlu simge yok. Üç matematik işlevi yeni sistemde yeni sürüm numarası aldığı için eskisine bağlanır.
 - Bu bağlamanın çalıştığı. İlk deneme sonsuz döngüye girip pencereyi donduruyordu; sınamada yakalandı.
 
-Yapılan sınamalar: `apt` benzetimi bağımlılıkları çözdü; ayrı bir köke kurulum, dosya doğrulama ve iz bırakmadan kaldırma geçti; menü kaydı geçerli; pencere iki kitaplık kümesiyle açıldı, ölçtü ve temiz kapandı.
+Temiz sanal makinelerde görüldü: paket yedi dosya ve bir klasör ekler; hizmet, zamanlayıcı ya da `setuid` dosya eklemez; kaldırınca sistemde hiçbiri kalmaz. Kullanıcının ev dizinindeki ayarlar ve önbellek kalır.
 
-Bilinen eksikler: kullanım sayfası (`man`), AppStream bilgisi (yazılım merkezinde görünmek için proje adresi gerekir), imza ve `lintian` denetimi (bu bilgisayarda yok). Bakımcı adresi yer tutucudur. Kendi menü kısayolunu `packaging/kullanici/kur.sh` ile kurmuş kullanıcıda o kısayol paketinkinin önüne geçer.
+Önceki sınamalar: `apt` benzetimi bağımlılıkları çözdü; ayrı bir köke kurulum, dosya doğrulama ve iz bırakmadan kaldırma geçti; menü kaydı geçerli; pencere iki kitaplık kümesiyle açıldı, ölçtü ve temiz kapandı.
+
+Bilinen eksikler: kullanım sayfası (`man`), AppStream bilgisi (yazılım merkezinde görünmek için proje adresi gerekir), imza ve `lintian` denetimi (bu bilgisayarda yok). Bakımcı alanında yalnızca ad vardır; adres kesinleşince eklenecek. Kendi menü kısayolunu `packaging/kullanici/kur.sh` ile kurmuş kullanıcıda o kısayol paketinkinin önüne geçer.

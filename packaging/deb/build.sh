@@ -9,6 +9,7 @@ font=${KSD_FONT:-/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf}
 ofl=$here/OFL-1.1.txt
 [ -f "$font" ] || { echo "font not found: $font (fonts-noto-core)" >&2; exit 1; }
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
+version=${version/-/\~} # so that apt sorts a beta before its release
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; tree=$work/tree
 umask 022
 
@@ -21,8 +22,9 @@ timeout 5 "$work/try" || { echo "old-glibc.c does not work with this compiler" >
 
 # The programs must not carry the folders of whoever built them.
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
-export RUSTFLAGS="-D warnings --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/ksd -C link-arg=$work/old-glibc.o"
-export SLINT_DEFAULT_FONT=$font CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/target/package}
+target=$(realpath -m "${CARGO_TARGET_DIR:-$root/target/package}")
+export RUSTFLAGS="-D warnings --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/ksd --remap-path-prefix=$target=/ksd/target -C link-arg=$work/old-glibc.o"
+export SLINT_DEFAULT_FONT=$font CARGO_TARGET_DIR=$target
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct)}
 (cd "$root" && cargo build --release --locked --offline -p ksd-arayuz -p ksd-cli)
 
@@ -40,7 +42,7 @@ while IFS= read -r line; do
     esac
 done < "$here/copyright" > "$doc/copyright"
 gzip -9n < "$root/THIRD-PARTY-LICENSES.txt" > "$doc/THIRD-PARTY-LICENSES.txt.gz"
-printf 'kitt-system-doctor (%s) unstable; urgency=medium\n\n  * Test build, not published.\n\n -- KITT System Doctor <kitt-system-doctor@localhost>  %s\n' \
+printf 'kitt-system-doctor (%s) unstable; urgency=medium\n\n  * Beta release, see CHANGELOG.md in the source.\n\n -- Gökhan Arslan <221538825+bodrumonline@users.noreply.github.com>  %s\n' \
     "$version" "$(date -u -R -d "@$SOURCE_DATE_EPOCH")" | gzip -9n > "$doc/changelog.gz"
 
 for program in "$tree"/usr/bin/*; do

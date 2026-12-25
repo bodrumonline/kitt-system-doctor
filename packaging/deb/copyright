@@ -6,7 +6,7 @@ Comment: Forked from rproc by Trystan Sarrade. The crates linked into the
 
 Files: *
 Copyright: 2026 Trystan Sarrade
-           2026 KITT System Doctor contributors
+           2026 Gökhan Arslan
 License: MIT
 
 Files: usr/bin/ksd

@@ -8,7 +8,7 @@ use ksd_olcum::network::Usage;
 use ksd_olcum::pressure::{self, Pressure};
 use ksd_olcum::processes::{ProcId, ProcInfo};
 use ksd_olcum::schedule::local_time;
-use ksd_olcum::{journal, udp};
+use ksd_olcum::{cpu_temp, journal, udp};
 use slint::{ModelRc, VecModel};
 
 use crate::lang::{self, pct, t};
@@ -84,19 +84,42 @@ impl State {
     /// One bit per resource that is near its limit, and [`OFFLINE`].
     pub fn alarms(&self, snap: &Snapshot) -> u32 {
         let tiles = tiles(snap, self.waits);
-        tiles
+        // The processor stands out for two reasons, and one can end alone.
+        let others: u32 = tiles
             .iter()
             .enumerate()
+            .skip(1)
             .filter(|(_, t)| t.level > 0)
             .map(|(i, _)| 1 << i)
-            .sum::<u32>()
-            | if snap.offline { OFFLINE } else { 0 }
+            .sum();
+        [
+            (loaded(snap, self.waits), LOADED),
+            (hot(snap), HOT),
+            (snap.offline, OFFLINE),
+        ]
+        .into_iter()
+        .filter(|(on, _)| *on)
+        .fold(others, |all, (_, bit)| all | bit)
     }
 }
 
 /// Losing or regaining the internet calls for a new look, but a computer that
 /// is meant to have none is not looked at more often for it.
 pub const OFFLINE: u32 = 1 << 31;
+
+/// Bits of the processor in [`State::alarms`].
+pub const LOADED: u32 = 1;
+pub const HOT: u32 = 1 << 30;
+
+fn loaded(snap: &Snapshot, waits: Option<Waits>) -> bool {
+    snap.system.cpu_total >= 85.0 || waits.is_some_and(|w| w.cpu >= 0.4)
+}
+
+fn hot(snap: &Snapshot) -> bool {
+    let s = &snap.system;
+    let temp = s.cpu_temp_c.get();
+    temp.is_some_and(|c| cpu_temp::is_near(c, s.cpu_limit))
+}
 
 fn level(warn: bool, full: bool) -> i32 {
     if full { 2 } else { i32::from(warn) }
@@ -125,7 +148,10 @@ fn tiles(snap: &Snapshot, waits: Option<Waits>) -> Vec<HomeTile> {
             value: pct(load, 0).into(),
             detail: format!("{}{temp}", wait(|w| w.cpu)).into(),
             share: s.cpu_total / 100.0,
-            level: level(load >= 85.0, load >= 95.0 && waited(|w| w.cpu, 0.2)),
+            level: level(
+                loaded(snap, waits) || hot(snap),
+                load >= 95.0 && waited(|w| w.cpu, 0.2),
+            ),
         },
         HomeTile {
             id: "mem".into(),
@@ -278,6 +304,7 @@ pub fn apply(window: &MainWindow, state: &mut State, snap: &Snapshot) {
     }
     sync(&state.tiles, tiles(snap, state.waits));
     let top = processes::top(&snap.processes, state.sort, ROWS);
+    let ended = processes::ended_share(&snap.processes, snap.processes_load);
     state.shown = top.iter().map(|a| a.id).collect();
     sync(
         &state.apps,
@@ -288,6 +315,18 @@ pub fn apply(window: &MainWindow, state: &mut State, snap: &Snapshot) {
                 memory: a.memory.into(),
                 disk: a.disk.into(),
             })
+            .chain(ended.map(|share| {
+                HomeApp {
+                    name: t(
+                        "listede olmayan, çoğu biten süreçler",
+                        "not in the list, mostly ended processes",
+                    )
+                    .into(),
+                    cpu: pct(share.into(), 0).into(),
+                    memory: "—".into(),
+                    disk: "—".into(),
+                }
+            }))
             .collect(),
     );
     let (mut rows, note) = users(snap);

@@ -93,6 +93,6 @@ fn main() {
     });
     let temp = t.read();
     m("summary", || {
-        system::SystemSummary::collect(&s, vec![], temp, Default::default(), vec![]);
+        system::SystemSummary::collect(&s, vec![], (temp, None), Default::default(), vec![]);
     });
 }

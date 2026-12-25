@@ -29,21 +29,23 @@ Kullanım: ksd-cli KOMUT
   ozet                      Sistem, GPU, disk ve ağ durumu
   ag [SANİYE]               Hizmet, süreç ve bağlantı bazında TCP kullanımı
   gecikme [IPv4] [ADET]     Yanıt süresi (varsayılan: ağ geçidi, 10 deneme)
-  izle MS ADET [PID...]     Ham ölçüm satırları (sınama için)";
+  izle MS ADET [PID...]     Ham ölçüm satırları (sınama için)
+  --version, --help";
 const HELP_EN: &str = "\
 Usage: ksd-cli COMMAND
-  teshis [OPTION...]        Find out why it is slow (about 12 seconds)
-      --belirti internet|fare|donma   Symptom: internet, mouse, freeze
-      --saat 19:40-19:51              When it happened
-      --hiz-testi-inen MBIT           Download result of your speed test
-      --hiz-testi-giden MBIT          Upload result of your speed test
-      --sure SECONDS                  Observation time (default 8)
-      --hedef IPv4                    Internet server to measure latency to
+  diagnose [OPTION...]      Find out why it is slow (about 12 seconds)
+      --symptom internet|mouse|freeze   What you noticed
+      --time 19:40-19:51                When it happened
+      --speed-down MBIT                 Download result of your speed test
+      --speed-up MBIT                   Upload result of your speed test
+      --seconds SECONDS                 Observation time (default 8)
+      --target IPv4                     Internet server to measure latency to
   udp [SECONDS]             Count UDP/QUIC traffic by process (needs administrator rights)
-  ozet                      System, GPU, disk and network state
-  ag [SECONDS]              TCP usage by service, process and connection
-  gecikme [IPv4] [COUNT]    Round-trip time (default: gateway, 10 probes)
-  izle MS COUNT [PID...]    Raw measurement lines (for tests)";
+  summary                   System, GPU, disk and network state
+  network [SECONDS]         TCP usage by service, process and connection
+  latency [IPv4] [COUNT]    Round-trip time (default: gateway, 10 probes)
+  watch MS COUNT [PID...]   Raw measurement lines (for tests)
+  --version, --help";
 
 fn main() -> ExitCode {
     let lang = Lang::from_env();
@@ -51,28 +53,36 @@ fn main() -> ExitCode {
     let arg = |i: usize| args.get(i).map(String::as_str);
     let number = |i: usize, default: u64| arg(i).map_or(Some(default), |v| v.parse().ok());
     let done = match arg(0) {
-        Some("teshis") => teshis::options(&args[1..]).map(|o| teshis::run(lang, &o)),
+        Some("teshis" | "diagnose") => teshis::options(&args[1..]).map(|o| teshis::run(lang, &o)),
         Some("udp") => number(1, 5)
             .filter(|s| (1..=60).contains(s))
             .map(|s| teshis::udp(lang, s as u32)),
-        Some("ozet") => Some(summary(lang)),
-        Some("ag") => number(1, 2)
+        Some("ozet" | "summary") => Some(summary(lang)),
+        Some("ag" | "network") => number(1, 2)
             .filter(|s| *s > 0)
             .map(|s| network(lang, Duration::from_secs(s))),
-        Some("gecikme") => {
+        Some("gecikme" | "latency") => {
             let target = arg(1).map(|a| a.parse::<Ipv4Addr>());
             match (target, number(2, 10)) {
                 (Some(Err(_)), _) | (_, None) => None,
                 (t, Some(n)) => Some(ping(lang, t.and_then(Result::ok), n as u32)),
             }
         }
-        Some("izle") => match (number(1, 1000), number(2, 5)) {
+        Some("izle" | "watch") => match (number(1, 1000), number(2, 5)) {
             (Some(ms), Some(n)) => {
                 let pids: Vec<u32> = args.iter().skip(3).filter_map(|a| a.parse().ok()).collect();
                 Some(watch(ms, n, &pids))
             }
             _ => None,
         },
+        Some("--version" | "-V") => {
+            println!("KITT System Doctor {}", env!("CARGO_PKG_VERSION"));
+            Some(ExitCode::SUCCESS)
+        }
+        Some("--help" | "-h") => {
+            println!("{}", pick(lang, HELP_TR, HELP_EN));
+            Some(ExitCode::SUCCESS)
+        }
         _ => None,
     };
     done.unwrap_or_else(|| {

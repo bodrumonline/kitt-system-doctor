@@ -9,7 +9,10 @@ it is. What could not be measured is said, never shown as zero.
 It is **free forever**: every feature, no advertising, no subscription, no
 account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
-> Not released yet. Version 0.1.0 is a test build.
+![A backup fills the upload line: the start page names the service, its timer, the measured delay and the remedy](img/overview-en.png)
+
+> **Beta, not published yet.** Version 0.6.0-beta.1. Please read the
+> [known limits](docs/en/LIMITATIONS.md).
 
 ## What it does
 
@@ -41,30 +44,33 @@ There is no download yet. Build the package yourself:
 
 ```sh
 packaging/deb/build.sh
-sudo apt install ./target/deb/kitt-system-doctor_0.1.0_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
 ```
 
-It needs glibc 2.34 or newer (Debian 12, Ubuntu 22.04). Remove it with
-`sudo apt remove kitt-system-doctor`. For other distributions see the
-[distribution report](docs/DAGITIM-RAPORU.md) (Turkish).
+Remove it with `sudo apt remove kitt-system-doctor`. It was installed and used
+on Ubuntu 26.04 and Kali 2026.4; which other systems should work, and what to do
+if something fails, is in [Install and remove](docs/en/INSTALL.md).
 
-## Build from source
-
-Needs a Rust toolchain with edition 2024 and, by their Debian names,
-`libfontconfig1-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxcb1-dev`,
-`libwayland-dev`.
+## Command line
 
 ```sh
-cargo build --release --locked
-target/release/ksd              # window
-target/release/ksd-cli teshis   # diagnosis, about 11 seconds
-target/release/ksd-cli ozet     # system summary
-target/release/ksd-cli ag 3     # TCP use by service, process, connection
-target/release/ksd-cli gecikme  # round-trip time to the router
+ksd-cli diagnose    # why is it slow, about 12 seconds
+ksd-cli summary     # state of the system
+ksd-cli network 3   # TCP use by service, process and connection
+ksd-cli latency     # answer time of the router
 ```
 
-`packaging/kullanici/kur.sh` adds a build from this folder to the applications
-menu of the current user, `kur.sh kaldir` removes it.
+## Documents
+
+| | |
+|---|---|
+| [User guide](docs/en/USER-GUIDE.md) | reading a finding, every page, actions |
+| [Install and remove](docs/en/INSTALL.md) | also: build from source |
+| [Questions](docs/en/FAQ.md) | |
+| [Hardware](docs/en/HARDWARE.md) | what was tested on real devices and what was not |
+| [Known limits](docs/en/LIMITATIONS.md) | |
+| [Changelog](CHANGELOG.md) | |
+| [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) | |
 
 ## Optional programs
 
@@ -80,9 +86,8 @@ menu of the current user, `kur.sh kaldir` removes it.
 - The kernel does not count UDP/QUIC bytes per process. Without the counter
   above such values are an estimate or a minimum, and marked as such.
 - Developed and tested on one AMD machine. NVIDIA and Intel cards, laptop
-  batteries, SATA disks and virtual machines were tested with imitated system
-  files only. The [compatibility list](docs/DONANIM-UYUMLULUGU.md) (Turkish)
-  keeps real and imitated tests apart.
+  batteries and SATA disks were tested with imitated system files only or not at
+  all. The [hardware list](docs/en/HARDWARE.md) keeps this apart.
 - What belongs to other users (disk and graphics use of their processes, their
   Cron jobs) cannot be read without administrator rights.
 - Containers in their own network namespace are not visible.
@@ -95,7 +100,7 @@ nagged about for those who do not. There is no donation link yet.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Forked from
+Developed by Gökhan Arslan under the KITT brand. MIT, see [LICENSE](LICENSE). Forked from
 [rproc](https://github.com/Trystan-SA/rproc) by Trystan Sarrade at commit
 `9d53a25b`; its history is part of this repository, see [NOTICE.md](NOTICE.md).
 The window uses [Slint](https://slint.dev) under its Royalty-free License 2.0.

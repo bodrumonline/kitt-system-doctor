@@ -48,7 +48,14 @@ pub fn read(disk: &str) -> Result<Health, Why> {
     if drive == "/" {
         return Err(Why::NotReported);
     }
-    nvme(drive).or_else(|_| ata(drive))
+    // UDisks2 has answered by now. A drive it offers neither set of values for,
+    // such as the disk of a virtual machine, has none.
+    nvme(drive)
+        .or_else(|_| ata(drive))
+        .map_err(|why| match why {
+            Why::ReadFailed => Why::NotReported,
+            other => other,
+        })
 }
 
 /// UDisks2 writes characters that object paths do not allow as `_XX`.

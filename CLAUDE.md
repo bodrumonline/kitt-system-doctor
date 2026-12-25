@@ -24,7 +24,8 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   - `crates/ksd-teshis` — diagnosis. `observe.rs` gathers an `Evidence`,
     `rules/*.rs` turn it into findings without touching the system, so every
     rule can be tested with invented evidence. Depends only on `ksd-olcum`.
-- `docs/` holds the project documents (Turkish). No private service names,
+- `docs/en` and `docs/tr` hold the user documents; change both in the same
+  commit. The other documents in `docs/` are Turkish. No private service names,
   addresses, serial numbers or host names in them or in test data.
 - `packaging/deb/build.sh` makes the Debian package; only its output may be
   given to others (it removes build paths and pins font and glibc).
@@ -39,6 +40,12 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   load, power, clock and temperature reads restart its autosuspend timer (see
   `gpu/rest.rs`). Do not read hwmon chips you do not need.
 - Do not touch network or cloud mounts.
+- A limit of the processor's temperature comes from its driver or from the
+  manufacturer's page for exactly that model (`cpu_temp::PUBLISHED`), never from
+  a guess. A high temperature is not throttling; only a counter proves that.
+- Compare values only over the same time: `Snapshot::processes_load` belongs to
+  the process list, `system.cpu_total` to the last interval. Processes that
+  ended meanwhile are charged to their unit, but are in no list.
 - A process is `ProcId` (PID + start time). Signal it through
   `ksd_eylem::process::signal`, never by bare PID.
 - No daemon, no telemetry, no outside requests. `latency::ping`, name lookups,
@@ -81,6 +88,8 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
 - `Certainty::Proven` is for what the kernel or device states itself. Anything
   another cause could also produce is `Likely`. Never name a hardware fault or
   an empty battery without a reading.
+- A finding about this moment must not outlive it: `State::grow_old` marks it as
+  earlier once its cause is gone or it is two minutes old.
 - `Standing` separates what is going on now from events in the log; only the
   former may change the overall state. High usage alone is not a fault.
 - Keep estimate, candidate process and proven culprit apart in every text.

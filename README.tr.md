@@ -9,7 +9,10 @@ de söyler; hiçbir zaman sıfır diye göstermez.
 **Sonsuza dek ücretsizdir:** bütün özellikler açık, reklam, abonelik, hesap ve
 telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
-> Henüz yayımlanmadı. 0.1.0 bir sınama sürümüdür.
+![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
+
+> **Beta, henüz yayımlanmadı.** Sürüm 0.6.0-beta.1. Lütfen
+> [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md) okuyun.
 
 ## Ne yapar
 
@@ -41,29 +44,33 @@ Henüz indirme yok. Paketi kendiniz derleyin:
 
 ```sh
 packaging/deb/build.sh
-sudo apt install ./target/deb/kitt-system-doctor_0.1.0_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.6.0~beta.1_amd64.deb
 ```
 
-glibc 2.34 ya da yenisi gerekir (Debian 12, Ubuntu 22.04). Kaldırmak için:
-`sudo apt remove kitt-system-doctor`. Diğer dağıtımlar:
-[dağıtım raporu](docs/DAGITIM-RAPORU.md).
+Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
+2026.4 üzerinde kurulup kullanıldı; çalışması beklenen diğer sistemler ve
+sorunların çözümü: [Kurulum ve kaldırma](docs/tr/KURULUM.md).
 
-## Kaynaktan derleme
-
-2024 sürümünü destekleyen bir Rust ve Debian adlarıyla `libfontconfig1-dev`,
-`libxkbcommon-dev`, `libx11-dev`, `libxcb1-dev`, `libwayland-dev` gerekir.
+## Komut satırı
 
 ```sh
-cargo build --release --locked
-target/release/ksd              # pencere
-target/release/ksd-cli teshis   # teşhis, yaklaşık 11 saniye
-target/release/ksd-cli ozet     # sistem özeti
-target/release/ksd-cli ag 3     # hizmet, süreç ve bağlantıya göre TCP
-target/release/ksd-cli gecikme  # modeme gidiş-dönüş süresi
+ksd-cli teshis    # neden yavaş, yaklaşık 12 saniye
+ksd-cli ozet      # sistemin durumu
+ksd-cli ag 3      # hizmet, süreç ve bağlantıya göre TCP
+ksd-cli gecikme   # modemin yanıt süresi
 ```
 
-`packaging/kullanici/kur.sh` bu klasördeki derlemeyi yalnızca sizin uygulamalar
-menünüze ekler, `kur.sh kaldir` çıkarır.
+## Belgeler
+
+| | |
+|---|---|
+| [Kullanım kılavuzu](docs/tr/KULLANIM.md) | bulgu okuma, bütün sayfalar, işlemler |
+| [Kurulum ve kaldırma](docs/tr/KURULUM.md) | kaynaktan derleme de burada |
+| [Sık sorulan sorular](docs/tr/SSS.md) | |
+| [Donanım](docs/tr/DONANIM.md) | gerçek aygıtta ne sınandı, ne sınanmadı |
+| [Bilinen kısıtlamalar](docs/tr/KISITLAMALAR.md) | |
+| [Sürüm notları](CHANGELOG.tr.md) | |
+| [Mahremiyet](PRIVACY.tr.md) · [Güvenlik](SECURITY.tr.md) · [Katkı](CONTRIBUTING.tr.md) | |
 
 ## İsteğe bağlı programlar
 
@@ -79,9 +86,8 @@ menünüze ekler, `kur.sh kaldir` çıkarır.
 - Çekirdek UDP/QUIC baytlarını süreç bazında saymaz. Yukarıdaki sayaç
   kullanılmazsa bu değerler tahmin ya da alt sınırdır ve öyle işaretlenir.
 - Tek bir AMD bilgisayarda geliştirildi ve sınandı. NVIDIA ve Intel kartlar,
-  dizüstü pilleri, SATA diskler ve sanal makineler yalnızca taklit sistem
-  dosyalarıyla sınandı. [Uyumluluk listesi](docs/DONANIM-UYUMLULUGU.md) gerçek
-  ve taklit sınamayı ayrı gösterir.
+  dizüstü pilleri ve SATA diskler yalnızca taklit sistem dosyalarıyla sınandı
+  ya da hiç sınanmadı. [Donanım listesi](docs/tr/DONANIM.md) bunları ayrı gösterir.
 - Başka kullanıcılara ait olanlar (süreçlerinin disk ve ekran kartı kullanımı,
   Cron görevleri) yönetici yetkisi olmadan okunamaz.
 - Kendi ağ alanındaki kapsayıcılar görülmez.
@@ -94,7 +100,7 @@ bekleme ya da hatırlatma yoktur. Henüz bağış bağlantısı yok.
 
 ## Lisans
 
-MIT, bkz. [LICENSE](LICENSE). Trystan Sarrade'nin
+Gökhan Arslan tarafından KITT markasıyla geliştirilmiştir. MIT, bkz. [LICENSE](LICENSE). Trystan Sarrade'nin
 [rproc](https://github.com/Trystan-SA/rproc) projesinden, `9d53a25b` commit'inden
 çatallandı; onun geçmişi bu deponun parçasıdır. Bkz. [NOTICE.md](NOTICE.md). Pencere
 [Slint](https://slint.dev)'i Royalty-free License 2.0 ile kullanır. Bütün

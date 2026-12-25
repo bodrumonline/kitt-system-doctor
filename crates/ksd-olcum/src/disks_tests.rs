@@ -6,6 +6,8 @@ const MOUNTS: &str = "\
 70 44 0:55 / /home/me/My\\040Cloud rw shared:3 - fuse.rclone remote:Vault rw
 71 44 0:56 / /mnt/nas rw - nfs4 nas:/x rw
 80 44 259:5 / /mnt/a\\040b rw - btrfs /dev/nvme1n1p1 rw
+81 44 11:0 / /media/me/Install ro - iso9660 /dev/sr0 ro
+82 44 8:17 / /media/me/Live ro - iso9660 /dev/sdb1 ro
 ";
 
 #[test]

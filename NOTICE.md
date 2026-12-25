@@ -1,6 +1,7 @@
 # Notices
 
-KITT System Doctor is distributed under the MIT License.
+KITT System Doctor is developed by Gökhan Arslan under the KITT brand and
+distributed under the MIT License.
 
 ## Origin
 
@@ -11,8 +12,7 @@ Trystan Sarrade, taken at commit `9d53a25b31d00db240ed7fbcc3f3f41e54e3e4aa`.
   [LICENSE](LICENSE) is the original one, unchanged.
 - The commits of rproc and their authors are kept in the history of this
   repository, before the first commit of KITT System Doctor.
-- Changes: Copyright (c) 2026 KITT System Doctor contributors, under the same
-  MIT License.
+- Changes: Copyright (c) 2026 Gökhan Arslan, under the same MIT License.
 
 KITT System Doctor is a separate project. It is not made, endorsed or supported
 by the authors of rproc.

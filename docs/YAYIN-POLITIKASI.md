@@ -11,7 +11,7 @@ KITT System Doctor ücretsizdir ve ücretsiz kalır.
 - Telemetri yoktur. Uygulama kullanım bilgisi toplamaz ve göndermez.
 - İnternet bağlantısı zorunlu değildir. Teşhis bilgisayarın kendisinde yapılır.
 - Kullanıcı verisi toplanmaz, satılmaz, paylaşılmaz.
-- İsteyen 1 USD ya da daha fazla bağış yapabilir.
+- İsteyen 1 USD ya da daha fazla bağış yapabilir. Bağış isteğe bağlıdır, karşılığında özellik verilmez.
 - Bağış yapmayan kullanıcı için hiçbir kısıtlama, bekleme ya da hatırlatma yoktur.
 
 **Bugünkü durum:** Uygulamada ödeme altyapısı ve bağış bağlantısı yoktur.
@@ -35,7 +35,8 @@ KITT System Doctor is free and stays free.
 - No telemetry. The application neither collects nor sends usage data.
 - No internet connection is required. The diagnosis runs on the computer itself.
 - User data is not collected, sold or shared.
-- Anyone who wants to may donate 1 USD or more.
+- Anyone who wants to may donate 1 USD or more. A donation is voluntary and
+  buys no feature.
 - Nothing is restricted, delayed or nagged about for those who do not donate.
 
 **Today:** the application contains no payment system and no donation link.
