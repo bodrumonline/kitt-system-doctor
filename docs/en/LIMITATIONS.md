@@ -25,6 +25,8 @@
   of the processor is shown as one sum.
 - **Escape** does not close the approval dialog; use its *Cancel* button.
 - **Very short stutters** are not measured.
+- **Stopping a speed test** normally takes effect at once. If the router leaves
+  the last ping unanswered, the test ends up to three seconds later.
 - **Wi-Fi power saving**: the rule was never confirmed on a real radio.
 - **Kernel log**: on some distributions, Debian among them, users outside the
   `adm` or `systemd-journal` group may not read it. Past errors are then

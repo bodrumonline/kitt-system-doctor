@@ -25,6 +25,8 @@
   payları tek bir toplam olarak gösterilir.
 - **Escape** onay penceresini kapatmaz; penceredeki *Vazgeç* düğmesini kullanın.
 - **Çok kısa takılmalar** ölçülmez.
+- **Hız testini durdurmak** normalde hemen etki eder. Yönlendirici son ping'i
+  yanıtsız bırakırsa test en çok üç saniye sonra biter.
 - **Wi-Fi güç tasarrufu** kuralı gerçek bir radyoda doğrulanmadı.
 - **Çekirdek günlüğü**: Debian dahil bazı dağıtımlarda `adm` ya da
   `systemd-journal` grubunda olmayan kullanıcı günlüğü okuyamaz. O zaman geçmiş
