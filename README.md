@@ -123,6 +123,14 @@ ksd-cli plan solution.ksdrepair    # check a repair plan; changes nothing
 | `curl` | speed test |
 | `bpftrace` and `pkexec` | UDP/QUIC traffic by program; asks for the administrator's password, ends after 10 seconds |
 
+## Artificial intelligence
+
+This program was developed with substantial help from AI coding assistants. The
+program itself runs no AI model and needs no connection to one: its diagnosis is
+a set of fixed rules that run on your computer. AI Repair Bridge is optional; you
+decide whether to give its text file to an assistant, and the program sends
+nothing itself.
+
 ## Limits
 
 - The kernel does not count UDP/QUIC bytes per process. Without the counter

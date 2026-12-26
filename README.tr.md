@@ -122,6 +122,15 @@ ksd-cli plan cozum.ksdrepair      # çözüm planını denetler; bir şey deği�
 | `curl` | hız testi |
 | `bpftrace` ve `pkexec` | programa göre UDP/QUIC trafiği; yönetici parolası ister, 10 saniyede biter |
 
+## Yapay zekâ
+
+Bu program, yapay zekâ kodlama yardımcılarından önemli ölçüde yararlanılarak
+geliştirildi. Programın kendisi yapay zekâ modeli çalıştırmaz ve bir yapay zekâ
+hizmetine bağlanması gerekmez: teşhis, bilgisayarınızda çalışan sabit kurallardan
+oluşur. AI Repair Bridge isteğe bağlıdır; hazırladığı metin dosyasını bir
+yardımcıya verip vermeyeceğinize siz karar verirsiniz, program kendiliğinden bir
+şey göndermez.
+
 ## Sınırlar
 
 - Çekirdek UDP/QUIC baytlarını süreç bazında saymaz. Yukarıdaki sayaç
