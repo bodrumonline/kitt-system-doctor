@@ -16,3 +16,7 @@ pub const BATTERY: i32 = 15;
 pub const SENSORS: i32 = 11;
 pub const USB: i32 = 12;
 pub const ERRORS: i32 = 14;
+pub const REPORT: i32 = 16;
+pub const REPAIR: i32 = 17;
+pub const CRASH: i32 = 18;
+pub const SUPPORT: i32 = 19;

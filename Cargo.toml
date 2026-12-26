@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/ksd-olcum", "crates/ksd-teshis", "crates/ksd-eylem", "crates/ksd-arayuz", "crates/ksd-cli"]
+members = ["crates/ksd-olcum", "crates/ksd-teshis", "crates/ksd-cozum", "crates/ksd-cozum-linux", "crates/ksd-rapor", "crates/ksd-eylem", "crates/ksd-arayuz", "crates/ksd-kutu", "crates/ksd-cli"]
 
 [workspace.package]
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 authors = ["Gökhan Arslan"]
 edition = "2024"
 license = "MIT"

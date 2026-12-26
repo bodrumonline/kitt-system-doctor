@@ -1,0 +1,505 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KITT System Doctor report (.ksdreport, .json)",
+  "description": "Measurements and findings of one computer. Texts are in one language, keys always in English. New fields may be added without a new format version.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "language",
+    "program",
+    "report",
+    "measurement",
+    "privacy",
+    "checked",
+    "metrics",
+    "sections"
+  ],
+  "properties": {
+    "format": {
+      "const": "kitt-system-doctor-report"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "language": {
+      "enum": [
+        "tr",
+        "en"
+      ]
+    },
+    "program": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "kind",
+        "title",
+        "created",
+        "created_unix"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "full",
+            "problems",
+            "network",
+            "hardware",
+            "errors",
+            "crash",
+            "software",
+            "single",
+            "custom",
+            "comparison"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "created_unix": {
+          "type": "number"
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "method",
+        "from",
+        "seconds"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "window-history",
+            "timed"
+          ]
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      }
+    },
+    "log_period": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "from",
+            "from_unix",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "from_unix": {
+              "type": "number"
+            },
+            "to": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "privacy": {
+      "type": "object",
+      "required": [
+        "anonymized",
+        "secrets_removed"
+      ],
+      "properties": {
+        "anonymized": {
+          "type": "boolean"
+        },
+        "secrets_removed": {
+          "const": true
+        }
+      }
+    },
+    "origin": {
+      "$ref": "#/$defs/origin"
+    },
+    "targets": {
+      "type": "array",
+      "description": "what a repair plan can name; missing in comparisons",
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    },
+    "checked": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "diagnosis",
+          "log",
+          "sessions"
+        ]
+      },
+      "description": "what was looked for, to tell a missing finding from one nobody looked for"
+    },
+    "overview": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fact"
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "notes",
+          "blocks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "object",
+      "description": "Ties the file to one computer without naming it. The marks are new in every report, so two reports cannot be told to come from the same computer.",
+      "required": [
+        "report",
+        "created_unix",
+        "computer",
+        "boot"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "report": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "created_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "computer": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "boot": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(process|service|startup|wifi)-[0-9a-f]{16}$"
+        },
+        "kind": {
+          "enum": [
+            "process",
+            "service",
+            "startup",
+            "wifi"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "actions of the repair catalog that go with this target on this computer"
+        }
+      }
+    },
+    "value": {
+      "description": "A value that could not be measured is an object with the reason, never a zero.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "unmeasured"
+          ],
+          "properties": {
+            "unmeasured": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "fact": {
+      "type": "object",
+      "required": [
+        "key",
+        "label",
+        "value"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": [
+        "key",
+        "label",
+        "unit"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "percent",
+            "celsius",
+            "bytes",
+            "bytes_per_second",
+            "milliseconds"
+          ]
+        },
+        "mean": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "last": {
+          "type": "number"
+        },
+        "samples": {
+          "type": "number"
+        },
+        "unmeasured": {
+          "type": "string",
+          "description": "why there is no value"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "key",
+        "title",
+        "state",
+        "current",
+        "severity",
+        "certainty",
+        "details"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "names the same problem in another report of the same computer; a repair plan puts it into \"problem\""
+        },
+        "title": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "now",
+            "at-limit",
+            "info",
+            "earlier",
+            "repeating",
+            "past"
+          ]
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "severity": {
+          "enum": [
+            "note",
+            "warning",
+            "serious"
+          ]
+        },
+        "certainty": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "how far the evidence carries the cause"
+        },
+        "first": {
+          "type": "string"
+        },
+        "first_unix": {
+          "type": "number"
+        },
+        "last": {
+          "type": "string"
+        },
+        "last_unix": {
+          "type": "number"
+        },
+        "times": {
+          "type": "number"
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "title"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "facts",
+            "table",
+            "findings",
+            "lines",
+            "tree"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "columns": {
+          "type": "object"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

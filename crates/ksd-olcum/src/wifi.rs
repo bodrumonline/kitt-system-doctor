@@ -25,6 +25,7 @@ const ATTR_IFINDEX: u16 = 3;
 const ATTR_IFNAME: u16 = 4;
 const ATTR_STA_INFO: u16 = 21;
 const ATTR_WIPHY_FREQ: u16 = 38;
+const ATTR_SSID: u16 = 52;
 const ATTR_SURVEY_INFO: u16 = 84;
 const ATTR_PS_STATE: u16 = 93;
 const ATTR_CHANNEL_WIDTH: u16 = 159;
@@ -133,6 +134,29 @@ impl WifiCollector {
             })
             .collect()
     }
+}
+
+/// Names of the networks this computer is connected to. Only read so that they
+/// can be kept out of a report.
+pub fn network_names() -> Vec<String> {
+    let Ok((mut sock, family)) = open() else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    // Without an answer the names in the log are still recognised as such.
+    let _ = sock.request(
+        family,
+        NLM_F_DUMP,
+        &genl(CMD_GET_INTERFACE, None),
+        |_, body| {
+            for (t, v) in attrs(body.get(4..).unwrap_or_default()) {
+                if t == ATTR_SSID && !v.is_empty() {
+                    names.push(String::from_utf8_lossy(v).into_owned());
+                }
+            }
+        },
+    );
+    names
 }
 
 impl Default for WifiCollector {

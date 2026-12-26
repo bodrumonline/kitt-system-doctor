@@ -12,6 +12,7 @@ fn no_visible_text_is_left_in_one_language() {
         include_str!("ui/sensors.rs"),
         include_str!("ui/usb.rs"),
         include_str!("ui/errors.rs"),
+        include_str!("ui/report.rs"),
         include_str!("ui/network/mod.rs"),
         include_str!("ui/network/facts.rs"),
         include_str!("ui/network/tables.rs"),
@@ -24,6 +25,7 @@ fn no_visible_text_is_left_in_one_language() {
         include_str!("ui/home.rs"),
         include_str!("ui/jobs.rs"),
         include_str!("ui/unit.rs"),
+        include_str!("ui/support.rs"),
     ];
     // Names that are the same in both languages.
     let same = [
@@ -86,6 +88,7 @@ fn markup_text_names_both_languages() {
         include_str!("../ui/parts.slint"),
         include_str!("../ui/hardware.slint"),
         include_str!("../ui/errors.slint"),
+        include_str!("../ui/report.slint"),
         include_str!("../ui/network.slint"),
         include_str!("../ui/performance.slint"),
         include_str!("../ui/processes.slint"),
@@ -93,6 +96,7 @@ fn markup_text_names_both_languages() {
         include_str!("../ui/settings.slint"),
         include_str!("../ui/sidebar.slint"),
         include_str!("../ui/startup.slint"),
+        include_str!("../ui/support.slint"),
         include_str!("../ui/widgets.slint"),
     ];
     let same = [
@@ -141,6 +145,7 @@ fn every_character_has_a_glyph() {
         include_str!("ui/sensors.rs"),
         include_str!("ui/usb.rs"),
         include_str!("ui/errors.rs"),
+        include_str!("ui/report.rs"),
         include_str!("ui/network/mod.rs"),
         include_str!("ui/network/facts.rs"),
         include_str!("ui/network/tables.rs"),
@@ -152,6 +157,7 @@ fn every_character_has_a_glyph() {
         include_str!("ui/home.rs"),
         include_str!("ui/jobs.rs"),
         include_str!("ui/unit.rs"),
+        include_str!("ui/support.rs"),
         include_str!("../../ksd-olcum/src/schedule.rs"),
         include_str!("../../ksd-olcum/src/reading.rs"),
         include_str!("../../ksd-teshis/src/text.rs"),
@@ -168,6 +174,18 @@ fn every_character_has_a_glyph() {
         include_str!("../../ksd-teshis/src/rules/background.rs"),
         include_str!("../../ksd-teshis/src/rules/hardware.rs"),
         include_str!("../../ksd-teshis/src/rules/input.rs"),
+        include_str!("../../ksd-rapor/src/words.rs"),
+        include_str!("../../ksd-rapor/src/doc.rs"),
+        include_str!("../../ksd-rapor/src/read.rs"),
+        include_str!("../../ksd-rapor/src/compare.rs"),
+        include_str!("../../ksd-rapor/src/write/mod.rs"),
+        include_str!("../../ksd-rapor/src/privacy/mod.rs"),
+        include_str!("../../ksd-rapor/src/build/mod.rs"),
+        include_str!("../../ksd-rapor/src/build/items.rs"),
+        include_str!("../../ksd-rapor/src/build/load.rs"),
+        include_str!("../../ksd-rapor/src/build/machine.rs"),
+        include_str!("../../ksd-rapor/src/build/net.rs"),
+        include_str!("../../ksd-rapor/src/build/software.rs"),
     ];
     let missing: std::collections::BTreeSet<char> = rust
         .iter()

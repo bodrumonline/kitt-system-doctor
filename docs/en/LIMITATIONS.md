@@ -1,6 +1,6 @@
 # Known limits
 
-[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.6.0-beta.1
+[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.7.0-beta.1
 
 ## Measurement
 
@@ -30,13 +30,68 @@
   `adm` or `systemd-journal` group may not read it. Past errors are then
   missing, and the page says so.
 - **System errors**: only known kinds of records are explained; other warnings
-  of the kernel are listed as unimportant, without a verdict. Whether a USB,
+  of the kernel are listed without a verdict, and the diagnosis and reports say
+  how many errors they could not classify. The rules for AMD
+  graphics and sleeping PCIe devices come from real logs. Those for NVIDIA and
+  Intel graphics, EDAC, AER, USB4 and NVMe were written from the known wording of
+  the messages and never tried on a computer with these faults. Whether a USB,
   Wi-Fi or graphics error goes on can be told only from new records.
+- **Crash analysis** sees only what reached the disk. In a freeze or a power cut
+  the last seconds are usually missing, and a crash without any record before it
+  stays unexplained. Crash dumps of the kernel (pstore) can be read only with
+  administrator rights; the page then says that it could not look.
+- **Black box**: the last seconds before a freeze or a power cut can be missing.
+  It runs only while you are logged in. Values of NVIDIA cards and the load of Intel
+  graphics are not recorded. What lasts less than 5 seconds may not show.
+- **Setup**: AGESA can be read only by the administrator and is shown as not
+  measured. The memory speed comes from the firmware's own table. The estimate for
+  a quiet time assumes that crashes come evenly, which they rarely do.
 - **One-time commands**: the log names the command and the process that asked
   for it, not the application. If neither the unit's name nor the path of the
   command tells it, the application stays unknown.
 - On many boards case and processor fans are invisible, because no driver for
   the sensor chip is loaded.
+
+## Reports
+
+- **Personal details** are recognised by rules: names and addresses this
+  computer knows about itself, and forms such as addresses, paths, serial
+  numbers and keys. A name in the free text of another program can stay
+  undetected, and so can a password that another program wrote in plain words
+  without naming it as one. Read the preview first.
+- **A comparison** pairs problems by their kind and by the device or program. If
+  a device got another name in between, the problem appears once as gone and once
+  as new.
+- **Averages** are given for measured periods only. Pressure values and service
+  figures are single readings and are marked as such.
+- Letters outside Latin, Greek and Cyrillic appear as a box in the PDF; the other
+  formats keep them.
+- The files were checked with Poppler, Ghostscript and by reading the
+  spreadsheet's structure. Microsoft Excel was not tried.
+
+## Repair Center
+
+- **The program checks what a plan would do, not whether it is wise.** An
+  assistant can be wrong. Read purpose, change and risk of every step.
+- **A plan is bound to its report, not signed.** The program notices a plan for
+  another computer or an old report. It cannot tell who wrote it.
+- **A solved problem is only seen as such for 10 seconds** before and after. A
+  problem that comes and goes can seem solved by chance.
+- **Priorities and limits of a service** end when the computer restarts; there
+  is no action that makes them permanent.
+- **Processor priority** changes the share of a whole application or service and
+  works only against others in the same group while the processor is short.
+- **Disk priority** needs the scheduler `bfq` or `mq-deadline`. Most NVMe drives
+  use none; there the step is refused.
+- **Wi-Fi power saving** needs the program `iw` and an administrator. Making the
+  connection anew can set it back.
+- **Sleep of a PCI device** (`pci.runtime_pm`) counts until the restart and asks for
+  the administrator. Keeping a device awake uses more power; how much is not
+  measured. A device that cannot wake up may hang the computer at the very moment
+  it is told to stay awake. Whether it helps against a fault only time can show.
+- The BIOS, the memory speed, firmware, drivers and power management of the whole
+  system are never changed; the program only shows them.
+- Interrupted work of a stopped or restarted service does not come back.
 
 ## Systems
 
@@ -54,8 +109,18 @@
 - The package is not signed, and there is no package repository, so updates are
   installed by hand.
 - No manual page (`man`) and no entry in software centres yet.
-- A change cannot be undone with one click.
+- Only changes made by a repair plan can be undone with a click, not those made
+  on the pages for processes, services and startup.
+- The Repair Center was tried in virtual machines. Wi-Fi power saving was tried
+  with a simulated adapter only, and dropping a file with GNOME (Wayland) only.
+- Disk priority works only with schedulers that know it (BFQ, and partly
+  mq-deadline). Changes to priorities and limits last until the restart.
 - Remote routes are traced over IPv4 only.
+- **Support page**: PayPal's page takes no amount from outside, so you enter it
+  there. The page was opened from the program in virtual machines without
+  internet; no payment was made as a test.
+- The window opens no larger than the screen. It was used at 1280×720, 1366×768,
+  1600×900 and 1920×1080; smaller screens were not tried.
 - The memory the process holds grows slowly in long sessions: from 31 to 34 MB
   in 45 minutes of constant use. No leak was found. A run of eight hours has not
   been done.

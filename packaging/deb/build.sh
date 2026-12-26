@@ -31,6 +31,7 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%
 doc=$tree/usr/share/doc/kitt-system-doctor
 install -D -m755 -t "$tree/usr/bin" "$CARGO_TARGET_DIR/release/ksd" "$CARGO_TARGET_DIR/release/ksd-cli"
 install -D -m644 "$root/packaging/kullanici/kitt-system-doctor.svg" "$tree/usr/share/icons/hicolor/scalable/apps/kitt-system-doctor.svg"
+install -D -m644 -t "$tree/usr/lib/systemd/user" "$root/packaging/systemd/ksd-black-box.service"
 install -d "$tree/usr/share/applications" "$doc" "$tree/DEBIAN"
 sed 's|@KSD@|ksd|' "$root/packaging/kullanici/kitt-system-doctor.desktop" > "$tree/usr/share/applications/kitt-system-doctor.desktop"
 indent() { sed 's/^\s*$/./; s/^/ /' "$1"; }

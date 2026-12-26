@@ -1,11 +1,13 @@
 //! What an incident means, what may be behind it and what to try. Nothing
 //! here names a broken part: the log does not show one.
 
+use ksd_olcum::faults::{Class, Level};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Note, Record};
 
 use super::sort::{Area, Topic, programs};
-use super::{Context, Group, SHUTDOWN};
+use super::{Context, Group, SHUTDOWN, of_group};
+use crate::faults;
 use crate::finding::Place;
 use crate::text::{Text, text};
 
@@ -54,7 +56,7 @@ pub(super) fn explain(g: &Group, c: &Context) -> Explained {
             origin: victim(g, c),
             ..memory_limit(&g.subject)
         },
-        Topic::Corrected => corrected(),
+        Topic::Fault(class) => fault(*class, g, c),
         Topic::UncleanEnd => unclean(),
         Topic::Unit => unit(g, c),
         Topic::Dependent => dependent(g),
@@ -72,6 +74,7 @@ pub(super) fn explain(g: &Group, c: &Context) -> Explained {
 fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
     let s = g.subject.as_str();
     let mut e = match kind {
+        Kind::Fault(class) => return fault(*class, g, c),
         Kind::DiskError => Explained {
             causes: vec![
                 text!(
@@ -128,38 +131,6 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 text!(
                     "Dosya sisteminin kendi kayıtları birbirini tutmuyor. Korunmak için salt okunur olabilir.",
                     "The file system's own records contradict each other. It may become read-only to protect itself."
-                ),
-            )
-        },
-        Kind::GpuFault => gpu(g, c),
-        Kind::Lockup => Explained {
-            causes: vec![
-                text!(
-                    "Diski ya da ağ sürücüsünü bekleyen iş",
-                    "Work waiting for a disk or network mount"
-                ),
-                text!("Sürücü hatası", "A driver bug"),
-                text!("Bellek darlığı", "Shortage of memory"),
-            ],
-            remedies: vec![
-                text!(
-                    "Ham kayıtta adı geçen sürücüye ve aynı andaki disk hatalarına bakın.",
-                    "Look at the driver named in the raw record and for disk errors at the same time."
-                ),
-                text!(
-                    "Çekirdek ve sürücü güncellemelerini yükleyin.",
-                    "Install updates of the kernel and drivers."
-                ),
-            ],
-            ..base(
-                2,
-                text!(
-                    "Çekirdekte ilerlemeyen iş",
-                    "Work in the kernel made no progress"
-                ),
-                text!(
-                    "Bir iş ya da işlemci çekirdeği uzun süre ilerlemedi. Sistem o sırada kısmen donmuş olabilir.",
-                    "A task or processor core made no progress for long. The system may have been partly frozen."
                 ),
             )
         },
@@ -220,35 +191,6 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 text!(
                     "Donanım sıcaklık sınırına ulaştığını bildirdi ve korunmak için yavaşladı.",
                     "The hardware reported reaching its temperature limit and slowed down to protect itself."
-                ),
-            )
-        },
-        Kind::HardwareError => Explained {
-            causes: vec![
-                text!(
-                    "Hız aşırtma ya da bellek profili (EXPO/XMP)",
-                    "Overclocking or a memory profile (EXPO/XMP)"
-                ),
-                text!(
-                    "Güç, ısı ya da kart takılışı",
-                    "Power, heat or the seating of a card"
-                ),
-                text!("Donanımın kendisi", "The hardware itself"),
-            ],
-            remedies: vec![
-                text!(
-                    "Hız aşırtmayı ve bellek profilini kapatıp gözleyin.",
-                    "Turn off overclocking and memory profiles and watch."
-                ),
-                text!("Bellek testi yapın.", "Run a memory test."),
-            ],
-            places: vec![Place::Cpu],
-            ..base(
-                2,
-                text!("Donanım hatası bildirimi", "Hardware error report"),
-                text!(
-                    "İşlemci ya da bir PCI Express aygıtı kendi hata bildirimini gönderdi.",
-                    "The processor or a PCI Express device sent an error report of its own."
                 ),
             )
         },
@@ -313,10 +255,7 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
             )
         },
     };
-    if matches!(
-        kind,
-        Kind::DiskError | Kind::GpuFault | Kind::HardwareError | Kind::UsbError | Kind::Lockup
-    ) {
+    if matches!(kind, Kind::DiskError | Kind::UsbError) {
         e.open.push(which_part());
     }
     if *kind == Kind::OutOfMemory {
@@ -345,68 +284,63 @@ fn whole_disk(s: &str) -> String {
     s.to_string()
 }
 
-fn gpu(g: &Group, c: &Context) -> Explained {
+fn fault(class: Class, g: &Group, c: &Context) -> Explained {
+    let about = faults::about(class);
+    let own: Vec<_> = of_group(g, c).collect();
+    let level = own.iter().map(|f| f.level).max().unwrap_or(Level::Warning);
+    let bdf = (own.iter().rev())
+        .find_map(|f| f.hardware.as_ref())
+        .map(|h| h.bdf.clone());
+    let places = match (class, bdf) {
+        (c, Some(bdf)) if c.graphics() => vec![Place::Gpu(bdf)],
+        (Class::Machine, _) => vec![Place::Cpu],
+        (Class::MemoryError, _) => vec![Place::Memory],
+        (Class::Nvme, _) if !g.subject.is_empty() => vec![Place::Disk(whole_disk(&g.subject))],
+        _ => vec![],
+    };
+    let harmless = !matches!(class, Class::Machine | Class::PcieError);
+    let work = matches!(
+        class,
+        Class::GpuRing | Class::GpuReset | Class::GpuPageFault | Class::GpuDriver
+    );
+    Explained {
+        origin: work.then(|| at_work(g, c)).flatten(),
+        minor: level == Level::Note && harmless,
+        causes: about.causes,
+        remedies: about.remedies,
+        open: vec![which_part()],
+        places,
+        ..base(
+            match level {
+                Level::Note => 0,
+                Level::Warning => 1,
+                Level::Serious | Level::Critical => 2,
+            },
+            about.title,
+            about.meaning,
+        )
+    }
+}
+
+/// The driver names the program whose work hung.
+fn at_work(g: &Group, c: &Context) -> Option<Text> {
     let near = |r: &&Record| r.kernel && g.hits.iter().any(|h| (r.at - h.at).abs() < 10.0);
-    let around: Vec<&Record> = c.log.records.iter().filter(near).collect();
-    // The driver names the program whose work hung.
-    let mut names: Vec<String> = Vec::new();
-    for r in &around {
+    let mut names: Vec<&str> = Vec::new();
+    for r in c.log.records.iter().filter(near) {
         if let Some((_, rest)) = r.text.split_once(" Process ")
             && let Some((name, _)) = rest.trim().split_once(" pid ")
             && !name.is_empty()
-            && !names.iter().any(|n| n == name)
+            && !names.contains(&name)
         {
-            names.push(name.to_string());
+            names.push(name);
         }
     }
-    let recovered = around.iter().any(|r| r.text.contains("reset succeeded"));
     let list = names.join(", ");
-    let who = (!names.is_empty()).then(|| {
+    (!names.is_empty()).then(|| {
         text!(l =>
             format!("Sürücünün o anda çalışan iş olarak yazdığı program: {list}"),
             format!("Program the driver names as running at that time: {list}"))
-    });
-    let meaning = if recovered {
-        text!(
-            "Karta verilen bir iş zamanında bitmedi. Sürücü o bölümü yeniden başlattı ve başarılı olduğunu yazdı.",
-            "Work given to the card did not finish in time. The driver reset that part and recorded success."
-        )
-    } else {
-        text!(
-            "Karta verilen bir iş zamanında bitmedi ya da kart yeniden başlatıldı.",
-            "Work given to the card did not finish in time, or the card was reset."
-        )
-    };
-    Explained {
-        origin: who,
-        causes: vec![
-            text!(
-                "Programın kartta yaptığı iş",
-                "The work the program does on the card"
-            ),
-            text!("Ekran kartı sürücüsü", "The graphics driver"),
-            text!("Hız aşırtma, ısı ya da güç", "Overclocking, heat or power"),
-        ],
-        remedies: vec![
-            text!(
-                "Aynı programla yineleniyor mu, bakın.",
-                "See whether it repeats with the same program."
-            ),
-            text!(
-                "Çekirdek ve sürücü güncellemelerini yükleyin.",
-                "Install updates of the kernel and driver."
-            ),
-        ],
-        places: vec![Place::Gpu(g.subject.clone())],
-        ..base(
-            if recovered { 1 } else { 2 },
-            text!(
-                "Ekran kartı yanıt vermedi",
-                "The graphics card did not answer"
-            ),
-            meaning,
-        )
-    }
+    })
 }
 
 /// The unit or application the ended program belonged to; the kernel writes
@@ -455,56 +389,12 @@ fn memory_limit(name: &str) -> Explained {
     }
 }
 
-fn corrected() -> Explained {
-    Explained {
-        causes: vec![text!(
-            "Bağlantıda güç tasarrufu, kartın takılışı ya da sinyal bozulması",
-            "Power saving on the connection, the seating of a card or a disturbed signal"
-        )],
-        remedies: vec![text!(
-            "Seyrekse bir şey yapmanız gerekmez. Artıyorsa kartın takılışına ve BIOS güncellemesine bakın.",
-            "Nothing needs doing when it is rare. If it grows, check the seating of the card and BIOS updates."
-        )],
-        open: vec![which_part()],
-        ..base(
-            0,
-            text!(
-                "Kendiliğinden düzeltilen donanım hatası",
-                "Hardware error that was corrected"
-            ),
-            text!(
-                "Donanım hatayı fark etti ve düzeltti; veri kaybı bildirilmedi.",
-                "The hardware noticed the error and corrected it; no loss of data was reported."
-            ),
-        )
-    }
-}
-
 fn unclean() -> Explained {
+    let about = faults::about(Class::UncleanEnd);
     Explained {
-        causes: vec![text!(
-            "Elektrik kesintisi, güç tuşu, donma ya da ani çökme",
-            "A power cut, the power button, a freeze or a sudden crash"
-        )],
-        remedies: vec![text!(
-            "O anda ne yaptığınızı not edin; tekrarında karşılaştırın.",
-            "Note what you were doing, and compare if it happens again."
-        )],
-        open: vec![text!(
-            "Bu nedenler günlükte aynı görünür.",
-            "These causes look the same in the log."
-        )],
-        ..base(
-            1,
-            text!(
-                "Sistem düzgün kapanmadan yeniden başladı",
-                "The system restarted without shutting down"
-            ),
-            text!(
-                "Yeniden başlamadan önce günlükte kapanış kaydı yok.",
-                "The log has no shutdown before this start."
-            ),
-        )
+        causes: about.causes,
+        remedies: about.remedies,
+        ..base(1, about.title, about.meaning)
     }
 }
 

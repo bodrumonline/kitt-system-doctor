@@ -46,3 +46,22 @@ fn a_battery_level_is_not_turned_into_a_number() {
     let laptop = "b true\nb true\nd 80\nu 1\nu 2\ns \"\"\n";
     assert_eq!(parse_upower(laptop), None);
 }
+
+#[test]
+fn a_device_that_hangs_holds_nobody_up() {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    let short = Duration::from_millis(50);
+    let (free, wait) = channel::<()>();
+    let hang = move || {
+        let _ = wait.recv();
+        Ok(1)
+    };
+    assert_eq!(within(short, &BUSY, hang), Err(Why::TimedOut));
+    // No second reader joins the one that still waits.
+    assert_eq!(within(short, &BUSY, || Ok(2)), Err(Why::TimedOut));
+    free.send(()).unwrap();
+    while BUSY.load(Ordering::Acquire) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(within(LIMIT, &BUSY, || Ok(3)), Ok(3));
+}

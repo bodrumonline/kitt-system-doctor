@@ -32,6 +32,12 @@ impl Sleep {
     }
 }
 
+/// Seconds since the start of the kernel without the time asleep, as the
+/// records of the kernel count them.
+pub fn up() -> f64 {
+    clock(libc::CLOCK_MONOTONIC).as_secs_f64()
+}
+
 /// Time spent asleep since the start: only one of the clocks counts it.
 fn total() -> Duration {
     clock(libc::CLOCK_BOOTTIME).saturating_sub(clock(libc::CLOCK_MONOTONIC))

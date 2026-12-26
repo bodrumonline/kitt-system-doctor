@@ -15,6 +15,7 @@ fn collector(found: Vec<Found>) -> GpuCollector {
         cards: Vec::new(),
         scanned: Instant::now(),
         ram_total: 0,
+        only: None,
     };
     c.update(found);
     c.nvml_missing = true;

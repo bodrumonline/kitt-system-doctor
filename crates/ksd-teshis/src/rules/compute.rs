@@ -41,7 +41,10 @@ fn cpu(e: &Evidence, r: &mut Report) {
     let load = e.cpu.load();
     let waiting = e.pressure.as_ref().ok().map(|p| p.cpu.some);
     let cores = e.cpu.cores.len() as f64;
-    let full = load >= 0.9 || waiting.is_some_and(|w| w >= 0.4);
+    let queued = waiting.is_some_and(|w| w >= 0.4);
+    // The kernel also counts work that waits because of its own limit or
+    // because it is bound to one core, however idle the others are.
+    let full = load >= 0.9 || (load >= 0.7 && queued);
     if full {
         let mut evidence = vec![text!(l =>
             format!("Bütün çekirdeklerin ortalama yükü {}.", pct(l, load)),
@@ -104,6 +107,11 @@ fn cpu(e: &Evidence, r: &mut Report) {
         });
     } else {
         r.fine.push(text!(l => format!("İşlemci yükü {}.", pct(l, load)), format!("Processor load {}.", pct(l, load))));
+        if let Some(w) = waiting.filter(|_| queued) {
+            r.fine.push(text!(l =>
+                format!("Bir iş sürenin {} kadarında çekirdek bekledi, oysa boş çekirdek vardı; bu genellikle o işe konmuş bir işlemci sınırından veya tek çekirdeğe bağlanmış olmasından gelir.", pct(l, w)),
+                format!("Some work waited for a core {} of the time although cores were free; mostly that work has a processor limit or is bound to one core.", pct(l, w))));
+        }
         single_core(e, r);
     }
     heat(e, load, r);

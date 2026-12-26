@@ -1,0 +1,507 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Graph, Scroll, SearchBox, SmallButton, Toggle } from "widgets.slint";
+import { PageHeader, Table } from "parts.slint";
+import { FindingView, LineCard, StateLine } from "finding.slint";
+import { ChangeGroup, CrashSession, CrashStep, FindingCard, FindingPart, NamedLine, RecordedCurve, TableColumn, TableRow } from "structs.slint";
+
+component SessionRow inherits Rectangle {
+    in property <CrashSession> data;
+    in property <bool> chosen;
+    callback pick();
+    height: 46px;
+    border-radius: 6px;
+    background: root.chosen ? Theme.selection-bg : (ta.has-hover ? Theme.hover-bg : transparent);
+    Rectangle { x: 10px; y: 19px; width: 8px; height: 8px; border-radius: 4px; background: data.level == 2 ? Theme.err : (data.level == 1 ? Theme.text-dim : Theme.ok); }
+    Text { x: 26px; y: 5px; width: parent.width - 32px; text: data.when; color: Theme.text; font-size: 12px; font-weight: 700; overflow: elide; }
+    Text { x: 26px; y: 24px; width: parent.width - 32px; text: data.how + " · " + data.detail; color: Theme.text-dim; font-size: 11px; overflow: elide; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.pick(); } }
+}
+
+component StepRow inherits HorizontalLayout {
+    in property <CrashStep> data;
+    spacing: 10px;
+    Text { width: 88px; text: data.apart; color: Theme.text-dim; font-size: 12px; horizontal-alignment: right; }
+    Rectangle {
+        width: 9px;
+        Rectangle { x: 4px; width: 1px; height: 100%; background: Theme.divider; }
+        Rectangle { y: 4px; width: 9px; height: 9px; border-radius: 4.5px; background: data.level == 2 ? Theme.err : (data.level == 1 ? Theme.warn : Theme.text-dim); }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        padding-bottom: 8px;
+        spacing: 1px;
+        Text { text: data.title + (data.device == "" ? "" : " · " + data.device); color: Theme.text; font-size: 12px; font-weight: data.level > 0 ? 700 : 400; wrap: word-wrap; }
+        if data.detail != "": Text { text: data.detail; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        Text { text: data.text; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+    }
+}
+
+component Block inherits Card {
+    in property <string> title;
+    in property <string> note;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        Text { text: root.title; color: Theme.text; font-weight: 700; wrap: word-wrap; }
+        if root.note != "": Text { text: root.note; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        @children
+    }
+}
+
+component Steps inherits Block {
+    in property <[CrashStep]> steps;
+    VerticalLayout {
+        for s in root.steps: StepRow { data: s; }
+    }
+}
+
+component Names inherits Block {
+    in property <[NamedLine]> lines;
+    for l in root.lines: VerticalLayout {
+        spacing: 1px;
+        Text { text: l.name; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+        Text { text: l.body; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+    }
+}
+
+component CurveView inherits VerticalLayout {
+    in property <RecordedCurve> data;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: data.title; color: Theme.text; font-size: 12px; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        Text { text: data.last; color: Theme.text; font-size: 12px; font-weight: 700; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: data.device; color: Theme.text-dim; font-size: 11px; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        Text { text: (Lang.tr ? "en yüksek " : "highest ") + data.peak; color: Theme.text-dim; font-size: 11px; }
+    }
+    Graph {
+        height: 54px;
+        series: [{
+            color: data.kind == 0 ? Theme.graph-cpu : (data.kind == 1 ? Theme.graph-ram : (data.kind == 2 ? Theme.graph-disk : Theme.graph-gpu)),
+            values: data.values,
+        }];
+    }
+}
+
+component Curves inherits Block {
+    in property <[RecordedCurve]> curves;
+    in property <string> unmeasured;
+    in property <bool> long;
+    callback pick(bool);
+    property <int> columns: self.width < 520px ? 1 : 2;
+    property <length> wide: (self.width - 24px - (root.columns - 1) * 16px) / root.columns;
+    title: Lang.tr ? "Kara kutunun son ölçümleri" : "Last measurements of the black box";
+    note: Lang.tr ? "Sağ kenar son ölçümdür. Boşluk, o arada ölçüm olmadığını gösterir. Yüksek bir değer tek başına neden değildir." : "The right edge is the last measurement. A gap means nothing was measured then. A high value alone is no cause.";
+    HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        Toggle { text: Lang.tr ? "Son 5 dakika" : "Last 5 minutes"; checked: !root.long; toggled => { root.pick(false); } }
+        Toggle { text: Lang.tr ? "Bütün kayıt" : "Whole recording"; checked: root.long; toggled => { root.pick(true); } }
+    }
+    Rectangle {
+        height: ceil(root.curves.length / root.columns) * 100px;
+        for c[i] in root.curves: CurveView {
+            x: mod(i, root.columns) * (root.wide + 16px);
+            y: floor(i / root.columns) * 100px;
+            width: root.wide;
+            height: 90px;
+            data: c;
+        }
+    }
+    if root.unmeasured != "": Text {
+        text: (Lang.tr ? "Ölçülmeyenler\n" : "Not measured\n") + root.unmeasured;
+        color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
+    }
+}
+
+component BlackBox inherits VerticalLayout {
+    in property <int> level;
+    in property <string> headline;
+    in property <bool> usable;
+    in property <bool> runs;
+    in property <bool> auto;
+    in property <[NamedLine]> lines;
+    in property <[TableRow]> rows;
+    callback act(bool);
+    spacing: 8px;
+    if root.headline != "": StateLine {
+        level: root.level;
+        headline: root.headline;
+        subline: Lang.tr ? "İsteğe bağlıdır ve siz başlatmadıkça çalışmaz. Bütün kayıtlar bu bilgisayarda kalır." : "It is optional and never runs unless you start it. All recordings stay on this computer.";
+    }
+    Block {
+        title: Lang.tr ? "Kaydedici" : "The recorder";
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            SmallButton { enabled: root.usable; text: root.runs ? (Lang.tr ? "Durdur…" : "Stop…") : (Lang.tr ? "Başlat…" : "Start…"); clicked => { root.act(false); } }
+            SmallButton { enabled: root.usable; text: root.auto ? (Lang.tr ? "Otomatik başlatmayı kapat…" : "Do not start by itself…") : (Lang.tr ? "Otomatik başlat…" : "Start by itself…"); clicked => { root.act(true); } }
+        }
+        for l in root.lines: VerticalLayout {
+            spacing: 1px;
+            Text { text: l.name; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+            Text { text: l.body; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        }
+    }
+    Names {
+        title: Lang.tr ? "Ne kaydeder, ne kaydetmez" : "What it keeps and what it does not";
+        lines: [
+            {
+                name: Lang.tr ? "Her 5 saniyede, son 30 dakika" : "Every 5 seconds, the last 30 minutes",
+                body: Lang.tr ? "İşlemci yükü ve sıcaklığı, bellek, takas, bellek ve disk beklemesi, disk yükü, ekran kartı yükü, belleği, sıcaklığı ve gücü, aygıtların uyku durumu, çekirdeğin hata iletileri." : "Load and temperature of the processor, memory, swap, waiting for memory and disk, load of the disks, load, memory, temperature and power of graphics cards, how devices sleep, error messages of the kernel.",
+            },
+            {
+                name: Lang.tr ? "Kaydetmedikleri" : "What it leaves out",
+                body: Lang.tr ? "Süreç adları, pencereler, dosyalar, ağ trafiği ve kişisel veriler. Uyuyan ekran kartı uyandırılmaz; o sırada değeri de olmaz." : "Names of processes, windows, files, network traffic and personal data. A sleeping graphics card is not woken; it has no values then.",
+            },
+            {
+                name: Lang.tr ? "Son saniyeler kaybolabilir" : "The last seconds can be lost",
+                body: Lang.tr ? "Ölçümler diske 10 saniyede bir yazılır. Bilgisayar donar ya da elektrik kesilirse son ölçümler eksik kalabilir. Kayıt bulunmaması arıza olmadığını göstermez." : "Measurements reach the disk every 10 seconds. If the computer freezes or loses power, the last ones may be missing. A missing recording does not show there was no fault.",
+            },
+        ];
+    }
+    if root.rows.length > 0: Table {
+        title: Lang.tr ? "Kayıtlar" : "Recordings";
+        columns: [
+            { title: Lang.tr ? "Başlangıç" : "Start", share: 0.24 },
+            { title: Lang.tr ? "Oturum" : "Session", share: 0.18 },
+            { title: Lang.tr ? "Süre" : "Time", share: 0.2, right: true },
+            { title: Lang.tr ? "Ölçüm" : "Measurements", share: 0.18, right: true },
+            { title: Lang.tr ? "Bitiş" : "End", share: 0.2 },
+        ];
+        rows: root.rows;
+    }
+}
+
+component Labelled inherits VerticalLayout {
+    in property <string> label;
+    spacing: 4px;
+    Text { text: root.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+    @children
+}
+
+component SetupPart inherits VerticalLayout {
+    in property <string> note;
+    in property <bool> busy;
+    in property <string> saved;
+    in property <bool> open;
+    in property <[string]> keys;
+    in property <int> key;
+    in property <[string]> devices;
+    in property <int> device;
+    in property <bool> with-device;
+    in property <[string]> told;
+    in property <[ChangeGroup]> groups;
+    in property <[NamedLine]> counters;
+    in property <[TableRow]> rows;
+    in property <string> now;
+    callback save();
+    callback show-form(bool);
+    callback pick-key(int);
+    callback pick-device(int);
+    callback add(string, string, string);
+    callback remove(int);
+    spacing: 8px;
+    Block {
+        title: Lang.tr ? "Önce ve sonra" : "Before and after";
+        note: root.saved;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            SmallButton { enabled: !root.busy; text: Lang.tr ? "Yapılandırmayı kaydet" : "Save this setup"; clicked => { root.save(); } }
+            SmallButton { text: root.open ? (Lang.tr ? "Vazgeç" : "Cancel") : (Lang.tr ? "Değişiklik bildir…" : "Report a change…"); clicked => { root.show-form(!root.open); } }
+        }
+        if root.open: VerticalLayout {
+            spacing: 10px;
+            Labelled {
+                label: Lang.tr ? "Ne değişti?" : "What changed?";
+                Rectangle {
+                    height: ceil(root.keys.length / 2) * 32px;
+                    for k[i] in root.keys: Toggle {
+                        x: mod(i, 2) * 226px;
+                        y: floor(i / 2) * 32px;
+                        width: 220px;
+                        height: 28px;
+                        text: k;
+                        checked: root.key == i;
+                        toggled => { root.pick-key(i); }
+                    }
+                }
+            }
+            if root.with-device: Labelled {
+                label: Lang.tr ? "Hangi aygıtta?" : "At which device?";
+                for d[i] in root.devices: HorizontalLayout {
+                    alignment: start;
+                    Toggle { text: d; checked: root.device == i; toggled => { root.pick-device(i); } }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                Labelled { label: Lang.tr ? "Önceki değer" : "Former value"; before := SearchBox { width: 150px; placeholder: Lang.tr ? "bilinmiyorsa boş" : "empty if unknown"; } }
+                Labelled { label: Lang.tr ? "Yeni değer" : "New value"; after := SearchBox { width: 150px; } }
+                Labelled { label: Lang.tr ? "Zamanı" : "When"; time := SearchBox { width: 150px; text: root.now; } }
+            }
+            HorizontalLayout {
+                alignment: start;
+                SmallButton { enabled: !root.busy; text: Lang.tr ? "Bildirimi ekle" : "Add the report"; clicked => { root.add(before.text, after.text, time.text); } }
+            }
+        }
+        if root.note != "": Text { text: root.note; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+        for t[i] in root.told: HorizontalLayout {
+            spacing: 8px;
+            Text { text: (Lang.tr ? "Bildiriminiz: " : "Your report: ") + t; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; }
+            VerticalLayout { alignment: center; SmallButton { enabled: !root.busy; text: Lang.tr ? "Sil" : "Remove"; clicked => { root.remove(i); } } }
+        }
+    }
+    for g in root.groups: Block {
+        title: g.title;
+        for c in g.changes: VerticalLayout {
+            spacing: 1px;
+            Text { text: c.name; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+            Text { text: c.body; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        }
+        Table {
+            background: transparent;
+            columns: [
+                { title: Lang.tr ? "Dönem" : "Period", share: 0.14 },
+                { title: Lang.tr ? "Arası" : "From, to", share: 0.38 },
+                { title: Lang.tr ? "Çalışma" : "Ran", share: 0.18, right: true },
+                { title: Lang.tr ? "Açılış" : "Starts", share: 0.12, right: true },
+                { title: Lang.tr ? "Beklenmeyen" : "Unexpected", share: 0.18, right: true },
+            ];
+            rows: g.sides;
+        }
+        for f in g.faults: VerticalLayout {
+            spacing: 1px;
+            Text { text: f.name; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+            Text { text: f.body; color: Theme.text-dim; font-size: 11px; wrap: word-wrap; }
+        }
+        Text { text: g.verdict; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+    }
+    if root.counters.length > 0: Names {
+        title: Lang.tr ? "Disk sayaçları" : "Counters of the disks";
+        note: Lang.tr ? "Yalnızca artış yeni bir olayı gösterir; sayının büyüklüğü tek başına bir şey söylemez." : "Only an increase shows a new event; the size of the number alone tells nothing.";
+        lines: root.counters;
+    }
+    Table {
+        title: Lang.tr ? "Bugünkü yapılandırma" : "The setup of today";
+        note: Lang.tr ? "Yalnızca okundu; hiçbir ayar değiştirilmedi, uyuyan aygıt uyandırılmadı." : "Only read; no setting was changed and no sleeping device was woken.";
+        columns: [
+            { title: Lang.tr ? "Ayar" : "Setting", share: 0.25 },
+            { title: Lang.tr ? "Aygıt" : "Device", share: 0.3 },
+            { title: Lang.tr ? "Değer" : "Value", share: 0.33 },
+            { title: Lang.tr ? "Kaynak" : "Source", share: 0.12 },
+        ];
+        rows: root.rows;
+    }
+}
+
+export component Crash inherits VerticalLayout {
+    in property <bool> loading;
+    in property <int> level;
+    in property <string> headline;
+    in property <string> subline;
+    in property <string> limits;
+    in property <int> section;
+    in property <[CrashSession]> sessions;
+    in property <int> chosen;
+    // Of the chosen session.
+    in property <string> title;
+    in property <[FindingPart]> verdict;
+    in property <[CrashStep]> steps;
+    in property <string> steps-note;
+    in property <[FindingCard]> suspects;
+    in property <[CrashStep]> after;
+    in property <[NamedLine]> gear;
+    in property <string> records;
+    in property <[RecordedCurve]> curves;
+    in property <string> unmeasured;
+    in property <bool> curves-long;
+    callback pick-curves(bool);
+    in property <int> box-level;
+    in property <string> box-headline;
+    in property <bool> box-usable;
+    in property <bool> box-runs;
+    in property <bool> box-auto;
+    in property <[NamedLine]> box-lines;
+    in property <[TableRow]> box-rows;
+    callback box-act(bool);
+    // Of all sessions.
+    in property <[NamedLine]> common;
+    in property <[NamedLine]> devices;
+    in property <string> setup-note;
+    in property <bool> setup-busy;
+    in property <string> setup-saved;
+    in property <bool> setup-open;
+    in property <[string]> setup-keys;
+    in property <int> setup-key;
+    in property <[string]> setup-devices;
+    in property <int> setup-device;
+    in property <bool> setup-with-device;
+    in property <[string]> setup-told;
+    in property <[ChangeGroup]> setup-groups;
+    in property <[NamedLine]> setup-counters;
+    in property <[TableRow]> setup-rows;
+    in property <string> setup-now;
+    callback setup-save();
+    callback setup-show-form(bool);
+    callback setup-pick-key(int);
+    callback setup-pick-device(int);
+    callback setup-add(string, string, string);
+    callback setup-remove(int);
+    callback reload();
+    callback report();
+    callback choose-section(int);
+    callback choose(int);
+    callback go(int, int);
+    callback open-records();
+    property <bool> narrow: root.width < 760px;
+    spacing: 10px;
+    PageHeader {
+        title: Lang.tr ? "Çöküş Analizi" : "Crash Analysis";
+        subtitle: root.loading ? (Lang.tr ? "Önceki oturumların günlüğü okunuyor…" : "Reading the log of earlier sessions…") : (Lang.tr ? "Önceki açılışlar nasıl bitti ve bitmeden önce ne oldu" : "How earlier sessions ended and what happened before");
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                SmallButton { height: 28px; text: Lang.tr ? "Çöküş raporu" : "Crash report"; clicked => { root.report(); } }
+                SmallButton { height: 28px; text: "⟳"; clicked => { root.reload(); } }
+            }
+        }
+    }
+    if root.headline != "": StateLine { level: root.level; headline: root.headline; subline: root.subline; }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for name[i] in [
+            Lang.tr ? "Oturumlar" : "Sessions",
+            Lang.tr ? "Ortak olaylar" : "Shared events",
+            Lang.tr ? "Aygıtlar" : "Devices",
+            Lang.tr ? "Yapılandırma" : "Setup",
+            Lang.tr ? "Kara kutu" : "Black box",
+        ]: Toggle { text: name; checked: root.section == i; toggled => { root.choose-section(i); } }
+    }
+    if root.section == 0: Rectangle {
+        vertical-stretch: 1;
+        list := Card {
+            x: 0; y: 0;
+            width: root.narrow ? parent.width : 268px;
+            height: root.narrow ? 150px : parent.height;
+            Scroll {
+                x: 6px; y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 2px;
+                    padding-right: 10px;
+                    for s[i] in root.sessions: SessionRow { data: s; chosen: root.chosen == i; pick => { root.choose(i); } }
+                }
+            }
+        }
+        Scroll {
+            x: root.narrow ? 0px : list.width + 10px;
+            y: root.narrow ? list.height + 10px : 0px;
+            width: parent.width - self.x;
+            height: parent.height - self.y;
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                padding-right: 12px;
+                if root.title != "": Block {
+                    title: root.title;
+                    for p in root.verdict: HorizontalLayout {
+                        spacing: 8px;
+                        Text { width: 92px; text: p.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+                        Text { text: p.text; color: Theme.text; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+                    }
+                    if root.records != "": HorizontalLayout {
+                        alignment: start;
+                        SmallButton { text: root.records + " →"; clicked => { root.open-records(); } }
+                    }
+                }
+                if root.curves.length > 0 || root.unmeasured != "": Curves {
+                    curves: root.curves;
+                    unmeasured: root.unmeasured;
+                    long: root.curves-long;
+                    pick(on) => { root.pick-curves(on); }
+                }
+                if root.suspects.length > 0: Text {
+                    text: Lang.tr ? "Olası nedenler (aday; bağ kanıtlanmış değil)" : "Possible causes (candidates; no connection is proven)";
+                    color: Theme.text-dim; font-size: 13px; font-weight: 700; wrap: word-wrap;
+                }
+                for s[i] in root.suspects: FindingView { data: s; index: i; go(at, link) => { root.go(at, link); } }
+                if root.steps.length > 0: Steps {
+                    title: Lang.tr ? "Son bir saat" : "The last hour";
+                    note: root.steps-note;
+                    steps: root.steps;
+                }
+                if root.gear.length > 0: Names {
+                    title: Lang.tr ? "Kayıtlarda adı geçen aygıtlar" : "Devices named in the records";
+                    lines: root.gear;
+                }
+                if root.after.length > 0: Steps {
+                    title: Lang.tr ? "Yeniden açılıştan sonra (sonraki oturuma ait)" : "After the restart (part of the next session)";
+                    note: Lang.tr ? "Bu olaylar çöken oturumun değildir." : "These events are not of the session that crashed.";
+                    steps: root.after;
+                }
+            }
+        }
+    }
+    if root.section > 0: Scroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-right: 12px;
+            if root.section == 1: Names {
+                title: Lang.tr ? "Beklenmeyen bitişlerden önceki son saatte görülen olaylar" : "Events of the last hour before an unexpected end";
+                note: Lang.tr ? "Düzgün kapanan oturumlarda da görülen bir olay tek başına çöküşe yol açmıyordur. Birlikte görülmek neden olduğunu kanıtlamaz." : "An event that orderly sessions have as well does not lead to a crash by itself. Being seen together proves no cause.";
+                lines: root.common;
+            }
+            if root.section == 2: Names {
+                title: Lang.tr ? "Bugünkü ekran kartları, USB4 denetleyicileri ve köprüleri" : "Graphics, USB4 controllers and their bridges today";
+                note: Lang.tr ? "PCI adresleri her açılışta yeniden dağıtılır. Değerler çekirdekten okunur; uyuyan aygıt uyandırılmaz." : "PCI addresses are handed out anew at every start. The values come from the kernel; no sleeping device is woken.";
+                lines: root.devices;
+            }
+            if root.section == 3: SetupPart {
+                note: root.setup-note;
+                busy: root.setup-busy;
+                saved: root.setup-saved;
+                open: root.setup-open;
+                keys: root.setup-keys;
+                key: root.setup-key;
+                devices: root.setup-devices;
+                device: root.setup-device;
+                with-device: root.setup-with-device;
+                told: root.setup-told;
+                groups: root.setup-groups;
+                counters: root.setup-counters;
+                rows: root.setup-rows;
+                now: root.setup-now;
+                save => { root.setup-save(); }
+                show-form(on) => { root.setup-show-form(on); }
+                pick-key(i) => { root.setup-pick-key(i); }
+                pick-device(i) => { root.setup-pick-device(i); }
+                add(b, a, t) => { root.setup-add(b, a, t); }
+                remove(i) => { root.setup-remove(i); }
+            }
+            if root.section == 4: BlackBox {
+                level: root.box-level;
+                headline: root.box-headline;
+                usable: root.box-usable;
+                runs: root.box-runs;
+                auto: root.box-auto;
+                lines: root.box-lines;
+                rows: root.box-rows;
+                act(on) => { root.box-act(on); }
+            }
+            if root.section < 4 && root.limits != "": LineCard { title: Lang.tr ? "Bu incelemenin sınırları" : "Limits of this analysis"; body: root.limits; }
+        }
+    }
+}

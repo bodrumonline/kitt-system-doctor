@@ -1,0 +1,53 @@
+# Three starts of one computer, taken from its real log. Names, addresses of
+# the network and the clock are removed; the order and the distances are kept.
+#
+# "one": the switch does not come back from its sleep, the picture turns
+# green, the power button ends it. No shutdown is recorded.
+one 5 1000.0 kernel: Linux version 7.0.0-56-generic (buildd@builder) #56-Ubuntu SMP PREEMPT_DYNAMIC
+one 6 1000.5 kernel: pci 0000:03:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1000.5 kernel: pci 0000:0f:00.0: [1b21:2421] type 01 class 0x060400 PCIe Switch Upstream Port
+one 6 1000.5 kernel: pci 0000:72:00.0: [1b21:2425] type 00 class 0x0c0340 PCIe Legacy Endpoint
+one 6 1000.5 kernel: pci 0000:73:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+one 4 1008.9 kernel: amdgpu 0000:73:00.0: [drm] Failed to setup vendor infoframe on connector HDMI-A-2: -22
+one 4 1009.1 kernel: amdgpu 0000:73:00.0: [drm] REG_WAIT timeout 1us * 100000 tries - optc31_disable_crtc line:145
+one 4 26006.6 kernel: amdgpu 0000:73:00.0: Fence fallback timer expired on ring comp_1.1.1
+one 4 99287.1 kernel: workqueue: pci_pme_list_scan hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+one 4 99288.8 kernel: pcieport 0000:0f:00.0: not ready 1023ms after resume; waiting
+one 4 99290.0 kernel: pcieport 0000:0f:00.0: not ready 2047ms after resume; waiting
+one 4 99292.3 kernel: pcieport 0000:0f:00.0: not ready 4095ms after resume; waiting
+one 4 99297.1 kernel: pcieport 0000:0f:00.0: not ready 8191ms after resume; waiting
+one 4 99305.8 kernel: pcieport 0000:0f:00.0: not ready 16383ms after resume; waiting
+one 4 99322.7 kernel: pcieport 0000:0f:00.0: not ready 32767ms after resume; waiting
+one 4 99358.6 kernel: pcieport 0000:0f:00.0: not ready 65535ms after resume; giving up
+one 4 99368.5 kernel: workqueue: amdgpu_device_delay_enable_gfx_off [amdgpu] hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+one 4 99386.2 kernel: amdgpu 0000:73:00.0: Fence fallback timer expired on ring sdma0
+one 4 99476.3 kernel: workqueue: amdgpu_device_delay_enable_gfx_off [amdgpu] hogged CPU for >10000us 19 times, consider switching to WQ_UNBOUND
+one 4 99478.7 kernel: amdgpu 0000:73:00.0: Fence fallback timer expired on ring comp_1.0.1
+one 4 99484.7 kernel: workqueue: mmput_async_fn hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+# "two": the start after it. It finds the log not closed, and ends in order.
+two 5 99670.0 kernel: Linux version 7.0.0-56-generic (buildd@builder) #56-Ubuntu SMP PREEMPT_DYNAMIC
+two 6 99670.1 kernel: x86/amd: Previous system reset reason [0x00200800]: ACPI power state transition occurred
+two 6 99670.5 kernel: pci 0000:73:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+two 4 99676.0 systemd-journald: File /var/log/journal/x/system.journal corrupted or uncleanly shut down, renaming and replacing.
+two 4 99678.9 kernel: amdgpu 0000:73:00.0: [drm] Failed to setup vendor infoframe on connector HDMI-A-2: -22
+two 4 99679.1 kernel: amdgpu 0000:73:00.0: [drm] REG_WAIT timeout 1us * 100000 tries - optc31_disable_crtc line:145
+two 6 102600.0 systemd-journald: Received SIGTERM from PID 1 (systemd-shutdow).
+# "three": the addresses were given out differently; 72 is the graphics here
+# and 0e the switch. Again no shutdown is recorded.
+three 5 103200.0 kernel: Linux version 7.0.0-56-generic (buildd@builder) #56-Ubuntu SMP PREEMPT_DYNAMIC
+three 6 103200.5 kernel: pci 0000:03:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+three 6 103200.5 kernel: pci 0000:0e:00.0: [1b21:2421] type 01 class 0x060400 PCIe Switch Upstream Port
+three 6 103200.5 kernel: pci 0000:0f:00.0: [1b21:2423] type 01 class 0x060400 PCIe Switch Downstream Port
+three 6 103200.5 kernel: pci 0000:72:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+three 3 119240.0 kernel: pcieport 0000:0e:00.0: Unable to change power state from D3cold to D0, device inaccessible
+three 3 119265.0 kernel: amdgpu 0000:03:00.0: ring sdma0 timeout, signaled seq=310268, emitted seq=310270
+three 3 119265.0 kernel: amdgpu 0000:03:00.0: Starting sdma0 ring reset
+three 3 119265.0 kernel: amdgpu 0000:03:00.0: Ring sdma0 reset succeeded
+three 5 119265.0 kernel: amdgpu 0000:03:00.0: [drm] device wedged, but recovered through reset
+three 3 119303.0 kernel: amdgpu 0000:03:00.0: ring sdma3 timeout, signaled seq=126249, emitted seq=126249
+three 3 119303.0 kernel: amdgpu 0000:03:00.0: Starting sdma3 ring reset
+three 3 119423.0 kernel: INFO: task kworker/u64:23:422218 blocked for more than 122 seconds.
+three 4 119456.0 kernel: amdgpu 0000:72:00.0: Fence fallback timer expired on ring sdma0
+three 4 119567.0 kernel: amdgpu 0000:72:00.0: Fence fallback timer expired on ring gfx_0.0.0
+three 4 119641.0 kernel: workqueue: pci_pme_list_scan hogged CPU for >10000us 131 times, consider switching to WQ_UNBOUND
+four 5 119920.0 kernel: Linux version 7.0.0-56-generic (buildd@builder) #56-Ubuntu SMP PREEMPT_DYNAMIC

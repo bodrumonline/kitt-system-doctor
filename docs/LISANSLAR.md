@@ -36,7 +36,7 @@ Slint üç lisans sunuyor: GPL-3.0, Royalty-free 2.0 ve ticari. Royalty-free kul
 
 ## Yazı tipi
 
-Slint'in yazılımsal çizimi, yazı şekillerini derleme sırasında bilgisayardaki varsayılan yazı tipinden alıp uygulamaya gömer. Bu bilgisayarda bu yazı tipi Noto Sans (SIL Open Font License 1.1; uygulamaya gömülmesine izin verir). Dağıtılan paket hangi bilgisayarda derlenirse derlensin Noto Sans ile yapılır: `packaging/deb/build.sh` yazı tipini sabitler, OFL metnini ve telif satırını pakete koyar.
+Slint'in yazılımsal çizimi, yazı şekillerini derleme sırasında bilgisayardaki varsayılan yazı tipinden alıp uygulamaya gömer. Bu bilgisayarda bu yazı tipi Noto Sans (SIL Open Font License 1.1; uygulamaya gömülmesine izin verir). Dağıtılan paket hangi bilgisayarda derlenirse derlensin Noto Sans ile yapılır: `packaging/deb/build.sh` yazı tipini sabitler, OFL metnini ve telif satırını pakete koyar. PDF raporları için `crates/ksd-rapor/font/` altında Noto Sans'ın azaltılmış bir kopyası bulunur (`scripts/pdf_font.py` üretir); aynı lisans geçerlidir ve OFL raporların içine gömülmesine izin verir.
 
 ## Dağıtım
 

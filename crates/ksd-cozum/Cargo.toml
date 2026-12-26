@@ -1,0 +1,11 @@
+[package]
+name = "ksd-cozum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KITT System Doctor: file formats for reports, repair plans and results, and the engine that carries a plan out"
+
+# Knows no operating system and needs no other crate.
+[dependencies]

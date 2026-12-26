@@ -18,9 +18,11 @@ pub fn check(e: &Evidence, r: &mut Report) {
         .iter()
         .filter(|x| x.at >= from && x.at <= to)
         .collect();
-    let stopped = within
-        .iter()
-        .any(|x| matches!(x.kind, Kind::Lockup | Kind::GpuFault));
+    let faults = |stops: bool| {
+        let of = |x: &&&Event| matches!(x.kind, Kind::Fault(c) if c.stops() == stops);
+        within.iter().filter(of).count()
+    };
+    let (stopped, others) = (faults(true) > 0, faults(false));
     let owned: Vec<Event> = within.iter().map(|x| (*x).clone()).collect();
     let cut_off = unclean_ends(&owned).is_some() || first_start_was_unclean(e.events(), from, to);
 
@@ -54,6 +56,9 @@ pub fn check(e: &Evidence, r: &mut Report) {
                 "Sistem bu aralıkta kapanış kaydı olmadan yeniden başladı.",
                 "The system restarted in this period without a shutdown record."
             ),
+            (false, false) if others > 0 => text!(l =>
+                format!("Kilitlenme kaydı yok, ama çekirdek bu aralıkta {others} aygıt ya da sürücü uyarısı yazdı."),
+                format!("There is no record of a lockup, but the kernel wrote {others} warnings about devices or drivers in this period.")),
             (false, false) => text!(
                 "Bu aralıkta kilitlenme, ekran kartı hatası ya da ani kapanma kaydı yok.",
                 "There is no record of a lockup, graphics fault or sudden end in this period."

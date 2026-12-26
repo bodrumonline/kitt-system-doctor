@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use sysinfo::System;
+use sysinfo::{MemoryRefreshKind, System};
 
 use super::cpu_temp::Limit;
 use super::disks::DiskInfo;
@@ -58,6 +58,23 @@ fn current_cpu_freq() -> Reading<u64> {
 }
 
 impl SystemSummary {
+    /// One look without a running sampler. The loads stay empty: they need two
+    /// looks, which the caller takes.
+    pub fn look(
+        nets: Vec<NetInfo>,
+        temp: (Reading<f32>, Option<Limit>),
+        wifi: HashMap<String, WifiInfo>,
+        disks: Vec<DiskInfo>,
+    ) -> Self {
+        let mut sys = System::new();
+        sys.refresh_cpu_usage();
+        sys.refresh_memory_specifics(MemoryRefreshKind::everything());
+        Self {
+            per_core: Vec::new(),
+            ..Self::collect(&sys, nets, temp, wifi, disks)
+        }
+    }
+
     pub fn collect(
         sys: &System,
         mut nets: Vec<NetInfo>,

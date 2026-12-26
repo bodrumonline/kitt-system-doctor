@@ -1,0 +1,557 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "KITT System Doctor repair plan (.ksdrepair)",
+ "description": "A proposal of steps for one computer. The user looks at every step and approves or rejects it; nothing runs by itself. There is no action for shell commands or scripts, and unknown fields make the program refuse the file.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "format",
+  "format_version",
+  "origin",
+  "title",
+  "steps"
+ ],
+ "properties": {
+  "$schema": {
+   "type": "string"
+  },
+  "format": {
+   "const": "kitt-system-doctor-repair"
+  },
+  "format_version": {
+   "const": 1
+  },
+  "origin": {
+   "type": "object",
+   "description": "Copied unchanged from \"origin\" of the report. The program refuses the plan if anything in it differs.",
+   "additionalProperties": false,
+   "required": [
+    "report",
+    "created_unix",
+    "computer",
+    "boot"
+   ],
+   "properties": {
+    "report": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{32}$",
+     "description": "random number of the report"
+    },
+    "created_unix": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "computer": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{32}$",
+     "description": "mark only that computer can recognise"
+    },
+    "boot": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{32}$",
+     "description": "mark of the start of the computer"
+    }
+   }
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 160,
+   "description": "one line about the plan"
+  },
+  "summary": {
+   "type": "string",
+   "maxLength": 1200,
+   "description": "why these steps and in this order"
+  },
+  "author": {
+   "type": "string",
+   "maxLength": 160,
+   "description": "who or which assistant wrote the plan"
+  },
+  "steps": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 20,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "action",
+     "purpose",
+     "expected_benefit"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,40}$",
+      "description": "unique in the plan"
+     },
+     "action": {
+      "enum": [
+       "system.measure",
+       "system.compare",
+       "network.diagnose",
+       "process.inspect",
+       "service.inspect",
+       "application.cpu_priority",
+       "process.io_priority",
+       "service.limits",
+       "service.start",
+       "service.stop",
+       "service.restart",
+       "startup.enable",
+       "startup.disable",
+       "wifi.power_save",
+       "pci.runtime_pm"
+      ]
+     },
+     "target": {
+      "type": "string",
+      "pattern": "^(process|service|startup|wifi|pci)-[0-9a-f]{16}$",
+      "description": "\"id\" of one of the \"targets\" of the report, which lists the actions that go with it"
+     },
+     "target_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "\"name\" of that target, copied unchanged"
+     },
+     "parameters": {
+      "type": "object"
+     },
+     "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200,
+      "description": "what the step is for, in the language of the user"
+     },
+     "expected_benefit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200,
+      "description": "what should improve and by which measurement one can tell"
+     },
+     "side_effects": {
+      "type": "string",
+      "maxLength": 1200,
+      "description": "what the user may notice"
+     },
+     "risk": {
+      "enum": [
+       "none",
+       "low",
+       "medium",
+       "high"
+      ],
+      "description": "opinion of the author; the program works out the risk itself"
+     },
+     "problem": {
+      "type": "string",
+      "maxLength": 1200,
+      "description": "\"key\" of the finding in the report this step is about"
+     },
+     "depends_on": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "ids of earlier steps; the step is skipped if one of them does not succeed"
+     }
+    },
+    "oneOf": [
+     {
+      "required": [
+       "action",
+       "parameters"
+      ],
+      "properties": {
+       "action": {
+        "const": "system.measure",
+        "description": "Measures processor, memory, disk and network load and looks for present problems. Changes nothing."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 60,
+          "description": "duration of the measurement"
+         }
+        },
+        "required": [
+         "seconds"
+        ]
+       },
+       "target": false,
+       "target_name": false
+      }
+     },
+     {
+      "required": [
+       "action"
+      ],
+      "properties": {
+       "action": {
+        "const": "system.compare",
+        "description": "Measures as at the start of the plan and shows the differences so far. Changes nothing."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": false,
+       "target_name": false
+      }
+     },
+     {
+      "required": [
+       "action"
+      ],
+      "properties": {
+       "action": {
+        "const": "network.diagnose",
+        "description": "Sends a few small packets to the router, the name servers and one server in use and measures the answer times. Never a speed test. Changes nothing."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": false,
+       "target_name": false
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "process.inspect",
+        "description": "Reads load, memory, state, parent, unit and priorities of one process. Changes nothing."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(process)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "service.inspect",
+        "description": "Reads state, limits, dependencies and recent errors of one service. Changes nothing."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "parameters",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "application.cpu_priority",
+        "description": "Changes how much processor time a service, or the application a process belongs to, gets when others want it too. All processes of that application or service are affected. Makes no difference while the processor has time left."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "level": {
+          "enum": [
+           "normal",
+           "low",
+           "lowest"
+          ],
+          "description": "normal, low, or lowest: gets only what others leave"
+         }
+        },
+        "required": [
+         "level"
+        ]
+       },
+       "target": {
+        "pattern": "^(process|service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "parameters",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "process.io_priority",
+        "description": "Changes how soon the disk serves this one process when others want it too. Only for the user's own processes and disks whose scheduler supports it (bfq, mq-deadline); most NVMe drives do not."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "level": {
+          "enum": [
+           "normal",
+           "low",
+           "lowest"
+          ],
+          "description": "normal, low, or lowest: gets only what others leave"
+         }
+        },
+        "required": [
+         "level"
+        ]
+       },
+       "target": {
+        "pattern": "^(process)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "parameters",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "service.limits",
+        "description": "Limits processor time, memory or both of a service until the computer restarts. Give at least one of the two."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "cpu_percent": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10000,
+          "description": "most processor time, in percent of one core (200 = two cores)"
+         },
+         "memory_mib": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 4194304,
+          "description": "memory from which on the service is slowed down, in MiB; it is not ended"
+         }
+        },
+        "required": [],
+        "minProperties": 1
+       },
+       "target": {
+        "pattern": "^(service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "service.start",
+        "description": "Starts a service that does not run."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "service.stop",
+        "description": "Stops a service that runs; work in progress is cut short. It may start again by itself at the next start of the computer or by a timer."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "service.restart",
+        "description": "Stops a running service and starts it again; work in progress is cut short."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "startup.enable",
+        "description": "The service or application starts by itself from the next start or login on. Nothing is started now."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service|startup)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "startup.disable",
+        "description": "The service or application no longer starts by itself. What runs now keeps running."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       },
+       "target": {
+        "pattern": "^(service|startup)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "parameters",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "wifi.power_save",
+        "description": "Switches power saving of a Wi-Fi card on or off until the connection is made anew or the computer restarts."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "enabled": {
+          "type": "boolean",
+          "description": "true saves power, false can lower delays"
+         }
+        },
+        "required": [
+         "enabled"
+        ]
+       },
+       "target": {
+        "pattern": "^(wifi)-[0-9a-f]{16}$"
+       }
+      }
+     },
+     {
+      "required": [
+       "action",
+       "parameters",
+       "target",
+       "target_name"
+      ],
+      "properties": {
+       "action": {
+        "const": "pci.runtime_pm",
+        "description": "Changes runtime power management of one PCI device: graphics, USB4, NVMe or a bridge that leads to one. \"on\" can help when the log shows that this very device did not come back from sleep; it uses more power. Never changes other devices or the setting of the whole system."
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "control": {
+          "enum": [
+           "on",
+           "auto"
+          ],
+          "description": "on keeps the device awake, auto lets it sleep when idle"
+         }
+        },
+        "required": [
+         "control"
+        ]
+       },
+       "target": {
+        "pattern": "^(pci)-[0-9a-f]{16}$"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

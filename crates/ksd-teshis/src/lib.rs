@@ -2,11 +2,14 @@
 //! for a few seconds, [`diagnose`] applies rules to it. No model, no network
 //! service, and nothing here changes the system.
 
+pub mod crash;
 pub mod evidence;
+pub mod faults;
 pub mod finding;
 pub mod incidents;
 pub mod observe;
 mod rules;
+pub mod setup;
 pub mod text;
 
 pub use evidence::{Evidence, SpeedTest, Symptom};

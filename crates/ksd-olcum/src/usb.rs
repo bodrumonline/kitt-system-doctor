@@ -5,7 +5,10 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::channel;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::reading::Why;
 use crate::run;
@@ -54,7 +57,31 @@ pub struct Controller {
 }
 
 pub fn devices() -> Result<(Vec<Controller>, Vec<Device>), Why> {
-    read_in(Path::new("/sys/bus/usb/devices"))
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    within(LIMIT, &BUSY, || read_in(Path::new("/sys/bus/usb/devices")))
+}
+
+/// The kernel lets a reader wait for as long as a device hangs in a reset.
+/// While one still waits no other is started.
+fn within<T: Send + 'static>(
+    limit: Duration,
+    busy: &'static AtomicBool,
+    read: impl FnOnce() -> Result<T, Why> + Send + 'static,
+) -> Result<T, Why> {
+    let started = Instant::now();
+    while busy.swap(true, Ordering::AcqRel) {
+        if started.elapsed() >= limit {
+            return Err(Why::TimedOut);
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let (send, done) = channel();
+    thread::spawn(move || {
+        let out = read();
+        busy.store(false, Ordering::Release);
+        let _ = send.send(out);
+    });
+    done.recv_timeout(limit).unwrap_or(Err(Why::TimedOut))
 }
 
 fn text(p: &Path) -> Option<String> {

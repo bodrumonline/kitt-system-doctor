@@ -7,6 +7,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use ksd_olcum::cpu_temp::Limit;
 use ksd_olcum::disks::DiskInfo;
 use ksd_olcum::dns::DnsServer;
+use ksd_olcum::faults::{self, Faults};
 use ksd_olcum::gpu::GpuInfo;
 use ksd_olcum::input::{Bus, Mouse};
 use ksd_olcum::journal::{self, Activity};
@@ -30,6 +31,23 @@ const MBIT: f64 = 125_000.0;
 
 fn on<T>(v: T) -> Reading<T> {
     Reading::new(v, "test")
+}
+
+/// Puts lines as `journalctl -o short-unix` writes them into the evidence.
+fn record(e: &mut Evidence, text: &str) {
+    e.events = Ok(journal::parse(text));
+    let mut boot = 0;
+    let lines = text.lines().filter_map(|l| {
+        let (at, rest) = l.trim().split_once(' ')?;
+        let (program, m) = rest.split_once(' ')?.1.split_once(": ")?;
+        let program = program.split('[').next()?;
+        boot += u32::from(m.starts_with("Linux version "));
+        Some(format!("b{boot} 4 {at} {program}: {m}\n"))
+    });
+    e.faults = Ok(faults::find_on(
+        &faults::from_case(&lines.collect::<String>()),
+        &faults::Host::none(),
+    ));
 }
 
 fn latency(median_ms: f64) -> Latency {
@@ -72,6 +90,7 @@ fn healthy() -> Evidence {
         programs: HashMap::new(),
         units: vec![],
         events: Ok(vec![]),
+        faults: Ok(Faults::default()),
         activity: Ok(Activity {
             records: 900,
             programs: 12,
@@ -535,7 +554,7 @@ fn mouse_stopped(from: f64, to: f64) -> Evidence {
     let mut e = healthy();
     e.symptom = Symptom::MouseLost;
     e.period = (from, to);
-    e.events = Ok(journal::parse(RECORDED));
+    record(&mut e, RECORDED);
     e.mice = Ok(vec![Mouse {
         name: "Example Wireless Receiver".into(),
         bus: Bus::Usb,
@@ -601,7 +620,7 @@ fn a_real_lockup_is_not_blamed_on_the_mouse() {
         "{} pc kernel: watchdog: BUG: soft lockup - CPU#3 stuck for 26s! [x:1]\n",
         NOW - 300.0
     );
-    e.events = Ok(journal::parse(&(RECORDED.to_string() + &extra)));
+    record(&mut e, &(RECORDED.to_string() + &extra));
     let r = diagnose(&e);
     let f = find(&r, "mouse");
     assert!(f.problem.tr.contains("Fare değil"));
@@ -634,18 +653,18 @@ fn a_freeze_that_left_no_trace_is_not_confirmed() {
 fn a_start_without_shutdown_is_reported_without_a_cause() {
     let mut e = healthy();
     let cut = "10.0 pc kernel: Linux version 7\n500.0 pc kernel: Linux version 7\n";
-    e.events = Ok(journal::parse(cut));
+    record(&mut e, cut);
     let r = diagnose(&e);
     assert_eq!(find(&r, "unclean-end").certainty, Certainty::Unknown);
     let orderly = "10.0 pc kernel: Linux version 7\n400.0 pc systemd-shutdown[1]: Syncing.\n500.0 pc kernel: Linux version 7\n";
-    e.events = Ok(journal::parse(orderly));
+    record(&mut e, orderly);
     assert!(ids(&e).is_empty());
 }
 
 #[test]
 fn recorded_wifi_drops_name_the_access_point_not_the_reason_behind() {
     let mut e = healthy();
-    e.events = Ok(journal::parse(RECORDED));
+    record(&mut e, RECORDED);
     let r = diagnose(&e);
     let f = find(&r, "wifi-drops");
     assert_eq!(f.certainty, Certainty::Proven);
@@ -684,6 +703,26 @@ fn full_processor_and_single_core_are_different_problems() {
 }
 
 #[test]
+fn work_held_back_by_its_own_limit_does_not_fill_the_processor() {
+    let mut e = healthy();
+    e.pressure = Ok(Stalls {
+        cpu: Share {
+            some: 0.53,
+            full: 0.0,
+        },
+        ..Stalls::default()
+    });
+    e.cpu.cores = vec![3.0; 16];
+    let r = diagnose(&e);
+    assert!(r.findings.iter().all(|f| f.id != "cpu-full"));
+    let said = |f: &Text| f.get(Lang::En).contains("although cores were free");
+    assert!(r.fine.iter().any(said));
+    e.cpu.cores = vec![80.0; 16];
+    let r = diagnose(&e);
+    assert_eq!(find(&r, "cpu-full").severity, Severity::Serious);
+}
+
+#[test]
 fn memory_shortage_needs_waiting_or_an_empty_reserve() {
     let mut e = healthy();
     // Swap in use alone is normal.
@@ -709,15 +748,17 @@ fn memory_shortage_needs_waiting_or_an_empty_reserve() {
 #[test]
 fn memory_kills_tell_a_limit_from_an_empty_machine() {
     let mut e = healthy();
-    e.events = Ok(journal::parse(
+    record(
+        &mut e,
         "1.0 pc kernel: Memory cgroup out of memory: Killed process 7 (php) total-vm:1kB\n",
-    ));
+    );
     let r = diagnose(&e);
     let f = find(&r, "oom-limit");
     assert_eq!(f.responsible.as_ref().unwrap().tr, "php (PID 7)");
-    e.events = Ok(journal::parse(
+    record(
+        &mut e,
         "1.0 pc kernel: Out of memory: Killed process 9 (blender) total-vm:1kB\n",
-    ));
+    );
     assert_eq!(ids(&e), ["oom"]);
 }
 
@@ -804,10 +845,11 @@ fn left_behind_needs_proof_that_no_window_is_possible() {
 #[test]
 fn hardware_records_never_name_a_broken_part() {
     let mut e = healthy();
-    e.events = Ok(journal::parse(
+    record(
+        &mut e,
         "1.0 pc kernel: mce: [Hardware Error]: Machine check events logged\n\
          2.0 pc kernel: nvme0n1: I/O error, dev nvme0n1, sector 5 op 0x0\n",
-    ));
+    );
     let r = diagnose(&e);
     assert!(!r.findings.is_empty());
     for f in &r.findings {
@@ -839,6 +881,7 @@ fn name_server_problems_are_kept_apart_from_a_slow_line() {
 fn tunnels_and_relays_are_stated_as_facts() {
     let mut e = healthy();
     e.net.tailscale = Some(Tailscale {
+        names: vec![],
         active: vec![
             TailscalePeer {
                 name: "nas".into(),
@@ -901,7 +944,7 @@ fn what_could_not_be_measured_is_listed_with_the_reason() {
 fn every_finding_has_all_parts_in_both_languages() {
     let mut loud = clogged();
     model_server(&mut loud);
-    loud.events = Ok(journal::parse(RECORDED));
+    record(&mut loud, RECORDED);
     for e in [
         loud,
         sleepy(on(true)),
@@ -1318,4 +1361,69 @@ fn a_build_is_charged_with_its_ended_compilers_and_names_who_started_it() {
     assert!(who.contains("başlatan: assistant"), "{who}");
     assert!(says(&f.evidence, "15,0 çekirdeklik"), "{:?}", f.evidence);
     assert!(says(&f.evidence, "rustc, 3 süreç, 5,7 çekirdek"));
+}
+
+const CRASH: &str = include_str!("../../ksd-olcum/src/faults/case.txt");
+
+fn crashed() -> Evidence {
+    let mut e = healthy();
+    // The first of the two crashes and the start after it.
+    let (first, _) = CRASH.split_once("# \"three\"").unwrap();
+    e.faults = Ok(faults::find_on(
+        &faults::from_case(first),
+        &faults::Host::none(),
+    ));
+    e
+}
+
+#[test]
+fn a_switch_that_never_woke_and_lost_fences_are_not_called_fine() {
+    let r = diagnose(&crashed());
+    let about = |s: &str| {
+        (r.findings.iter())
+            .find(|f| f.problem.en.contains(s))
+            .unwrap_or_else(|| panic!("{s}: {}", r.to_text(Lang::En)))
+    };
+    let p = about("did not come back from sleep: 0000:0f:00.0");
+    assert_eq!(p.severity, Severity::Serious);
+    assert!(says(&p.evidence, "Başarısız kurtarma"));
+    assert_eq!(p.certainty, Certainty::Unknown);
+    let g = about("(fence): 0000:73:00.0");
+    assert!(says(&g.evidence, "3 kez"));
+    assert!(says(&g.open, "neden-sonuç"));
+    let end = find(&r, "unclean-end");
+    assert!(says(
+        &end.evidence,
+        "Bitişten önceki 15 dakikada: PCIe aygıtı"
+    ));
+    assert!(!r.fine.iter().any(|t| t.en.contains("kernel log")));
+    // The card in the slot is not accused.
+    assert!(!r.to_text(Lang::En).contains("0000:03:00.0"));
+}
+
+#[test]
+fn small_warnings_of_every_start_are_no_findings_but_are_mentioned() {
+    let mut e = healthy();
+    record(
+        &mut e,
+        "1.0 pc kernel: Linux version 7\n\
+         2.0 pc kernel: amdgpu 0000:73:00.0: [drm] REG_WAIT timeout 1us * 100000 tries - optc31_disable_crtc line:145\n",
+    );
+    let r = diagnose(&e);
+    assert!(r.findings.is_empty(), "{}", r.to_text(Lang::En));
+    assert!(says(&r.fine, "1 küçük uyarı"));
+}
+
+#[test]
+fn unknown_errors_and_an_unreadable_log_are_not_called_fine() {
+    let mut e = healthy();
+    let log = faults::from_case("a 3 1 kernel: strange_driver 0000:09:00.0: something broke\n");
+    e.faults = Ok(faults::find_on(&log, &faults::Host::none()));
+    let r = diagnose(&e);
+    assert!(says(&r.unmeasured, "1 hata kaydını"));
+
+    e.faults = Err(Why::PermissionDenied);
+    let r = diagnose(&e);
+    assert!(says(&r.unmeasured, "Donanım ve sürücü olayları"));
+    assert!(!r.fine.iter().any(|t| t.en.contains("kernel log")));
 }

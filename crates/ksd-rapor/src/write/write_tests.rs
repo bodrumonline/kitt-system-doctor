@@ -1,0 +1,302 @@
+use std::io::Read;
+
+use flate2::read::{DeflateDecoder, ZlibDecoder};
+
+use super::*;
+use crate::doc::Kind;
+use crate::fixture;
+use crate::fixture::{doc, text as preview};
+use crate::schema_check::valid;
+use ksd_cozum::json::{Value, parse};
+
+fn full() -> Doc {
+    doc(Kind::Full, Lang::En, true)
+}
+
+fn u16_at(b: &[u8], at: usize) -> usize {
+    usize::from(u16::from_le_bytes([b[at], b[at + 1]]))
+}
+
+/// `(name, text)` of all files of an archive, with their checksums tested.
+fn unzip(b: &[u8]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while b[at..].starts_with(b"PK\x03\x04") {
+        let crc = u32::from_le_bytes(b[at + 14..at + 18].try_into().unwrap());
+        let size = u32::from_le_bytes(b[at + 18..at + 22].try_into().unwrap()) as usize;
+        let name = u16_at(b, at + 26);
+        let from = at + 30 + name + u16_at(b, at + 28);
+        let mut text = String::new();
+        DeflateDecoder::new(&b[from..from + size])
+            .read_to_string(&mut text)
+            .unwrap();
+        let mut sum = flate2::Crc::new();
+        sum.update(text.as_bytes());
+        assert_eq!(sum.sum(), crc);
+        out.push((
+            String::from_utf8_lossy(&b[at + 30..at + 30 + name]).into(),
+            text,
+        ));
+        at = from + size;
+    }
+    assert!(b[at..].starts_with(b"PK\x01\x02"));
+    out
+}
+
+#[test]
+fn columns_share_the_line() {
+    assert_eq!(widths(&[10.0, 20.0], 100.0), [10.0, 20.0]);
+    assert_eq!(widths(&[10.0, 200.0, 90.0], 100.0), [10.0, 45.0, 45.0]);
+    let w = widths(&[50.0, 60.0, 70.0], 90.0);
+    assert!((w.iter().sum::<f64>() - 90.0).abs() < 1e-9);
+}
+
+#[test]
+fn long_words_are_cut_and_nothing_is_lost() {
+    let len = |s: &str| s.chars().count() as f64;
+    let lines = wrap("a abcdefghij bc", 4.0, len);
+    assert!(lines.iter().all(|l| len(l) <= 4.0), "{lines:?}");
+    assert_eq!(lines.concat().replace(' ', ""), "aabcdefghijbc");
+    assert_eq!(wrap("", 4.0, len), [""]);
+    assert_eq!(wrap("şğü", 0.5, len), ["ş", "ğ", "ü"]);
+}
+
+#[test]
+fn json_can_be_read_and_has_all_rows() {
+    let d = full();
+    let v = parse(&String::from_utf8(write(&d, Format::Json)).unwrap()).unwrap();
+    assert_eq!(v.get("format").text(), "kitt-system-doctor-report");
+    assert_eq!(v.get("report").get("kind").text(), "full");
+    assert_eq!(v.get("sections").list().len(), d.sections.len());
+    let missing = v
+        .get("metrics")
+        .list()
+        .iter()
+        .find(|m| m.get("key").text() == "cpu.temperature");
+    assert_eq!(missing.unwrap().get("mean"), &Value::Null);
+    assert!(!missing.unwrap().get("unmeasured").text().is_empty());
+}
+
+#[test]
+fn markdown_keeps_foreign_text_as_text() {
+    let md = String::from_utf8(write(&full(), Format::Markdown)).unwrap();
+    // The record has a column sign and one of a heading in it.
+    assert!(md.contains(r"\| # x"), "{md}");
+    let rows: Vec<&str> = md.lines().filter(|l| l.starts_with('|')).collect();
+    for pair in rows.windows(2) {
+        if pair[1].starts_with("| ---") {
+            let count = |s: &str| s.replace(r"\|", "").matches('|').count();
+            assert_eq!(count(pair[0]), count(pair[1]));
+        }
+    }
+    assert!(md.starts_with("# Full system report\n"));
+}
+
+#[test]
+fn the_ai_text_begins_with_the_request() {
+    for (l, begin) in [
+        (Lang::Tr, "Bu sistem teşhis raporunu incele."),
+        (Lang::En, "Examine this system diagnosis report."),
+    ] {
+        let s = for_ai(&doc(Kind::Problems, l, true));
+        assert!(s.starts_with(begin), "{}", &s[..80]);
+        assert!(s.contains("\n\n# "));
+    }
+}
+
+#[test]
+fn text_fits_the_page() {
+    let s = preview(&full());
+    let longest = s.lines().map(|l| l.chars().count()).max().unwrap();
+    assert!(longest <= 104, "{longest}");
+    assert!(!s.contains('\t') && !s.contains('\u{1b}'));
+}
+
+#[test]
+fn sheets_hold_texts_and_never_formulas() {
+    let files = unzip(&write(&full(), Format::Xlsx));
+    let book = &files.iter().find(|f| f.0 == "xl/workbook.xml").unwrap().1;
+    for name in [
+        "Summary",
+        "Processes",
+        "Network",
+        "Hardware",
+        "Services",
+        "Error records",
+        "Raw log",
+    ] {
+        assert!(book.contains(&format!("name=\"{name}\"")), "{name}");
+    }
+    let sheets: String = (files.iter().filter(|f| f.0.contains("worksheets")))
+        .map(|f| f.1.as_str())
+        .collect();
+    assert!(!sheets.contains("<f>") && !sheets.contains("<f "));
+    // A spreadsheet shows a text cell as it is; this one even after editing.
+    assert!(sheets.contains("example[7]: =cmd|'/c calc'!A1"));
+    assert!(xlsx_text("=1+1").contains("s=\"9\" t=\"inlineStr\""));
+}
+
+#[test]
+fn a_column_has_room_for_its_numbers_as_they_are_shown() {
+    for (v, shown) in [
+        (0.0, "0"),
+        (999.0, "999"),
+        (1000.0, "1,000"),
+        (3_892_065_894.4, "3,892,065,894.40"),
+        (-12.5, "-12.50"),
+    ] {
+        assert_eq!(xlsx::digits(v), shown.len(), "{shown}");
+    }
+}
+
+fn xlsx_text(s: &str) -> String {
+    let mut d = full();
+    d.title = "x".into();
+    d.head[0].value = Cell::Text(s.into());
+    let files = unzip(&write(&d, Format::Xlsx));
+    files
+        .into_iter()
+        .find(|f| f.0.ends_with("sheet1.xml"))
+        .unwrap()
+        .1
+}
+
+#[test]
+fn sheets_survive_every_character() {
+    let xml = xlsx_text("a<b>&\"\u{1}\u{1b}[0m _x0041_ é日");
+    assert!(
+        xml.contains("a&lt;b&gt;&amp;&quot;  [0m _x005F_x0041_x005F_ é日"),
+        "{xml}"
+    );
+}
+
+#[test]
+fn the_pdf_is_whole() {
+    let b = write(&full(), Format::Pdf);
+    assert!(b.starts_with(b"%PDF-1.5"));
+    assert!(b.ends_with(b"%%EOF\n"));
+    let find = |from: usize, what: &[u8]| {
+        b[from..]
+            .windows(what.len())
+            .position(|w| w == what)
+            .map(|i| from + i)
+    };
+    // Every entry of the table points at its object.
+    let end = String::from_utf8_lossy(&b[b.len() - 60..]).into_owned();
+    let xref: usize = end
+        .split("startxref\n")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let table = String::from_utf8_lossy(&b[xref..]).into_owned();
+    let mut objects = 0;
+    for (n, line) in table
+        .lines()
+        .skip(3)
+        .take_while(|l| l.ends_with(" n "))
+        .enumerate()
+    {
+        let at: usize = line[..10].parse().unwrap();
+        assert!(b[at..].starts_with(format!("{} 0 obj\n", n + 1).as_bytes()));
+        objects += 1;
+    }
+    assert!(objects > 10);
+    // The streams can be unpacked.
+    let from = find(0, b"stream\n").unwrap() + 7;
+    let mut out = Vec::new();
+    ZlibDecoder::new(&b[from..]).read_to_end(&mut out).unwrap();
+    assert!(out.len() > 50_000);
+}
+
+#[test]
+fn a_report_without_anything_can_be_written() {
+    let mut d = full();
+    d.sections.clear();
+    d.head.clear();
+    d.metrics.clear();
+    for f in Format::ALL {
+        assert!(!write(&d, f).is_empty());
+    }
+}
+
+#[test]
+fn very_long_cells_do_not_break_the_pages() {
+    let mut d = full();
+    for s in &mut d.sections {
+        for b in &mut s.blocks {
+            if let crate::doc::Block::Table(t) = b {
+                for c in t.rows.iter_mut().flatten() {
+                    *c = Cell::Text("word ".repeat(3000));
+                }
+            }
+        }
+    }
+    assert!(write(&d, Format::Pdf).len() > 1000);
+}
+
+#[test]
+fn the_preview_shows_what_the_file_holds() {
+    let d = full();
+    let has = |all: bool, s: &str| {
+        (lines(&d, all).iter()).any(|l| {
+            l.text.contains(s) || l.label.contains(s) || l.cells.iter().any(|c| c.text.contains(s))
+        })
+    };
+    assert!(has(false, "Disk sda is slow") && has(false, "Full system report"));
+    // The command lines are only in spreadsheets and data files.
+    assert!(has(true, "--password") && !has(false, "--password"));
+    let all = lines(&d, true);
+    for l in all.iter().filter(|l| !l.cells.is_empty()) {
+        let sum: f32 = l.cells.iter().map(|c| c.share).sum();
+        assert!((sum - 1.0).abs() < 0.001);
+    }
+}
+
+#[test]
+fn a_report_fits_its_schema_and_names_its_targets() {
+    let schema = parse(ksd_cozum::schema::REPORT).unwrap();
+    for kind in [
+        Kind::Full,
+        Kind::Network,
+        Kind::Errors,
+        Kind::Crash,
+        Kind::Single(0),
+    ] {
+        for anonymous in [true, false] {
+            let doc = fixture::doc(kind, Lang::Tr, anonymous);
+            let json = String::from_utf8(write(&doc, Format::Report)).unwrap();
+            let v = parse(&json).unwrap();
+            assert!(valid(&schema, &schema, &v), "{kind:?}");
+            assert_eq!(
+                json.contains("Notes of alice"),
+                kind == Kind::Full && !anonymous
+            );
+            assert!(!json.contains("invented"), "the secret stays here");
+        }
+    }
+}
+
+#[test]
+fn the_request_for_a_plan_has_all_an_assistant_needs() {
+    for lang in [Lang::Tr, Lang::En] {
+        let doc = fixture::doc(Kind::Full, lang, true);
+        let text = for_repair(&doc).unwrap();
+        for s in &ksd_cozum::catalog::CATALOG {
+            assert!(text.contains(s.id), "{}", s.id);
+        }
+        let t = &doc.targets[0];
+        assert!(text.contains(&t.id) && text.contains(&doc.origin.as_ref().unwrap().computer));
+        assert!(text.contains("\"$schema\""));
+        assert!(!text.contains("alice"));
+    }
+    let nothing = Doc {
+        targets: vec![],
+        origin: None,
+        ..fixture::doc(Kind::Full, Lang::En, true)
+    };
+    assert_eq!(for_repair(&nothing), None);
+}

@@ -1,0 +1,12 @@
+[package]
+name = "ksd-kutu"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KITT System Doctor: the black box, a small recorder the user can switch on"
+
+[dependencies]
+ksd-olcum = { path = "../ksd-olcum" }
+libc.workspace = true

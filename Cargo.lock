@@ -2274,31 +2274,65 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "ksd-arayuz"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 dependencies = [
  "anyhow",
  "image",
+ "ksd-cozum",
+ "ksd-cozum-linux",
  "ksd-eylem",
+ "ksd-kutu",
  "ksd-olcum",
+ "ksd-rapor",
  "ksd-teshis",
  "libc",
  "resvg",
  "slint",
  "slint-build",
+ "wayland-client",
 ]
 
 [[package]]
 name = "ksd-cli"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 dependencies = [
+ "ksd-cozum",
+ "ksd-cozum-linux",
+ "ksd-eylem",
+ "ksd-kutu",
  "ksd-olcum",
+ "ksd-rapor",
+ "ksd-teshis",
+ "libc",
+]
+
+[[package]]
+name = "ksd-cozum"
+version = "0.7.0-beta.1"
+
+[[package]]
+name = "ksd-cozum-linux"
+version = "0.7.0-beta.1"
+dependencies = [
+ "ksd-cozum",
+ "ksd-eylem",
+ "ksd-olcum",
+ "ksd-rapor",
  "ksd-teshis",
  "libc",
 ]
 
 [[package]]
 name = "ksd-eylem"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
+dependencies = [
+ "ksd-olcum",
+ "libc",
+]
+
+[[package]]
+name = "ksd-kutu"
+version = "0.7.0-beta.1"
 dependencies = [
  "ksd-olcum",
  "libc",
@@ -2306,7 +2340,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-olcum"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 dependencies = [
  "libc",
  "nvml-wrapper",
@@ -2314,8 +2348,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ksd-rapor"
+version = "0.7.0-beta.1"
+dependencies = [
+ "flate2",
+ "ksd-cozum",
+ "ksd-olcum",
+ "ksd-teshis",
+]
+
+[[package]]
 name = "ksd-teshis"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 dependencies = [
  "ksd-olcum",
 ]
@@ -4036,6 +4080,7 @@ checksum = "d46bc502cc6b113bfd1a7e9a0876532a9454ff4ee905afe09784eaa2ec3f3f33"
 dependencies = [
  "const-field-offset",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

@@ -21,6 +21,8 @@ impl Link {
 /// A card behind a switch of its own shows a full link while its slot does not.
 ///
 /// Idle links slow down to save power, so a slow one is no fault by itself.
+///
+/// `None` while a part of the way sleeps: the kernel would wake it to answer.
 pub fn link(device: &Path) -> Option<(Link, Link)> {
     let mut dir = fs::canonicalize(device).ok()?;
     let (mut now, mut best): (Option<Link>, Option<Link>) = (None, None);
@@ -31,6 +33,9 @@ pub fn link(device: &Path) -> Option<(Link, Link)> {
     };
     // Devices sit below their bridges; the root itself has no such files.
     while dir.starts_with("/sys/devices") || cfg!(test) {
+        if asleep(&dir) {
+            return None;
+        }
         now = narrower(now, one(&dir, "current"));
         best = narrower(best, one(&dir, "max"));
         match dir.parent() {
@@ -39,6 +44,12 @@ pub fn link(device: &Path) -> Option<(Link, Link)> {
         }
     }
     now.zip(best)
+}
+
+/// The kernel tells this from memory, the device is not asked.
+pub fn asleep(dir: &Path) -> bool {
+    let status = fs::read_to_string(dir.join("power/runtime_status"));
+    status.is_ok_and(|s| ["suspended", "suspending", "resuming"].contains(&s.trim()))
 }
 
 fn one(dir: &Path, which: &str) -> Option<Link> {

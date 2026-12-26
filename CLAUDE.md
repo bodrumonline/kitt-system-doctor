@@ -24,6 +24,16 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   - `crates/ksd-teshis` — diagnosis. `observe.rs` gathers an `Evidence`,
     `rules/*.rs` turn it into findings without touching the system, so every
     rule can be tested with invented evidence. Depends only on `ksd-olcum`.
+  - `crates/ksd-rapor` — reports. `gather.rs` collects a `Raw`, `build/` turns it
+    into a `Doc`, `write/` writes that as Markdown, text, JSON, XLSX or PDF.
+    `compare.rs` works on two saved JSON reports. Used by window and `ksd-cli`.
+  - `crates/ksd-cozum` — repair plans, platform neutral: the three open formats,
+    the catalog of actions, the engine and the schemas. Knows no operating system.
+  - `crates/ksd-cozum-linux` — carries the plans out on Linux through `ksd-eylem`
+    (`machine.rs`), notes former settings (`diary.rs`) and undoes them.
+  - `crates/ksd-kutu` — the black box: the only thing that runs without the window,
+    and only after the user started it (`ksd-cli black-box`, user unit
+    `packaging/systemd/ksd-black-box.service`). `ksd-olcum::tape` is its file.
 - `docs/en` and `docs/tr` hold the user documents; change both in the same
   commit. The other documents in `docs/` are Turkish. No private service names,
   addresses, serial numbers or host names in them or in test data.
@@ -48,7 +58,7 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   ended meanwhile are charged to their unit, but are in no list.
 - A process is `ProcId` (PID + start time). Signal it through
   `ksd_eylem::process::signal`, never by bare PID.
-- No daemon, no telemetry, no outside requests. `latency::ping`, name lookups,
+- No daemon but the black box, no telemetry, no outside requests. `latency::ping`, name lookups,
   the route trace and the speed test run only on demand. A speed test counts
   only transfers curl itself reports as good.
 - The start page scans processes and connections every 15 s (`OVERVIEW_LIST`),
@@ -105,9 +115,81 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   prints the result for this computer; never copy that into tests or documents.
 - `State::Ongoing` needs a check at this moment or a spread of records up to
   now. An old record alone never does.
+- Faults of devices, drivers and the kernel have one model,
+  `ksd-olcum::faults`: `line.rs` reads one message, `mod.rs` groups them by
+  start, class and device, `ksd-teshis::faults` has the words. Every page and
+  report uses it. A new rule needs its real message in `line_tests.rs` and must
+  leave `healthy.txt` silent.
+- A PCI address means something only within its own start; `Match` says where
+  the device is known from. Never say "no errors" while `Faults::unsorted` or an
+  unreadable log is left unmentioned.
 - `minor` keeps one-time units and harmless warnings behind real errors. Units
   that ran out of memory or crashed, mounts and targets are never minor.
 - Things at the same time are named together, not as cause and effect.
+
+### Rules for crash analysis (`ksd-teshis::crash`)
+
+- Sessions are kept apart by boot ID, ordered by the kernel's running time
+  (`up`), never by the wall clock alone. What the restart wrote belongs to the
+  next session.
+- No record of a shutdown means "unexpected end", not "crash"; only a record of
+  the kernel or a dump makes it `Ended::Crashed`.
+- A suspect is a candidate with reasons *and* doubts. `Certainty::Proven` needs a
+  record of the crash itself. Count an event in orderly sessions as well before
+  calling it shared by crashes.
+- An analysis without a crash is grey, not green.
+- `ksd-olcum::setup` reads the setup, `ksd-teshis::setup` compares. What only the
+  user told is never shown as measured, several changes within a day are never told
+  apart, and a quiet time is never called a solution. A counter is shown as a number
+  and as an increase, never the one for the other.
+- `ksd-rapor::history` holds saved setups and reported changes; only a button
+  writes it, and a damaged file is not written over.
+
+### Rules for the black box (`ksd-kutu`, `ksd_olcum::tape`)
+
+- Off by default, never enabled by the package, no root, no network, no copy of what
+  the log already keeps but messages of the kernel, which a crash can cut off.
+- Every source has a thread and two seconds; one that hangs costs only its own values.
+- Budget: under 0.2 % of one core, 15 MB of memory, one file of fixed size per run and
+  50 MB in all. Measure writes in `/proc/PID/io` after each change of the format:
+  large pages of the cache can turn 1 KB into 256 KB.
+- A line has its own checksum, so a torn write costs one measurement. A new field needs
+  a new number in the first line of the file; old files must stay readable.
+- `crash::recording` states what was measured. It never names a cause, and a missing
+  recording is said, never taken for a quiet end.
+
+### Rules for reports (`ksd-rapor`)
+
+- Every text reaches a file, the preview or the clipboard only through
+  `privacy::Scrub`. Secrets are removed even with anonymisation switched off. A
+  new field needs a test with invented private data in `privacy_tests.rs`.
+- Present, repeating and past problems stay apart (`doc::When`), and so do
+  proven, likely and candidate.
+- No averages of single readings; `compare.rs` gives no difference between
+  measurements of another method or length.
+- Section, table and column ids are the interface of the JSON format. Do not
+  rename them without raising `format_version`.
+- A report starts no speed test, nothing that needs an administrator and no
+  packet unless the user ticked the delay measurement.
+- Cells of a spreadsheet are strings or numbers, never formulas.
+
+### Rules for repair plans (`ksd-cozum`, `ksd-cozum-linux`)
+
+- A plan is hostile input. An action is one entry of `catalog::CATALOG` with
+  bounded parameters; never add one that takes a command, a path or free text.
+- What the plan says about risk, target name or benefit is shown, never used.
+  Risk, effects and command come from `Machine::preview`.
+- Targets are looked up again by their mark before every step (`Real`), and a
+  step whose `Preview::state` changed since the approval is not run.
+- The former setting is on the disk before anything changes; without the note
+  there is no change. `undo.rs` accepts only notes this program could have
+  written and only undoes what still stands as it left it.
+- `pci.runtime_pm` writes one device's `power/control` and nothing else. BIOS,
+  memory speed, firmware, drivers and system-wide power management are off limits.
+- `ksd-cli plan` only checks. Applying is left to the window and `ui::confirm`.
+- Changing the catalog or a limit changes the schema: run
+  `KSD_WRITE_SCHEMA=1 cargo test -p ksd-cozum` and update `FILE-FORMATS.md` and
+  `DOSYA-BICIMLERI.md`. Nothing may be renamed without raising `FORMAT`.
 
 ### Text
 

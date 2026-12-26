@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use ksd_olcum::faults::{self, Faults};
 use ksd_olcum::reading::Why;
 use ksd_olcum::schedule::local_time;
 use ksd_olcum::service_detail::Record;
@@ -68,7 +69,13 @@ fn load(period: Duration) -> Data {
     let now = journal::now();
     match records::read(now - period.as_secs_f64()) {
         Ok(log) => Data {
-            incidents: incidents::find(&log, &services::list(), &records::present(), now),
+            incidents: incidents::find(
+                &log,
+                &faults::find(&log),
+                &services::list(),
+                &records::present(),
+                now,
+            ),
             log: None,
             kernel: log.kernel,
         },
@@ -78,6 +85,7 @@ fn load(period: Duration) -> Data {
                     kernel: Some(why),
                     ..records::Log::default()
                 },
+                &Faults::default(),
                 &services::list(),
                 &records::Present::default(),
                 now,

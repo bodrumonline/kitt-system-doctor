@@ -1,0 +1,373 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Check, Scroll, SearchBox, SmallButton, Toggle } from "widgets.slint";
+import { MainButton } from "ask.slint";
+import { PageHeader } from "parts.slint";
+import { EffectRow, RepairStep, RepairEntry, StatLine, UserRow } from "structs.slint";
+
+component Dim inherits Text {
+    color: Theme.text-dim;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+// Word on a coloured frame: risk, state, administrator.
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.text-dim;
+    height: 20px;
+    width: label.preferred-width + 14px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.tint;
+    label := Text { text: root.text; color: root.tint; font-size: 11px; font-weight: 700; x: 7px; height: 100%; vertical-alignment: center; }
+}
+
+component Line inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> text;
+    in property <color> tint: Theme.text;
+    spacing: 10px;
+    Text { width: 130px; text: root.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+    Text { horizontal-stretch: 1; min-width: 0px; text: root.text; color: root.tint; font-size: 12px; wrap: word-wrap; }
+}
+
+component Dots inherits VerticalLayout {
+    in property <[EffectRow]> rows;
+    spacing: 4px;
+    for e in root.rows: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            padding-top: 5px;
+            alignment: start;
+            Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: e.level == 2 ? Theme.err : (e.level == 1 ? Theme.warn : Theme.accent); }
+        }
+        Text { text: e.text; color: Theme.text; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+    }
+}
+
+component Command inherits Rectangle {
+    in property <string> text;
+    background: Theme.panel-bg;
+    border-radius: 6px;
+    VerticalLayout {
+        padding: 6px;
+        Text { text: root.text; color: Theme.text; font-size: 11px; wrap: char-wrap; }
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+component StepCard inherits Card {
+    in property <RepairStep> data;
+    // The user can still choose.
+    in property <bool> open;
+    callback take();
+    callback refuse();
+    callback undo();
+    property <color> risk-tint: data.risk-level == 3 ? Theme.err : (data.risk-level == 2 ? Theme.warn : Theme.ok);
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Heading { text: data.number + ". " + data.title; font-size: 14px; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; }
+            if data.blocked == "": VerticalLayout { alignment: center; Badge { text: (Lang.tr ? "Risk: " : "Risk: ") + data.risk; tint: root.risk-tint; } }
+            if data.admin: VerticalLayout { alignment: center; Badge { text: Lang.tr ? "Yönetici yetkisi" : "Administrator"; tint: Theme.warn; } }
+            if data.state != 0: VerticalLayout {
+                alignment: center;
+                Badge {
+                    text: data.state == 1 ? (Lang.tr ? "Başarılı" : "Succeeded")
+                        : (data.state == 2 ? (Lang.tr ? "Başarısız" : "Failed")
+                        : (data.state == 3 ? (Lang.tr ? "Atlandı" : "Skipped")
+                        : (data.state == 4 ? (Lang.tr ? "Reddedildi" : "Rejected") : (Lang.tr ? "Sürüyor…" : "Running…"))));
+                    tint: data.state == 1 ? Theme.ok : (data.state == 2 ? Theme.err : (data.state == 5 ? Theme.accent : Theme.text-dim));
+                }
+            }
+        }
+        if data.target != "": Line { label: Lang.tr ? "Hedef" : "Target"; text: data.target; }
+        Line { label: Lang.tr ? "Amaç" : "Purpose"; text: data.purpose; }
+        Line { label: Lang.tr ? "Beklenen fayda" : "Expected benefit"; text: data.benefit; }
+        if data.said != "": Line { label: Lang.tr ? "Planın belirttiği yan etki" : "Side effects named by the plan"; text: data.said; }
+        if data.after != "": Line { label: Lang.tr ? "Bağlı olduğu adım" : "Depends on step"; text: data.after; }
+        if data.blocked != "": Line { label: Lang.tr ? "Uygulanamaz" : "Cannot be used"; text: data.blocked; tint: Theme.err; }
+        if data.change != "": Line { label: Lang.tr ? "Değişiklik" : "Change"; text: data.change; }
+        if data.undo != "": Line { label: Lang.tr ? "Geri alma" : "Undoing"; text: data.undo; tint: data.undo-level == 1 ? Theme.warn : Theme.text; }
+        if data.effects.length > 0: Dots { rows: data.effects; }
+        if data.command != "": Command { text: data.command; }
+        if data.outcome.length > 0: Rectangle { height: 1px; background: Theme.divider; }
+        if data.outcome.length > 0: Dots { rows: data.outcome; }
+        if root.open && data.blocked == "": HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Toggle { text: Lang.tr ? "Seç" : "Select"; checked: data.choice == 1; toggled => { root.take(); } }
+            Toggle { text: Lang.tr ? "Reddet" : "Reject"; checked: data.choice == 2; toggled => { root.refuse(); } }
+        }
+        if data.can-undo: HorizontalLayout {
+            alignment: start;
+            SmallButton { text: Lang.tr ? "Geri al" : "Undo"; clicked => { root.undo(); } }
+        }
+        if data.undone: Dim { text: Lang.tr ? "Geri alındı." : "Undone."; }
+    }
+}
+
+export component Repair inherits VerticalLayout {
+    in property <bool> history;
+    // 0 nothing, 1 checking, 2 not a plan, 3 checked, 4 running, 5 finished.
+    in property <int> phase;
+    in property <float> progress;
+    in property <string> status;
+    // 0 nothing special, 1 done, 2 failed.
+    in property <int> status-level;
+    in property <bool> has-saved;
+    in property <[string]> faults;
+    in property <[string]> found;
+    in property <string> title;
+    in property <string> summary;
+    in property <[StatLine]> facts;
+    in property <[EffectRow]> notices;
+    in property <[RepairStep]> steps;
+    in property <int> taken;
+    in property <int> undo-count;
+    in property <string> counts;
+    in property <string> caution;
+    in property <[UserRow]> values;
+    in property <[EffectRow]> problems;
+    in property <bool> anonymous;
+    in property <[RepairEntry]> entries;
+    // A file is held over the window.
+    in property <bool> dragged;
+    in-out property <string> path;
+    in-out property <string> folder;
+    callback show-history(bool);
+    callback open-path();
+    callback open-found(int);
+    callback paste();
+    callback reload();
+    callback cancel();
+    callback close();
+    callback take(int);
+    callback refuse(int);
+    callback take-all();
+    callback apply();
+    callback stop();
+    callback again();
+    callback undo(int);
+    callback undo-all();
+    callback undo-earlier(int, int);
+    callback toggle-anonymous();
+    callback save();
+    callback open-folder();
+    callback ask-ai();
+
+    spacing: 6px;
+    PageHeader {
+        title: Lang.tr ? "Çözüm Merkezi" : "Repair Center";
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                Toggle { text: Lang.tr ? "Çözüm planı" : "Repair plan"; checked: !root.history; toggled => { root.show-history(false); } }
+                Toggle { text: Lang.tr ? "Yapılan değişiklikler" : "Changes made"; checked: root.history; toggled => { root.show-history(true); } }
+            }
+        }
+    }
+    Rectangle {
+        height: 38px;
+        HorizontalLayout {
+            padding-bottom: 6px;
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1; min-width: 0px;
+                text: root.status != "" ? root.status : (Lang.tr ? "Bir planı yüklemek hiçbir işlemi başlatmaz; her adımı siz seçer ve onaylarsınız." : "Loading a plan starts nothing; you choose and approve every step.");
+                wrap: word-wrap; overflow: elide; font-size: 12px; vertical-alignment: center;
+                color: root.status-level == 2 ? Theme.err : (root.status-level == 1 ? Theme.ok : Theme.text-dim);
+            }
+            if root.has-saved: VerticalLayout {
+                alignment: center;
+                SmallButton { text: Lang.tr ? "Klasörü aç" : "Open folder"; clicked => { root.open-folder(); } }
+            }
+            if root.phase == 1: VerticalLayout {
+                alignment: center;
+                SmallButton { text: Lang.tr ? "İptal" : "Cancel"; clicked => { root.cancel(); } }
+            }
+            if root.phase == 4: VerticalLayout {
+                alignment: center;
+                SmallButton { text: Lang.tr ? "Durdur" : "Stop"; clicked => { root.stop(); } }
+            }
+        }
+        if root.phase == 1: Rectangle {
+            y: parent.height - self.height; height: 4px; border-radius: 2px; background: Theme.active-bg;
+            Rectangle { x: 0; height: 100%; width: parent.width * clamp(root.progress, 0, 1); border-radius: 2px; background: Theme.accent; }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        Scroll {
+            width: 100%;
+            height: 100%;
+            VerticalLayout {
+                alignment: start;
+                spacing: 10px;
+                padding-right: 12px;
+                padding-bottom: 12px;
+
+                // --- Loading ---
+                if !root.history && (root.phase == 0 || root.phase == 2): Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Heading { text: Lang.tr ? "Çözüm planı yükle" : "Load a repair plan"; font-size: 15px; }
+                        Dim { text: Lang.tr ? "Bir .ksdrepair dosyasını bu pencereye sürükleyip bırakın, yolunu yazın ya da yapay zekânın verdiği planı kopyalayıp panodan yapıştırın." : "Drag a .ksdrepair file onto this window, type its path, or copy the plan an assistant gave you and paste it from the clipboard."; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                horizontal-stretch: 1; min-width: 60px; height: 28px;
+                                SearchBox { x: 0; width: parent.width; placeholder: Lang.tr ? "Dosya yolu" : "Path of the file"; text <=> root.path; }
+                            }
+                            MainButton { text: Lang.tr ? "Yükle" : "Load"; enabled: root.path != ""; clicked => { root.open-path(); } }
+                            SmallButton { height: 28px; text: Lang.tr ? "Panodan yapıştır" : "Paste from clipboard"; clicked => { root.paste(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Dim { horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; text: root.found.length == 0 ? (Lang.tr ? "Belgeler ve İndirilenler klasörlerinde .ksdrepair dosyası yok." : "There is no .ksdrepair file in the documents and downloads folders.") : (Lang.tr ? "Belgeler ve İndirilenler klasörlerindeki planlar:" : "Plans in the documents and downloads folders:"); }
+                            SmallButton { text: "⟳"; clicked => { root.reload(); } }
+                        }
+                        for name[i] in root.found: HorizontalLayout {
+                            spacing: 6px;
+                            Text { horizontal-stretch: 1; min-width: 0px; text: name; color: Theme.text; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                            SmallButton { height: 24px; text: Lang.tr ? "Yükle" : "Load"; clicked => { root.open-found(i); } }
+                        }
+                    }
+                }
+                if !root.history && root.phase == 2: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        Heading { text: Lang.tr ? "Bu dosya geçerli bir çözüm planı değil" : "This file is not a valid repair plan"; font-size: 15px; color: Theme.err; }
+                        Dim { text: Lang.tr ? "Planın tamamı reddedildi; hiçbir bölümü kullanılmaz. Aşağıdaki listeyi yapay zekâya verip düzeltmesini isteyebilirsiniz." : "The whole plan was refused; no part of it is used. You can give the list below to the assistant and ask for a corrected plan."; }
+                        for f in root.faults: Text { text: "• " + f; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+                if !root.history && root.phase == 0: Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 8px;
+                        Heading { text: Lang.tr ? "Plan nasıl hazırlanır?" : "How is a plan made?"; font-size: 15px; }
+                        Dim { text: Lang.tr ? "Raporlar sayfasında rapor oluşturup \"Yapay Zekâdan Çözüm İste\" düğmesiyle hazır talebi alın. Talebi istediğiniz yapay zekâya siz verirsiniz; program hiçbir yere veri göndermez." : "Generate a report on the Reports page and use \"Ask AI for a Solution\" to get a ready request. You give it to the assistant of your choice yourself; the program sends nothing anywhere."; }
+                        HorizontalLayout {
+                            alignment: start;
+                            SmallButton { height: 28px; text: Lang.tr ? "Raporlar sayfasına git" : "Go to the Reports page"; clicked => { root.ask-ai(); } }
+                        }
+                    }
+                }
+
+                // --- The result ---
+                if !root.history && root.phase == 5: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Heading { text: (Lang.tr ? "Sonuç: " : "Result: ") + root.counts; font-size: 15px; }
+                        Dim { text: root.caution; }
+                        Dots { rows: root.problems; }
+                        if root.values.length > 0: VerticalLayout {
+                            spacing: 3px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Dim { horizontal-stretch: 1; min-width: 0px; text: Lang.tr ? "Ölçüm (ortalama)" : "Measurement (average)"; }
+                                Dim { width: 130px; text: Lang.tr ? "Önce" : "Before"; horizontal-alignment: right; }
+                                Dim { width: 130px; text: Lang.tr ? "Sonra" : "After"; horizontal-alignment: right; }
+                            }
+                            for v in root.values: HorizontalLayout {
+                                spacing: 10px;
+                                Text { horizontal-stretch: 1; min-width: 0px; text: v.name; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                                Text { width: 130px; text: v.first; color: Theme.text; font-size: 12px; horizontal-alignment: right; }
+                                Text { width: 130px; text: v.second; color: Theme.text; font-size: 12px; horizontal-alignment: right; }
+                            }
+                        }
+                        Check { text: Lang.tr ? "Sonuç dosyasında kişisel bilgileri anonimleştir" : "Make personal data anonymous in the result file"; checked: root.anonymous; toggled => { root.toggle-anonymous(); } }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                horizontal-stretch: 1; min-width: 60px; height: 28px;
+                                SearchBox { x: 0; width: parent.width; placeholder: Lang.tr ? "Klasör" : "Folder"; text <=> root.folder; }
+                            }
+                            MainButton { text: Lang.tr ? "Sonucu kaydet" : "Save the result"; clicked => { root.save(); } }
+                            if root.undo-count > 0: SmallButton { height: 28px; text: (Lang.tr ? "Tümünü geri al" : "Undo all") + " (" + root.undo-count + ")"; clicked => { root.undo-all(); } }
+                        }
+                    }
+                }
+
+                // --- The plan ---
+                if !root.history && root.phase >= 3: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        Heading { text: root.title; font-size: 16px; }
+                        Text { text: root.summary; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                        for f in root.facts: Line { label: f.label; text: f.value; }
+                        if root.notices.length > 0: Dots { rows: root.notices; }
+                    }
+                }
+                if !root.history && root.phase >= 3: Dim { text: Lang.tr ? "Amaç, beklenen fayda ve yan etki planın kendi anlatımıdır. Hedefi, riski, değişikliği, komutu ve geri almayı program bu bilgisayara bakarak kendisi belirledi." : "Purpose, benefit and side effects are what the plan says. The target, risk, change, command and undoing were worked out by the program itself from this computer."; }
+                if !root.history && root.phase >= 3: VerticalLayout {
+                    spacing: 10px;
+                    for s[i] in root.steps: StepCard {
+                        data: s;
+                        open: root.phase == 3;
+                        take => { root.take(i); }
+                        refuse => { root.refuse(i); }
+                        undo => { root.undo(i); }
+                    }
+                }
+
+                // --- Earlier changes ---
+                if root.history: Dim { text: Lang.tr ? "Çözüm planlarıyla yapılan değişiklikler ve önceki ayarlar yalnızca bu bilgisayarda saklanır. Süreli değişiklikler bilgisayar yeniden başlayınca kendiliğinden kalkar." : "Changes made by repair plans and the former settings are kept on this computer only. Temporary changes go away by themselves when the computer restarts."; }
+                if root.history && root.entries.length == 0: Dim { text: Lang.tr ? "Kayıtlı değişiklik yok." : "No changes are recorded."; }
+                if root.history: VerticalLayout {
+                    spacing: 10px;
+                    for e[i] in root.entries: Card {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            Heading { text: e.at + " · " + e.title; }
+                            for n[j] in e.notes: HorizontalLayout {
+                                spacing: 8px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    Text { text: n.text; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+                                    Dim { text: n.command; font-size: 11px; wrap: char-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    if n.undone: Dim { text: Lang.tr ? "Geri alındı" : "Undone"; }
+                                    if !n.undone: SmallButton { text: Lang.tr ? "Geri al" : "Undo"; clicked => { root.undo-earlier(i, j); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.dragged: Rectangle {
+            background: Theme.selection-bg;
+            border-radius: 8px;
+            border-width: 2px;
+            border-color: Theme.accent;
+            Text { text: Lang.tr ? "Çözüm planını yüklemek için bırakın" : "Drop to load the repair plan"; color: Theme.accent; font-size: 18px; font-weight: 700; }
+        }
+    }
+    if !root.history && root.phase >= 3: HorizontalLayout {
+        spacing: 6px;
+        if root.phase == 3: MainButton { text: (Lang.tr ? "Seçilenleri uygula" : "Apply the selected") + " (" + root.taken + ")"; enabled: root.taken > 0; clicked => { root.apply(); } }
+        if root.phase == 3: SmallButton { height: 28px; text: Lang.tr ? "Kalanların hepsini seç" : "Select all others"; clicked => { root.take-all(); } }
+        if root.phase != 4: SmallButton { height: 28px; text: Lang.tr ? "Yeniden denetle" : "Check again"; clicked => { root.again(); } }
+        Rectangle { horizontal-stretch: 1; }
+        if root.phase != 4: SmallButton { height: 28px; text: Lang.tr ? "Planı kapat" : "Close the plan"; clicked => { root.close(); } }
+    }
+}

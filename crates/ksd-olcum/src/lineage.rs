@@ -71,8 +71,14 @@ pub fn ancestors(procs: &[ProcInfo], pid: u32) -> Vec<&ProcInfo> {
 /// The systemd unit a process runs in, and whether it belongs to the user's
 /// own service manager.
 pub fn unit_of(pid: u32) -> Option<(String, bool)> {
+    unit_in(&cgroup_of(pid)?)
+}
+
+/// Where the kernel keeps account of a process.
+pub fn cgroup_of(pid: u32) -> Option<String> {
     let text = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
-    unit_in(text.lines().next()?)
+    let line = text.lines().next()?;
+    Some(line[line.find('/')?..].to_string())
 }
 
 fn unit_in(line: &str) -> Option<(String, bool)> {

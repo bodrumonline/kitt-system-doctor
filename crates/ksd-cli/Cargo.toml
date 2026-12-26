@@ -9,5 +9,10 @@ description = "KITT System Doctor: measurements on the command line"
 
 [dependencies]
 libc.workspace = true
+ksd-cozum = { path = "../ksd-cozum" }
+ksd-cozum-linux = { path = "../ksd-cozum-linux" }
+ksd-eylem = { path = "../ksd-eylem" }
+ksd-kutu = { path = "../ksd-kutu" }
 ksd-olcum = { path = "../ksd-olcum" }
+ksd-rapor = { path = "../ksd-rapor" }
 ksd-teshis = { path = "../ksd-teshis" }

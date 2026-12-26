@@ -167,6 +167,72 @@ impl DiskCollector {
     }
 }
 
+/// What passed through one disk between two looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Traffic {
+    /// Share of the time with a request on its way, 0..1.
+    pub busy: f64,
+    /// Mean milliseconds of a request; `None` without one.
+    pub wait_ms: Option<f64>,
+    /// Bytes per second.
+    pub read: f64,
+    pub written: f64,
+}
+
+/// Only the counters of the kernel: asks no disk for anything, so none is woken
+/// and a disk that hangs cannot hold it up.
+pub struct Meter {
+    pub names: Vec<String>,
+    before: HashMap<String, Counters>,
+}
+
+impl Meter {
+    /// Real disks, neither parts of them nor what is built from them.
+    pub fn find() -> Self {
+        let entries = fs::read_dir("/sys/block").into_iter().flatten().flatten();
+        let real = entries.filter(|e| {
+            let sectors = fs::read_to_string(e.path().join("size")).unwrap_or_default();
+            e.path().join("device").exists() && sectors.trim().parse::<u64>().unwrap_or(0) > 0
+        });
+        let mut names: Vec<String> = real
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| !n.starts_with("sr"))
+            .collect();
+        names.sort();
+        Self {
+            names,
+            before: HashMap::new(),
+        }
+    }
+
+    /// For each name what passed since the last call, `secs` ago.
+    pub fn read(&mut self, secs: f64) -> Vec<Result<Traffic, Why>> {
+        let now = match fs::read_to_string("/proc/diskstats") {
+            Ok(s) => parse_diskstats(&s),
+            Err(e) => return vec![Err(Why::from(&e)); self.names.len()],
+        };
+        let one = |n: &String| match (now.get(n), self.before.get(n)) {
+            (None, _) => Err(Why::NotReported),
+            (Some(new), Some(old)) if secs > 0.0 => Ok(traffic(new, old, secs)),
+            _ => Err(Why::NoBaseline),
+        };
+        let out = self.names.iter().map(one).collect();
+        self.before = now;
+        out
+    }
+}
+
+fn traffic(new: &Counters, old: &Counters, secs: f64) -> Traffic {
+    let since = |f: fn(&Counters) -> u64| f(new).saturating_sub(f(old)) as f64;
+    let requests = since(|c| c.reads + c.writes);
+    Traffic {
+        busy: (since(|c| c.busy_ms) / 1000.0 / secs).min(1.0),
+        wait_ms: (requests > 0.0).then(|| since(|c| c.read_ms + c.write_ms) / requests),
+        read: since(|c| c.read) / secs,
+        written: since(|c| c.written) / secs,
+    }
+}
+
 /// Counters since boot, by kernel device name.
 fn parse_diskstats(text: &str) -> HashMap<String, Counters> {
     text.lines()
@@ -462,6 +528,33 @@ fn temperature(disk: &str) -> Reading<f32> {
             text.trim().parse::<f32>().ok()
         });
     Reading::from_option(sensor.map(|t| t / 1000.0), "hwmon")
+}
+
+/// Disks whose scheduler looks at the priority of a request. With others, or
+/// none, changing it would have no effect.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Priorities {
+    /// Every level counts.
+    pub all: Vec<String>,
+    /// Only the class counts, so of the lower ones just "idle" does something.
+    pub classes: Vec<String>,
+}
+
+pub fn priorities() -> Priorities {
+    let mut out = Priorities::default();
+    let disks = fs::read_dir("/sys/block").into_iter().flatten().flatten();
+    for d in disks {
+        let s = fs::read_to_string(d.path().join("queue/scheduler")).unwrap_or_default();
+        let name = d.file_name().to_string_lossy().into_owned();
+        if s.contains("[bfq]") {
+            out.all.push(name);
+        } else if s.contains("[mq-deadline]") {
+            out.classes.push(name);
+        }
+    }
+    out.all.sort();
+    out.classes.sort();
+    out
 }
 
 #[cfg(test)]

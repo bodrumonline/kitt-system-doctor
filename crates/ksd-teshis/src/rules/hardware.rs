@@ -1,13 +1,18 @@
 //! What the kernel recorded about devices. A record proves the event, never
 //! the broken part.
 
+use ksd_olcum::faults::{Class, Fault, Faults, Level};
 use ksd_olcum::journal::{Event, Kind};
 use ksd_olcum::schedule::local_time;
 
 use super::unmeasured;
 use crate::evidence::Evidence;
+use crate::faults as texts;
 use crate::finding::{Certainty, Finding, Report, Severity};
-use crate::text::{Text, text};
+use crate::text::{Lang, Text, text};
+
+/// How long before an unexpected end its last faults are named.
+const BEFORE_END: f64 = 900.0;
 
 pub fn check(e: &Evidence, r: &mut Report) {
     if let Err(w) = &e.events {
@@ -15,70 +20,136 @@ pub fn check(e: &Evidence, r: &mut Report) {
             .unmeasured
             .push(unmeasured(text!("Çekirdek günlüğü", "Kernel log"), *w));
     }
-    let before = r.findings.len();
-    for kind in [
-        Kind::HardwareError,
-        Kind::Lockup,
-        Kind::DiskError,
-        Kind::FilesystemError,
-        Kind::GpuFault,
-        Kind::Overheated,
-    ] {
+    for kind in [Kind::DiskError, Kind::FilesystemError, Kind::Overheated] {
         let hits: Vec<&Event> = e.events().iter().filter(|x| x.kind == kind).collect();
         if !hits.is_empty() {
             r.findings.push(recorded(&kind, &hits));
         }
     }
     usb(e, r);
-    if let Some(n) = unclean_ends(e.events()) {
-        r.findings.push(unclean(n));
-    }
-    if r.findings.len() == before {
-        r.fine.push(text!(
-            "Çekirdek günlüğünde donanım ya da sürücü hatası yok.",
-            "The kernel log has no hardware or driver errors."
-        ));
+    match &e.faults {
+        Ok(f) => faults(f, r),
+        Err(w) => r.unmeasured.push(unmeasured(
+            text!("Donanım ve sürücü olayları", "Device and driver events"),
+            *w,
+        )),
     }
 }
 
-/// "25.12. 14:03 · …": a record without its time could be taken for the present.
+fn faults(all: &Faults, r: &mut Report) {
+    let mut groups: Vec<(Class, String, Vec<&Fault>)> = Vec::new();
+    for f in all.grave().filter(|f| f.class != Class::UncleanEnd) {
+        let subject = f.subject();
+        match (groups.iter_mut()).find(|(c, s, _)| *c == f.class && *s == subject) {
+            Some((.., v)) => v.push(f),
+            None => groups.push((f.class, subject, vec![f])),
+        }
+    }
+    let grave = groups.len();
+    for (class, subject, v) in groups {
+        r.findings.push(fault(class, &subject, &v));
+    }
+    let ends: Vec<&Fault> = (all.all.iter())
+        .filter(|f| f.class == Class::UncleanEnd)
+        .collect();
+    if !ends.is_empty() {
+        r.findings.push(unclean(&ends, all));
+    }
+    // Neither of these is a fault, but neither is it "nothing".
+    let notes = all.all.iter().filter(|f| f.level == Level::Note).count();
+    let unsorted = all.unsorted.len();
+    if unsorted > 0 {
+        r.unmeasured.push(text!(l =>
+            format!("Çekirdek günlüğündeki {unsorted} hata kaydını bu program sınıflandıramıyor; önemli olup olmadıkları bilinmiyor. Sistem Hataları sayfasında görünürler."),
+            format!("This program cannot classify {unsorted} error records of the kernel log; whether they matter is unknown. The System Errors page shows them.")));
+    }
+    if grave == 0 && ends.is_empty() {
+        r.fine.push(if notes == 0 {
+            text!(
+                "Çekirdek günlüğünde bilinen bir donanım ya da sürücü arızası kaydı bulunmadı.",
+                "No record of a known hardware or driver fault was found in the kernel log."
+            )
+        } else {
+            text!(l =>
+                format!("Çekirdek günlüğünde bilinen bir donanım ya da sürücü arızası bulunmadı; {notes} küçük uyarı var."),
+                format!("No known hardware or driver fault was found in the kernel log; it has {notes} small warnings."))
+        });
+    }
+}
+
+fn fault(class: Class, subject: &str, hits: &[&Fault]) -> Finding {
+    let about = texts::about(class);
+    let title = about.title;
+    let level = hits.iter().map(|f| f.level).max().unwrap_or(Level::Note);
+    let mut evidence = Vec::new();
+    let newest: Vec<&&Fault> = hits.iter().rev().take(3).collect();
+    for f in &newest {
+        let (pattern, outcome) = (texts::pattern(f.pattern), texts::outcome(f.outcome));
+        let (when, times, records) = (clock(f.first), f.times, f.records);
+        evidence.push(text!(l =>
+            format!("{when} · {} · {times} kez, {records} kayıt · {}", pattern.get(l), outcome.get(l)),
+            format!("{when} · {} · {times} times, {records} records · {}", pattern.get(l), outcome.get(l))));
+    }
+    if let Some(h) = newest.first().and_then(|f| f.hardware.as_ref()) {
+        evidence.push(texts::device(h));
+    }
+    if let Some((at, m)) = newest.first().and_then(|f| f.raw.last()) {
+        evidence.push(Text::name(&format!("{} · {m}", clock(*at))));
+    }
+    let mut open = vec![text!(
+        "Kayıt olayın olduğunu kanıtlar; hangi parçanın bozuk olduğunu göstermez.",
+        "The record proves that it happened, not which part is faulty."
+    )];
+    if newest.iter().any(|f| !f.related.is_empty()) {
+        open.push(text!(
+            "Aynı dakikalarda başka olaylar da var; sıra neden-sonuç ilişkisini kanıtlamaz.",
+            "There are other events in the same minutes; their order does not prove cause and effect."
+        ));
+    }
+    let causes = |l: Lang| -> String {
+        let all: Vec<&str> = about.causes.iter().map(|c| c.get(l)).collect();
+        all.join("; ")
+    };
+    Finding {
+        id: "kernel-record",
+        places: vec![],
+        severity: if level >= Level::Serious {
+            Severity::Serious
+        } else {
+            Severity::Warning
+        },
+        problem: match subject {
+            "" => title,
+            s => {
+                text!(l => format!("{}: {s}", title.get(l)), format!("{}: {s}", title.get(l)))
+            }
+        },
+        responsible: None,
+        cause: text!(l =>
+            format!("Kanıtlanmadı. Olabilecekler: {}.", causes(l)),
+            format!("Not proven. It may be: {}.", causes(l))),
+        certainty: Certainty::Unknown,
+        evidence,
+        impact: about.meaning,
+        open,
+        remedies: about.remedies,
+    }
+}
+
+/// "25.12. 14:03"
+fn clock(at: f64) -> String {
+    local_time(at).map_or(String::new(), |(_, mon, day, h, m, _)| {
+        format!("{day:02}.{mon:02}. {h:02}:{m:02}")
+    })
+}
+
+/// A record without its time could be taken for the present.
 fn dated(x: &Event) -> Text {
-    let at = local_time(x.at).map_or(String::new(), |(_, mon, day, h, m, _)| {
-        format!("{day:02}.{mon:02}. {h:02}:{m:02} · ")
-    });
-    Text::name(&format!("{at}{}", x.text))
+    Text::name(&format!("{} · {}", clock(x.at), x.text))
 }
 
 fn recorded(kind: &Kind, hits: &[&Event]) -> Finding {
     let (problem, impact, check) = match kind {
-        Kind::HardwareError => (
-            text!(
-                "İşlemci ya da PCIe aygıtı donanım hatası bildirdi",
-                "The processor or a PCIe device reported a hardware error"
-            ),
-            text!(
-                "Düzeltilen hatalar yalnız yavaşlatır; düzeltilemeyenler çökme yaratır.",
-                "Corrected errors only cost time; uncorrected ones cause crashes."
-            ),
-            text!(
-                "Hız aşırtma ve bellek profili (EXPO/XMP) açıksa kapatıp gözleyin; bellek testi yapın.",
-                "Turn off overclocking and memory profiles (EXPO/XMP) and watch; run a memory test."
-            ),
-        ),
-        Kind::Lockup => (
-            text!(
-                "Çekirdek ilerlemeyen bir iş ya da çekirdek bildirdi",
-                "The kernel reported a task or core that made no progress"
-            ),
-            text!(
-                "Sistem o sırada kısmen ya da tamamen donmuştur.",
-                "The system was partly or completely frozen at that time."
-            ),
-            text!(
-                "Kayıtta adı geçen sürücü ya da sürece bakın.",
-                "Look at the driver or process named in the record."
-            ),
-        ),
         Kind::DiskError => (
             text!(
                 "Bir disk okuma ya da yazma hatası verdi",
@@ -105,20 +176,6 @@ fn recorded(kind: &Kind, hits: &[&Event]) -> Finding {
             text!(
                 "Önce yedek alın, sonra disk bağlı değilken fsck çalıştırın.",
                 "Back up first, then run fsck while the disk is not mounted."
-            ),
-        ),
-        Kind::GpuFault => (
-            text!(
-                "Ekran kartı sürücüsü yanıt alamadı ya da kartı yeniden başlattı",
-                "The graphics driver got no answer or reset the card"
-            ),
-            text!(
-                "Ekran birkaç saniye donar; kartı kullanan programlar kapanabilir.",
-                "The screen freezes for seconds; programs that use the card may close."
-            ),
-            text!(
-                "Hangi programda olduğuna bakın; sürücü ve çekirdek güncellemesini deneyin.",
-                "Note which program was running; try a driver and kernel update."
             ),
         ),
         _ => (
@@ -219,35 +276,48 @@ pub fn unclean_ends(events: &[Event]) -> Option<usize> {
     (n > 0).then_some(n)
 }
 
-fn unclean(n: usize) -> Finding {
+fn unclean(ends: &[&Fault], all: &Faults) -> Finding {
+    let about = texts::about(Class::UncleanEnd);
+    let n = ends.len();
+    let mut evidence = vec![
+        text!(l => format!("Kapanış kaydı olmayan {n} yeniden başlama."), format!("{n} restarts without a shutdown record.")),
+    ];
+    for end in ends.iter().rev().take(2) {
+        let (last, next) = (clock(end.first), end.raw.last().map_or(end.first, |r| r.0));
+        let next = clock(next);
+        evidence.push(text!(l =>
+            format!("Son kayıt {last}, sonraki açılış {next}."),
+            format!("Last record {last}, next start {next}.")));
+        let before = |f: &&Fault| {
+            f.boot == end.boot
+                && f.class != Class::UncleanEnd
+                && f.level > Level::Note
+                && end.first - f.last <= BEFORE_END
+        };
+        for f in all.all.iter().filter(before) {
+            let line = texts::line(f);
+            evidence.push(text!(l =>
+                format!("Bitişten önceki 15 dakikada: {}", line.get(l)),
+                format!("In the 15 minutes before the end: {}", line.get(l))));
+        }
+    }
     Finding {
         id: "unclean-end",
         places: vec![],
         severity: Severity::Warning,
-        problem: text!(
-            "Sistem düzgün kapanmadan yeniden başladı",
-            "The system restarted without shutting down"
-        ),
+        problem: about.title,
         responsible: None,
-        cause: text!(
-            "Günlük kapanış başlamadan kesiliyor.",
-            "The journal ends before a shutdown began."
-        ),
+        cause: about.meaning,
         certainty: Certainty::Unknown,
-        evidence: vec![
-            text!(l => format!("Kapanış kaydı olmayan {n} yeniden başlama."), format!("{n} restarts without a shutdown record.")),
-        ],
+        evidence,
         impact: text!(
             "Kaydedilmemiş iş kaybolur, dosya sistemi zarar görebilir.",
             "Unsaved work is lost and the file system may be damaged."
         ),
         open: vec![text!(
-            "Elektrik kesintisi, güç tuşu, donma ve ani çökme günlükte aynı görünür.",
-            "A power cut, the power button, a freeze and a sudden crash look the same in the journal."
+            "Elektrik kesintisi, güç tuşu, donma ve ani çökme günlükte aynı görünür. Bitişten önceki olaylar neden olduğunu kanıtlamaz.",
+            "A power cut, the power button, a freeze and a sudden crash look the same in the journal. Events before the end do not prove that they caused it."
         )],
-        remedies: vec![text!(
-            "O anda ne yaptığınızı ve ekranda ne olduğunu not edin; tekrarında karşılaştırın.",
-            "Note what you were doing and what the screen showed, and compare if it happens again."
-        )],
+        remedies: about.remedies,
     }
 }

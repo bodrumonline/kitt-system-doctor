@@ -1,0 +1,20 @@
+[Unit]
+Description=KITT System Doctor black box (records what precedes a crash)
+Documentation=file:///usr/share/doc/kitt-system-doctor/
+
+# Off until the user starts it. There is no restart: when it fails, that shows.
+[Service]
+ExecStart=/usr/bin/ksd-cli black-box run
+Restart=no
+TimeoutStopSec=8
+Nice=5
+MemoryMax=40M
+MemorySwapMax=0
+TasksMax=40
+CPUQuota=10%
+NoNewPrivileges=yes
+RestrictAddressFamilies=none
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use slint::{ComponentHandle, ModelRc, SharedString, TimerMode, VecModel};
 
+use crate::files;
 use crate::lang::{self, pct, t};
 use crate::monitor::Sampler;
 use crate::monitor::Snapshot;
@@ -22,16 +23,19 @@ use crate::ui::startup::properties::{
 };
 use crate::ui::widgets::{self, OpenTarget, format_bytes, format_duration};
 use crate::ui::{
-    confirm, diagnosis, errors, graph, home, jobs, network, performance, processes, sensors,
-    services, settings as settings_ui, startup, tab, unit, usb,
+    confirm, crash, diagnosis, errors, fit, graph, home, jobs, network, performance, processes,
+    repair, report, sensors, services, settings as settings_ui, setup, startup, support, tab, unit,
+    usb,
 };
 use crate::{Lang as LangGlobal, MainWindow, MenuEntry, PathField, Plot, StatLine, Theme};
+use ksd_cozum::engine::Choice;
 use ksd_eylem::process::Signal;
 use ksd_eylem::service::{Action, Request};
 use ksd_olcum::automation;
 use ksd_olcum::lineage;
 use ksd_olcum::services::ServiceScope;
 use ksd_olcum::sleep::Sleep;
+use ksd_rapor::gather::Window;
 use ksd_teshis::finding::Place;
 
 /// The start page lists programs, but nobody watches single values there.
@@ -69,11 +73,18 @@ struct UiState {
     sensors: sensors::State,
     usb: usb::State,
     errors: errors::State,
+    crash: crash::State,
+    report: report::State,
+    repair: repair::State,
+    support: support::State,
+    dropped: Rc<RefCell<files::Dropped>>,
     prop: Option<PropEntity>,
     ctx: ContextMenu,
     /// The windowing system's native scale factor, captured once the event loop
     /// has set it. User-chosen interface scaling is applied on top of this.
     base_scale: Option<f32>,
+    /// The window was compared with its screen; from then on the user sizes it.
+    fitted: bool,
     trimmed: Instant,
     sleep: Sleep,
 }
@@ -121,9 +132,15 @@ pub fn run(settings: Settings) -> anyhow::Result<()> {
         sensors: sensors::State::default(),
         usb: usb::State::default(),
         errors: errors::State::default(),
+        crash: crash::State::default(),
+        report: report::State::default(),
+        repair: repair::State::default(),
+        support: support::State::default(),
+        dropped: Rc::default(),
         prop: None,
         ctx: ContextMenu::default(),
         base_scale: None,
+        fitted: false,
     }));
 
     // Optional: open straight onto a given tab (handy for measuring RAM of a
@@ -143,7 +160,10 @@ pub fn run(settings: Settings) -> anyhow::Result<()> {
     window.set_diag_down(network::field(line.down));
     window.set_diag_up(network::field(line.up));
 
+    window.set_report_folder(ss(&ksd_rapor::save::folder().to_string_lossy()));
+
     install_callbacks(&window, &state);
+    files::listen(&window, &state.borrow().dropped);
 
     {
         let mut st = state.borrow_mut();
@@ -165,6 +185,9 @@ pub fn run(settings: Settings) -> anyhow::Result<()> {
                 if s.base_scale.is_none() {
                     apply_ui_scale(&window, &mut s);
                 }
+                if !s.fitted {
+                    s.fitted = fit::to_screen(&window);
+                }
                 tick(&window, &mut s);
             }
         });
@@ -173,7 +196,9 @@ pub fn run(settings: Settings) -> anyhow::Result<()> {
     #[cfg(debug_assertions)]
     let _pictures = pictures(&window, &state);
 
-    window.run()?;
+    let ran = window.run();
+    state.borrow().dropped.borrow_mut().close();
+    ran?;
 
     // Persist resolved icons on clean shutdown (see ui::icons::Resolver).
     state.borrow_mut().proc.save_icon_cache();
@@ -187,7 +212,9 @@ pub fn run(settings: Settings) -> anyhow::Result<()> {
 /// `KSD_TREE=1` shows the process tree. `KSD_SIZE=900x700` sets the size of
 /// the window. `KSD_NET_ACT=measure|pick|speed` uses the section of the
 /// network page that `KSD_NET` opened; a speed test is approved only for
-/// a server on this machine.
+/// a server on this machine. `KSD_REPORT=0` begins a report of that kind after
+/// four seconds, `KSD_COMPARE=a.json,b.json` compares two. `KSD_CRASH=3` opens
+/// that part of the page of crash analysis.
 #[cfg(debug_assertions)]
 fn pictures(window: &MainWindow, st: &RefCell<UiState>) -> Option<slint::Timer> {
     let path = std::env::var_os("KSD_PICTURE")?;
@@ -222,6 +249,25 @@ fn pictures(window: &MainWindow, st: &RefCell<UiState>) -> Option<slint::Timer> 
     }
     if std::env::var_os("KSD_NET_ACT").is_some() {
         try_network(window, st.borrow().settings.speed_server());
+    }
+    if let Ok(part) = std::env::var("KSD_CRASH").unwrap_or_default().parse() {
+        st.borrow_mut().crash.choose_section(part);
+    }
+    if let Ok(kind) = std::env::var("KSD_REPORT").unwrap_or_default().parse() {
+        let w = window.as_weak();
+        slint::Timer::single_shot(Duration::from_secs(4), move || {
+            if let Some(w) = w.upgrade() {
+                w.invoke_report_pick_kind(kind);
+                w.invoke_report_begin();
+            }
+        });
+    }
+    let files = std::env::var("KSD_COMPARE").unwrap_or_default();
+    if let Some((a, b)) = files.split_once(',') {
+        window.invoke_report_show_compare(true);
+        window.set_report_before(a.into());
+        window.set_report_after(b.into());
+        window.invoke_report_begin();
     }
     let w = window.as_weak();
     let timer = slint::Timer::default();
@@ -311,11 +357,43 @@ fn tick(window: &MainWindow, st: &mut UiState) {
     }
     let (changed, done) = st.confirm.poll();
     if changed {
+        if st.repair.running()
+            && !st.confirm.repairs()
+            && !matches!(done, Some(confirm::Done::Repaired(_)))
+        {
+            st.repair.ended(None);
+        }
         if let Some(done) = done {
             after_action(window, st, done);
             render(window, st);
         }
         confirm::apply(window, &st.confirm);
+    }
+    let (over, file) = st.dropped.borrow_mut().poll(window);
+    // Behind an open question nothing changes, or the answer would be given to
+    // something else.
+    let free = !st.confirm.asking();
+    let (over, file) = (over && free, file.filter(|_| free));
+    if window.get_repair_dragged() != over {
+        window.set_repair_dragged(over);
+    }
+    match file {
+        Some(files::Let::File(path)) => {
+            let gpu = st.settings.gpu_enabled();
+            window.set_repair_path(ss(&path.to_string_lossy()));
+            window.set_tab(tab::REPAIR);
+            st.repair.open(&path.to_string_lossy(), gpu);
+            page(window, st);
+        }
+        Some(files::Let::Unnamed) => {
+            let text = t(
+                "Bırakılan dosyanın adı alınamadı; yeniden bırakın ya da yolunu yazın.",
+                "The name of the dropped file did not arrive; drop it again or type its path.",
+            );
+            st.confirm.note(false, text.into());
+            confirm::apply(window, &st.confirm);
+        }
+        None => {}
     }
     if st.unit.poll() {
         unit::apply(window, &st.unit);
@@ -325,7 +403,11 @@ fn tick(window: &MainWindow, st: &mut UiState) {
         tab::JOBS => st.jobs.poll(),
         tab::USB => st.usb.poll(),
         tab::ERRORS => st.errors.poll(),
+        tab::CRASH => st.crash.poll(),
         tab::SENSORS => st.sensors.poll(),
+        tab::REPORT => st.report.poll(),
+        tab::REPAIR => st.repair.poll(),
+        tab::SUPPORT => st.support.poll(),
         tab::DISKS => st.perf.poll(&st.snapshot),
         tab::NETWORK => st.net.poll(),
         _ => false,
@@ -395,11 +477,12 @@ fn watch(st: &UiState, page: i32) {
     let s = &st.sampler;
     s.set_processes_active(page == tab::PROCESSES);
     let list = match page {
-        tab::OVERVIEW => Some(OVERVIEW_LIST),
+        // A report made at once takes what is known then.
+        tab::OVERVIEW | tab::REPORT => Some(OVERVIEW_LIST),
         tab::CPU | tab::MEMORY | tab::GPU | tab::DISKS => Some(DEVICE_LIST),
         _ => None,
     };
-    s.set_list_every(list, page == tab::OVERVIEW);
+    s.set_list_every(list, matches!(page, tab::OVERVIEW | tab::REPORT));
     s.set_sensors_active(matches!(page, tab::GPU | tab::SENSORS));
     s.set_gpu_users_active(page == tab::GPU);
     s.set_cpu_active(page == tab::CPU);
@@ -447,23 +530,40 @@ fn page(window: &MainWindow, st: &mut UiState) {
         tab::SENSORS => sensors::apply(window, &mut st.sensors, &st.snapshot),
         tab::USB => usb::apply(window, &mut st.usb),
         tab::ERRORS => errors::apply(window, &mut st.errors),
+        tab::CRASH => crash::apply(window, &mut st.crash),
+        tab::REPORT => report::apply(window, &mut st.report),
+        tab::REPAIR => repair::apply(window, &mut st.repair),
+        tab::SUPPORT => support::apply(window, &st.support),
         _ => {}
     }
     apply_prop(window, st);
+}
+
+fn refresh_lists(st: &mut UiState) {
+    st.unit.reload();
+    st.services.refresh();
+    st.jobs.refresh();
+    st.startup.reload();
+    st.crash.black_box.reload();
 }
 
 /// Shows what an approved action changed.
 fn after_action(window: &MainWindow, st: &mut UiState, done: confirm::Done) {
     match done {
         confirm::Done::Changed | confirm::Done::StillRunning(_) => {
-            st.unit.reload();
-            st.services.refresh();
-            st.jobs.refresh();
-            st.startup.reload();
+            refresh_lists(st);
         }
         confirm::Done::Counted(bytes) => {
             st.home.set_counted(&bytes, &st.snapshot.processes);
             st.net.set_counted(&bytes, confirm::COUNT_SECS.into());
+        }
+        confirm::Done::Repaired(run) => {
+            st.repair.ended(Some(*run));
+            refresh_lists(st);
+        }
+        confirm::Done::PutBack(entry, _) => {
+            st.repair.took(*entry);
+            refresh_lists(st);
         }
         confirm::Done::Speed(outcome) => {
             st.net.set_speed(*outcome);
@@ -577,6 +677,9 @@ fn install_callbacks(window: &MainWindow, state: &Rc<RefCell<UiState>>) {
     // --- Navigation ---
     window.on_select_tab(handler!(|w, s, t: i32| {
         w.set_tab(t);
+        if t == tab::REPAIR {
+            s.repair.reload();
+        }
     }));
     window.on_toggle_pause(handler!(|w, s| {
         let paused = !w.get_paused();
@@ -710,6 +813,9 @@ fn install_callbacks(window: &MainWindow, state: &Rc<RefCell<UiState>>) {
     }));
     window.on_ask_confirm(handler!(|w, s| {
         s.confirm.confirm();
+        if s.confirm.repairs() && !s.repair.running() {
+            s.repair.started();
+        }
     }));
     window.on_ask_dismiss(handler!(|w, s| {
         s.confirm.dismiss();
@@ -814,6 +920,19 @@ fn install_callbacks(window: &MainWindow, state: &Rc<RefCell<UiState>>) {
         }
     });
 
+    // --- Voluntary support ---
+    window.on_support_choose(handler!(|w, s, i: i32| {
+        s.support.choose(i as usize);
+    }));
+    window.on_support_open(handler!(|w, s| {
+        s.support.press();
+    }));
+    window.on_support_copy(handler!(|w, s| {
+        if let Some(page) = s.support.page() {
+            processes::copy_to_clipboard(page.link.as_str());
+        }
+    }));
+
     // --- Peripherals and errors ---
     window.on_usb_reload(handler!(|w, s| {
         s.usb.reload();
@@ -842,6 +961,223 @@ fn install_callbacks(window: &MainWindow, state: &Rc<RefCell<UiState>>) {
     }));
     window.on_error_open_log(handler!(|w, s| {
         s.unit.show_kernel();
+    }));
+
+    // --- Crash analysis ---
+    window.on_crash_reload(handler!(|w, s| {
+        s.crash.reload();
+    }));
+    window.on_crash_latest(handler!(|w, s| {
+        s.crash.latest();
+        w.set_tab(tab::CRASH);
+    }));
+    window.on_crash_choose_section(handler!(|w, s, i: i32| {
+        s.crash.choose_section(i);
+    }));
+    window.on_crash_choose(handler!(|w, s, i: i32| {
+        s.crash.choose(i as usize);
+    }));
+    window.on_crash_go(handler!(|w, s, i: i32, _link: i32| {
+        if let Some((title, below, records)) = s.crash.follow(i as usize) {
+            s.unit.show_records(title, below, records);
+        }
+    }));
+    window.on_crash_open_records(handler!(|w, s| {
+        if let Some((title, below, records)) = s.crash.records() {
+            s.unit.show_records(title, below, records);
+        }
+    }));
+    window.on_crash_pick_curves(handler!(|w, s, long: bool| {
+        s.crash.pick_curves(long);
+    }));
+    window.on_box_act(handler!(|w, s, by_itself: bool| {
+        if let Some(r) = s.crash.black_box.request(by_itself) {
+            s.confirm.ask_unit(r);
+        }
+    }));
+    window.on_setup_save(handler!(|w, s| {
+        s.crash.with_setup(|own, a| own.save(a));
+    }));
+    window.on_setup_show_form(handler!(|w, s, on: bool| {
+        s.crash.with_setup(|own, _| own.show_form(on));
+        w.set_setup_now(setup::now().into());
+    }));
+    window.on_setup_pick_key(handler!(|w, s, i: i32| {
+        s.crash.setup.pick_key(i as usize);
+    }));
+    window.on_setup_pick_device(handler!(|w, s, i: i32| {
+        s.crash.setup.pick_device(i as usize);
+    }));
+    window.on_setup_add(handler!(
+        |w, s, before: SharedString, after: SharedString, when: SharedString| {
+            s.crash
+                .with_setup(|own, a| own.add(a, &before, &after, &when));
+        }
+    ));
+    window.on_setup_remove(handler!(|w, s, i: i32| {
+        s.crash.setup.remove(i as usize);
+    }));
+    window.on_crash_report(handler!(|w, s| {
+        s.report.choose_crash();
+        w.set_tab(tab::REPORT);
+    }));
+
+    // --- Reports ---
+    window.on_report_show_compare(handler!(|w, s, on: bool| {
+        s.report.compare(on, &w.get_report_folder());
+    }));
+    window.on_report_pick_kind(handler!(|w, s, i: i32| {
+        s.report.pick_kind(i as usize);
+    }));
+    window.on_report_toggle_part(handler!(|w, s, i: i32| {
+        s.report.toggle_part(i as usize);
+    }));
+    window.on_report_pick_subject(handler!(|w, s, i: i32| {
+        s.report.pick_subject(i as usize);
+    }));
+    window.on_report_pick_duration(handler!(|w, s, i: i32| {
+        s.report.duration = i as usize;
+    }));
+    window.on_report_pick_period(handler!(|w, s, i: i32| {
+        s.report.period = i as usize;
+    }));
+    window.on_report_toggle_latency(handler!(|w, s| {
+        s.report.latency = !s.report.latency;
+    }));
+    window.on_report_toggle_anonymous(handler!(|w, s| {
+        s.report.toggle_anonymous();
+    }));
+    window.on_report_answer(handler!(|w, s, open: bool| {
+        s.report.answer(open);
+    }));
+    window.on_report_begin(handler!(|w, s| {
+        let known = Window {
+            snapshot: s.snapshot.clone(),
+            report: s.diag.known(),
+        };
+        let gpu = s.settings.gpu_enabled();
+        let files = (w.get_report_before(), w.get_report_after());
+        s.report.begin(known, gpu, (&files.0, &files.1));
+        w.set_report_reading(true);
+    }));
+    window.on_report_cancel(handler!(|w, s| {
+        s.report.cancel();
+    }));
+    window.on_report_pick_format(handler!(|w, s, i: i32| {
+        s.report.pick_format(i as usize);
+    }));
+    window.on_report_save(handler!(|w, s| {
+        s.report.save(&w.get_report_folder());
+    }));
+    window.on_report_copy(handler!(|w, s| {
+        if let Some(text) = s.report.for_ai() {
+            w.invoke_copy_text(text.into());
+        }
+    }));
+    window.on_report_open_folder(handler!(|w, s| {
+        if let Some(path) = s.report.saved() {
+            widgets::open_path(&path.to_string_lossy(), OpenTarget::Parent);
+        }
+    }));
+    window.on_report_list_folder(handler!(|w, s| {
+        s.report.list(&w.get_report_folder());
+    }));
+    window.on_report_use_before(handler!(|w, s, i: i32| {
+        if let Some(p) = s.report.found(i as usize) {
+            w.set_report_before(ss(&p.to_string_lossy()));
+        }
+    }));
+    window.on_report_use_after(handler!(|w, s, i: i32| {
+        if let Some(p) = s.report.found(i as usize) {
+            w.set_report_after(ss(&p.to_string_lossy()));
+        }
+    }));
+
+    window.on_report_request(handler!(|w, s, on: bool| {
+        s.report.show_request(on);
+    }));
+    window.on_report_save_request(handler!(|w, s| {
+        s.report.save_request(&w.get_report_folder());
+    }));
+    window.on_report_save_diagnosis(handler!(|w, s| {
+        s.report.save_diagnosis(&w.get_report_folder());
+    }));
+
+    // --- Repair Center ---
+    window.on_repair_show_history(handler!(|w, s, on: bool| {
+        s.repair.show_history(on);
+    }));
+    window.on_repair_open_path(handler!(|w, s| {
+        let gpu = s.settings.gpu_enabled();
+        s.repair.open(&w.get_repair_path(), gpu);
+    }));
+    window.on_repair_open_found(handler!(|w, s, i: i32| {
+        let path = s.repair.found(i as usize).map(|p| p.to_string_lossy());
+        if let Some(path) = path.map(|p| p.into_owned()) {
+            let gpu = s.settings.gpu_enabled();
+            s.repair.open(&path, gpu);
+        }
+    }));
+    window.on_repair_paste(handler!(|w, s| {
+        let gpu = s.settings.gpu_enabled();
+        s.repair.paste(w.invoke_pasted_text().into(), gpu);
+    }));
+    window.on_repair_reload(handler!(|w, s| {
+        s.repair.reload();
+    }));
+    window.on_repair_cancel(handler!(|w, s| {
+        s.repair.cancel();
+    }));
+    window.on_repair_close(handler!(|w, s| {
+        s.repair.close();
+        s.repair.reload();
+    }));
+    window.on_repair_take(handler!(|w, s, i: i32| {
+        s.repair.choose(i as usize, Choice::Take);
+    }));
+    window.on_repair_refuse(handler!(|w, s, i: i32| {
+        s.repair.choose(i as usize, Choice::Refuse);
+    }));
+    window.on_repair_take_all(handler!(|w, s| {
+        s.repair.choose_all();
+    }));
+    window.on_repair_apply(handler!(|w, s| {
+        if let Some((order, effects)) = s.repair.order() {
+            s.confirm.ask_repair(order, effects);
+        }
+    }));
+    window.on_repair_stop(handler!(|w, s| {
+        s.confirm.stop_repair();
+    }));
+    window.on_repair_again(handler!(|w, s| {
+        let gpu = s.settings.gpu_enabled();
+        s.repair.check_again(gpu);
+    }));
+    window.on_repair_undo(handler!(|w, s, i: i32| {
+        if let Some((entry, steps)) = s.repair.undo_here(Some(i as usize)) {
+            s.confirm.ask_put_back(entry, steps);
+        }
+    }));
+    window.on_repair_undo_all(handler!(|w, s| {
+        if let Some((entry, steps)) = s.repair.undo_here(None) {
+            s.confirm.ask_put_back(entry, steps);
+        }
+    }));
+    window.on_repair_undo_earlier(handler!(|w, s, i: i32, j: i32| {
+        if let Some((entry, steps)) = s.repair.undo_earlier(i as usize, j as usize) {
+            s.confirm.ask_put_back(entry, steps);
+        }
+    }));
+    window.on_repair_toggle_anonymous(handler!(|w, s| {
+        s.repair.anonymous = !s.repair.anonymous;
+    }));
+    window.on_repair_save(handler!(|w, s| {
+        s.repair.save(&w.get_report_folder());
+    }));
+    window.on_repair_open_folder(handler!(|w, s| {
+        if let Some(path) = s.repair.saved() {
+            widgets::open_path(&path.to_string_lossy(), OpenTarget::Parent);
+        }
     }));
 
     // --- Processes ---

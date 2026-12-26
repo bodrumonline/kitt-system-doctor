@@ -6,7 +6,7 @@
 
 - 64-bit PC (x86-64), Linux with systemd, glibc 2.34 or newer.
 - A desktop with Wayland or X11. Without one `ksd-cli` still works.
-- About 23 MB on disk. While open the window used 15–40 MB of memory on the
+- About 33 MB on disk. While open the window used 15–40 MB of memory on the
   test machine.
 
 | System | Package | State |
@@ -20,20 +20,20 @@
 ## Debian, Ubuntu and related systems
 
 Download the package and its `.sha256` file from the
-[release page](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.6.0-beta.1)
+[release page](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.7.0-beta.1)
 into the same folder. The package is not signed.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.7.0-beta.1_amd64.deb
 ```
 
 The `./` matters: it tells `apt` to take the file. Then open **KITT System
 Doctor** from the applications menu, or run `ksd`.
 
 The package adds two programs (`ksd`, `ksd-cli`), a menu entry, an icon and
-documents. It adds no service, no timer, no startup entry and changes no
-setting.
+documents. It starts no service, adds no timer and no startup entry and changes
+no setting. The file of the optional black box is included but switched off.
 
 ### Optional programs
 
@@ -59,12 +59,19 @@ for updates by itself.
 sudo apt remove kitt-system-doctor
 ```
 
-Close the window first. What remains are your settings and a small cache in your
-home directory. To remove them too:
+Close the window first. If you use the black box, choose **Stop** and turn off
+**Start by itself** on the Crash Analysis page before that, or run
+`ksd-cli black-box stop` and `ksd-cli black-box disable`.
+
+What remains are your settings and a small cache in your home directory, and, if
+you used these parts, the recordings of the black box, saved setups and the list
+of changes that can be undone. To remove them too:
 
 ```sh
-rm -r ~/.config/kitt-system-doctor ~/.cache/kitt-system-doctor
+rm -r ~/.config/kitt-system-doctor ~/.cache/kitt-system-doctor ~/.local/state/kitt-system-doctor
 ```
+
+Reports you saved stay where you put them.
 
 ## Build from source
 

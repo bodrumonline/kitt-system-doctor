@@ -6,7 +6,7 @@
 
 - 64 bit bilgisayar (x86-64), systemd kullanan Linux, glibc 2.34 ya da yenisi.
 - Wayland ya da X11 masaüstü. Yoksa `ksd-cli` yine çalışır.
-- Diskte yaklaşık 23 MB. Açık pencere sınama bilgisayarında 15–40 MB bellek
+- Diskte yaklaşık 33 MB. Açık pencere sınama bilgisayarında 15–40 MB bellek
   kullandı.
 
 | Sistem | Paket | Durum |
@@ -19,19 +19,20 @@
 
 ## Debian, Ubuntu ve akrabaları
 
-Paketi ve `.sha256` dosyasını [sürüm sayfasından](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.6.0-beta.1)
+Paketi ve `.sha256` dosyasını [sürüm sayfasından](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.7.0-beta.1)
 aynı klasöre indirin. Paket imzasızdır.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.7.0-beta.1_amd64.deb
 ```
 
 `./` önemlidir: `apt`'ye dosyayı kurmasını söyler. Sonra uygulamalar menüsünden
 **KITT System Doctor**'u açın ya da `ksd` yazın.
 
 Paket iki program (`ksd`, `ksd-cli`), bir menü kaydı, bir simge ve belgeler
-ekler. Hizmet, zamanlayıcı ya da başlangıç kaydı eklemez, ayar değiştirmez.
+ekler. Hizmet başlatmaz, zamanlayıcı ya da başlangıç kaydı eklemez, ayar
+değiştirmez. İsteğe bağlı kara kutunun dosyası pakettedir, ama kapalıdır.
 
 ### İsteğe bağlı programlar
 
@@ -56,12 +57,19 @@ aramaz.
 sudo apt remove kitt-system-doctor
 ```
 
-Önce pencereyi kapatın. Geriye ev dizininizdeki ayarlar ve küçük bir önbellek
-kalır. Onları da silmek için:
+Önce pencereyi kapatın. Kara kutuyu kullanıyorsanız ondan önce Çöküş Analizi
+sayfasında durdurun ve kendiliğinden başlamasını kapatın ya da
+`ksd-cli kara-kutu durdur` ve `ksd-cli kara-kutu otomatik-kapat` yazın.
+
+Geriye ev dizininizdeki ayarlar ve küçük bir önbellek kalır; kullandıysanız kara
+kutu kayıtları, kaydedilen yapılandırmalar ve geri alınabilecek değişikliklerin
+listesi de. Onları da silmek için:
 
 ```sh
-rm -r ~/.config/kitt-system-doctor ~/.cache/kitt-system-doctor
+rm -r ~/.config/kitt-system-doctor ~/.cache/kitt-system-doctor ~/.local/state/kitt-system-doctor
 ```
+
+Kaydettiğiniz raporlar koyduğunuz yerde kalır.
 
 ## Kaynaktan derleme
 

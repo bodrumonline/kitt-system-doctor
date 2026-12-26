@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KITT System Doctor result (.ksdresult)",
+  "description": "What was done with a repair plan, and measurements before and after it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "program_version",
+    "language",
+    "anonymous",
+    "origin",
+    "plan",
+    "started_unix",
+    "finished_unix",
+    "counts",
+    "steps",
+    "measurements",
+    "note"
+  ],
+  "properties": {
+    "format": {
+      "const": "kitt-system-doctor-result"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "program_version": {
+      "type": "string"
+    },
+    "language": {
+      "enum": [
+        "tr",
+        "en"
+      ]
+    },
+    "anonymous": {
+      "type": "boolean"
+    },
+    "origin": {
+      "$ref": "#/$defs/origin"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "sha256"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "started_unix": {
+      "type": "number"
+    },
+    "finished_unix": {
+      "type": "number"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "succeeded",
+        "failed",
+        "skipped",
+        "rejected"
+      ],
+      "properties": {
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "measurements": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds",
+            "metrics",
+            "problems"
+          ],
+          "properties": {
+            "seconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "label",
+                  "unit",
+                  "before",
+                  "after"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "before": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null: not measured"
+                  },
+                  "after": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null: not measured"
+                  }
+                }
+              }
+            },
+            "problems": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "gone",
+                "continuing",
+                "new",
+                "undecided"
+              ],
+              "properties": {
+                "gone": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "title"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "continuing": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "title"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "new": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "title"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "undecided": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "key",
+                      "title"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "object",
+      "description": "Ties the file to one computer without naming it. The marks are new in every report, so two reports cannot be told to come from the same computer.",
+      "required": [
+        "report",
+        "created_unix",
+        "computer",
+        "boot"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "report": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "created_unix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "computer": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "boot": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "action",
+        "title",
+        "parameters",
+        "state",
+        "undo"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "target": {
+          "type": "string"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "skipped",
+            "rejected"
+          ],
+          "description": "succeeded: the step was carried out, not: the problem is solved"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "changed_all_the_same": {
+          "type": "boolean",
+          "description": "the step failed after something had been changed"
+        },
+        "risk": {
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high"
+          ],
+          "description": "worked out by the program"
+        },
+        "administrator": {
+          "type": "boolean"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "undo": {
+          "enum": [
+            "not_needed",
+            "available",
+            "undone",
+            "impossible"
+          ],
+          "description": "undoing is done in the program; this file only tells about it"
+        },
+        "undo_note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

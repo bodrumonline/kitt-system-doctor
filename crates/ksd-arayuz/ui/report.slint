@@ -1,0 +1,339 @@
+import { Theme, Lang } from "theme.slint";
+import { Card, Check, ListView, Scroll, SearchBox, SmallButton, Toggle } from "widgets.slint";
+import { MainButton } from "ask.slint";
+import { PageHeader } from "parts.slint";
+import { PreviewLine } from "structs.slint";
+
+// One of several, with room for a longer name.
+component Pick inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback picked();
+    height: 26px;
+    border-radius: 5px;
+    background: root.checked ? Theme.selection-bg : (ta.has-hover ? Theme.hover-bg : transparent);
+    Rectangle {
+        x: 8px; y: (parent.height - self.height) / 2;
+        width: 12px; height: 12px; border-radius: 6px;
+        border-width: root.checked ? 4px : 1.4px;
+        border-color: root.checked ? Theme.accent : Theme.text-dim;
+    }
+    Text {
+        x: 28px; width: parent.width - 34px; height: 100%;
+        text: root.text; font-size: 12px; overflow: elide; vertical-alignment: center;
+        color: root.checked ? Theme.accent : Theme.text;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+}
+
+component Group inherits Card {
+    in property <string> title;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 4px;
+        Text { text: root.title; color: Theme.text; font-weight: 700; }
+        @children
+    }
+}
+
+component Hint inherits Text {
+    color: Theme.text-dim;
+    font-size: 11px;
+    wrap: word-wrap;
+}
+
+// As wide as there is room.
+component PathBox inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> path;
+    horizontal-stretch: 1;
+    min-width: 60px;
+    height: 28px;
+    SearchBox { x: 0; width: parent.width; placeholder: root.hint; text <=> root.path; }
+}
+
+component LineView inherits Rectangle {
+    in property <PreviewLine> data;
+    property <length> indent: Math.min(data.depth, 12) * 14px;
+    height: body.preferred-height;
+    background: data.look == 6 ? Theme.panel-bg : transparent;
+    body := VerticalLayout {
+        width: 100%;
+        padding-left: 14px + root.indent;
+        padding-right: 14px;
+        padding-top: data.look == 1 ? 18px : (data.look == 2 || data.look == 8 ? 10px : 2px);
+        padding-bottom: 2px;
+        if data.look <= 4 || data.look >= 8: Text {
+            text: data.text;
+            wrap: word-wrap;
+            color: data.look == 4 ? Theme.text-dim : (data.look == 1 ? Theme.accent : Theme.text);
+            font-size: data.look == 0 ? 18px : (data.look == 1 ? 15px : (data.look == 2 || data.look == 8 ? 13px : 12px));
+            font-weight: data.look <= 2 || data.look == 8 ? 700 : 400;
+        }
+        if data.look == 5: HorizontalLayout {
+            spacing: 10px;
+            Text { width: 150px; text: data.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
+            Text { horizontal-stretch: 1; min-width: 0px; text: data.text; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+        }
+        if data.look == 6 || data.look == 7: HorizontalLayout {
+            spacing: 10px;
+            for c in data.cells: Text {
+                horizontal-stretch: c.share * 1000;
+                min-width: 0px;
+                preferred-width: 0px;
+                text: c.text;
+                wrap: word-wrap;
+                horizontal-alignment: c.right ? right : left;
+                font-size: 11px;
+                font-weight: data.look == 6 ? 700 : 400;
+                color: data.look == 6 ? Theme.text-dim : Theme.text;
+            }
+        }
+    }
+}
+
+export component Reports inherits VerticalLayout {
+    // Compares two saved reports instead of making one.
+    in property <bool> comparing;
+    in property <[string]> kinds;
+    in property <int> kind;
+    in property <[string]> parts;
+    in property <[bool]> parts-on;
+    // Findings and errors a report can be about; empty before measuring.
+    in property <[string]> subjects;
+    in property <int> subject;
+    in property <int> duration;
+    in property <int> period;
+    in property <bool> latency;
+    in property <bool> anonymous;
+    // The user wants names in the report and has not confirmed it yet.
+    in property <bool> asking;
+    in property <bool> running;
+    in property <float> progress;
+    in property <string> status;
+    // 0 nothing special, 1 done, 2 failed.
+    in property <int> status-level;
+    in property <bool> has-saved;
+    in property <[PreviewLine]> lines;
+    in property <bool> ready;
+    in property <int> format;
+    in property <[string]> found;
+    in-out property <string> folder;
+    in-out property <string> before;
+    in-out property <string> after;
+    callback show-compare(bool);
+    callback pick-kind(int);
+    callback toggle-part(int);
+    callback pick-subject(int);
+    callback pick-duration(int);
+    callback pick-period(int);
+    callback toggle-latency();
+    callback toggle-anonymous();
+    callback answer(bool);
+    callback begin();
+    callback cancel();
+    callback pick-format(int);
+    callback save();
+    callback copy();
+    callback open-folder();
+    callback list-folder();
+    callback use-before(int);
+    callback use-after(int);
+    in property <bool> requesting;
+    in property <bool> can-request;
+    callback request(bool);
+    callback save-request();
+    callback save-diagnosis();
+
+    property <bool> narrow: root.width < 800px;
+    // In a narrow window only one of the two sides is visible.
+    in-out property <bool> reading;
+    spacing: 6px;
+
+    PageHeader {
+        title: Lang.tr ? "Raporlar" : "Reports";
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                Toggle { text: Lang.tr ? "Yeni rapor" : "New report"; checked: !root.comparing; toggled => { root.show-compare(false); } }
+                Toggle { text: Lang.tr ? "Karşılaştır" : "Compare"; checked: root.comparing; toggled => { root.show-compare(true); } }
+                if root.running: SmallButton { height: 28px; text: Lang.tr ? "İptal" : "Cancel"; clicked => { root.cancel(); } }
+                if !root.running: MainButton {
+                    text: root.comparing ? (Lang.tr ? "Karşılaştırmayı oluştur" : "Create comparison") : (Lang.tr ? "Rapor Oluştur" : "Generate Report");
+                    clicked => { root.begin(); }
+                }
+            }
+        }
+    }
+    // Always there, or the buttons below would move away under the pointer.
+    Rectangle {
+        height: 34px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1; min-width: 0px;
+                text: root.status != "" ? root.status : (Lang.tr ? "Rapor bu bilgisayarda oluşturulur; hiçbir yere gönderilmez." : "Reports are made on this computer; nothing is sent anywhere.");
+                wrap: word-wrap; overflow: elide; font-size: 12px; vertical-alignment: center;
+                color: root.status-level == 2 ? Theme.err : (root.status-level == 1 ? Theme.ok : Theme.text-dim);
+            }
+            if root.has-saved: VerticalLayout {
+                alignment: center;
+                SmallButton { text: Lang.tr ? "Klasörü aç" : "Open folder"; clicked => { root.open-folder(); } }
+            }
+        }
+        if root.running: Rectangle {
+            y: parent.height - self.height; height: 4px; border-radius: 2px; background: Theme.active-bg;
+            Rectangle { x: 0; height: 100%; width: parent.width * clamp(root.progress, 0, 1); border-radius: 2px; background: Theme.accent; }
+        }
+    }
+    if root.narrow: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Toggle { text: Lang.tr ? "Seçenekler" : "Options"; checked: !root.reading; toggled => { root.reading = false; } }
+        Toggle { text: Lang.tr ? "Önizleme" : "Preview"; checked: root.reading; toggled => { root.reading = true; } }
+    }
+
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 12px;
+        if !root.narrow || !root.reading: Scroll {
+            horizontal-stretch: root.narrow ? 1 : 0;
+            min-width: root.narrow ? 200px : 330px;
+            max-width: root.narrow ? 2000px : 330px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                padding-right: 12px;
+                if !root.comparing: Group {
+                    title: Lang.tr ? "Rapor türü" : "Kind of report";
+                    for name[i] in root.kinds: Pick { text: name; checked: root.kind == i; picked => { root.pick-kind(i); } }
+                }
+                if !root.comparing && root.kind == 6: Group {
+                    title: Lang.tr ? "Hangi teşhis?" : "Which finding?";
+                    if root.subjects.length == 0: Hint { text: root.ready ? (Lang.tr ? "Teşhiste ve günlükte kayıt bulunmadı." : "The diagnosis and the log hold nothing.") : (Lang.tr ? "Önce rapor oluşturun; bulunanlar burada listelenir." : "Generate a report first; what was found is listed here."); }
+                    for name[i] in root.subjects: Pick { text: name; checked: root.subject == i; picked => { root.pick-subject(i); } }
+                }
+                if !root.comparing && root.kind == 7: Group {
+                    title: Lang.tr ? "Bölümler" : "Sections";
+                    for name[i] in root.parts: Check { text: name; checked: root.parts-on[i]; toggled => { root.toggle-part(i); } }
+                }
+                if !root.comparing: Group {
+                    title: Lang.tr ? "Ölçüm" : "Measurement";
+                    Pick { text: Lang.tr ? "Mevcut ölçümlerden, hemen" : "From present measurements, at once"; checked: root.duration == 0; picked => { root.pick-duration(0); } }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        for name[i] in [
+                            Lang.tr ? "10 sn" : "10 s",
+                            Lang.tr ? "30 sn" : "30 s",
+                            Lang.tr ? "1 dk" : "1 min",
+                            Lang.tr ? "5 dk" : "5 min",
+                        ]: Toggle { text: name; checked: root.duration == i + 1; toggled => { root.pick-duration(i + 1); } }
+                    }
+                    if root.duration > 0: Check { text: Lang.tr ? "Ağ gecikmesini de ölç" : "Also measure network latency"; checked: root.latency; toggled => { root.toggle-latency(); } }
+                    if root.duration > 0: Hint { text: Lang.tr ? "Yönlendiriciye, ad sunucularına ve kullanılan bir sunucuya birkaç küçük paket gönderir." : "Sends a few small packets to the router, the name servers and one server in use."; }
+                    Hint { text: Lang.tr ? "Hız testi ve yönetici yetkisi isteyen ölçümler başlatılmaz." : "Speed tests and measurements that need an administrator are not started."; }
+                }
+                if !root.comparing: Group {
+                    title: Lang.tr ? "Hata kayıtlarının aralığı" : "Period of the error records";
+                    HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+                        for name[i] in [
+                            Lang.tr ? "1 saat" : "1 hour",
+                            Lang.tr ? "24 saat" : "24 hours",
+                            Lang.tr ? "7 gün" : "7 days",
+                            Lang.tr ? "30 gün" : "30 days",
+                        ]: Toggle { text: name; checked: root.period == i; toggled => { root.pick-period(i); } }
+                    }
+                }
+                if root.comparing: Group {
+                    title: Lang.tr ? "Karşılaştırılacak raporlar" : "Reports to compare";
+                    Hint { text: Lang.tr ? "JSON olarak kaydedilmiş iki rapor gerekir." : "Two reports saved as JSON are needed."; }
+                    Text { text: Lang.tr ? "Önce" : "Before"; color: Theme.text; font-size: 12px; }
+                    PathBox { hint: Lang.tr ? "Dosya yolu" : "Path of the file"; path <=> root.before; }
+                    Text { text: Lang.tr ? "Sonra" : "After"; color: Theme.text; font-size: 12px; }
+                    PathBox { hint: Lang.tr ? "Dosya yolu" : "Path of the file"; path <=> root.after; }
+                }
+                if root.comparing: Group {
+                    title: Lang.tr ? "Klasördeki raporlar" : "Reports in the folder";
+                    HorizontalLayout {
+                        spacing: 6px;
+                        PathBox { hint: Lang.tr ? "Klasör" : "Folder"; path <=> root.folder; }
+                        SmallButton { height: 28px; text: "⟳"; clicked => { root.list-folder(); } }
+                    }
+                    if root.found.length == 0: Hint { text: Lang.tr ? "Bu klasörde JSON raporu yok." : "No JSON report in this folder."; }
+                    for name[i] in root.found: HorizontalLayout {
+                        spacing: 4px;
+                        Text { horizontal-stretch: 1; min-width: 0px; text: name; color: Theme.text; font-size: 12px; overflow: elide; vertical-alignment: center; }
+                        SmallButton { height: 22px; text: Lang.tr ? "Önce" : "Before"; clicked => { root.use-before(i); } }
+                        SmallButton { height: 22px; text: Lang.tr ? "Sonra" : "After"; clicked => { root.use-after(i); } }
+                    }
+                }
+                Group {
+                    title: Lang.tr ? "Mahremiyet" : "Privacy";
+                    Check { text: Lang.tr ? "Kişisel bilgileri anonimleştir" : "Make personal data anonymous"; checked: root.anonymous; toggled => { root.toggle-anonymous(); } }
+                    if !root.asking: Hint { text: Lang.tr ? "Kullanıcı ve bilgisayar adları, adresler, Wi-Fi adları, seri numaraları, kişisel yollar ve komut değerleri yer tutucuyla değiştirilir. Parolalar ve erişim anahtarları her durumda çıkarılır." : "Names of users and computers, addresses, Wi-Fi names, serial numbers, personal paths and values of commands become placeholders. Passwords and access keys are removed in any case."; }
+                    if root.asking: Rectangle {
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.warn;
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            Text { text: Lang.tr ? "Rapor adınızı, adreslerinizi ve kişisel dosya yollarını açık olarak içerecek. Yalnızca güvendiğiniz biriyle paylaşın." : "The report will show your name, your addresses and personal paths. Share it only with somebody you trust."; color: Theme.warn; font-size: 12px; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                SmallButton { text: Lang.tr ? "Anonim kalsın" : "Keep anonymous"; clicked => { root.answer(false); } }
+                                SmallButton { text: Lang.tr ? "Evet, açık yaz" : "Yes, show them"; clicked => { root.answer(true); } }
+                            }
+                        }
+                    }
+                    if !root.anonymous: Text { text: Lang.tr ? "Anonimleştirme kapalı: rapor kişisel bilgi içerir." : "Not anonymous: the report holds personal data."; color: Theme.warn; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+        if !root.narrow || root.reading: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 8px;
+            Card {
+                vertical-stretch: 1;
+                if root.lines.length == 0: Text {
+                    x: 20px; width: parent.width - 40px; height: 100%;
+                    text: root.running ? (Lang.tr ? "Rapor hazırlanıyor…" : "Preparing the report…") : (Lang.tr ? "Raporun önizlemesi burada görünür.\nKaydetmeden önce içeriğini okuyabilirsiniz." : "The preview of the report appears here.\nYou can read it before you save it.");
+                    color: Theme.text-dim; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap;
+                }
+                if root.lines.length > 0: ListView {
+                    y: 6px;
+                    height: parent.height - 12px;
+                    for line in root.lines: LineView { width: parent.width - 10px; data: line; }
+                }
+            }
+            if root.ready && !root.requesting: HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                for name[i] in ["Markdown", "PDF", "Excel", "JSON", Lang.tr ? "Metin" : "Text", Lang.tr ? "Teşhis dosyası" : "Diagnosis file"]: Toggle { text: name; checked: root.format == i; toggled => { root.pick-format(i); } }
+            }
+            if root.ready: HorizontalLayout {
+                spacing: 6px;
+                PathBox { hint: Lang.tr ? "Klasör" : "Folder"; path <=> root.folder; }
+                if !root.requesting: MainButton { text: Lang.tr ? "Kaydet" : "Save"; clicked => { root.save(); } }
+                if !root.requesting: SmallButton { height: 28px; text: Lang.tr ? "Yapay Zekâ İçin Kopyala" : "Copy for AI"; clicked => { root.copy(); } }
+                if root.requesting: MainButton { text: Lang.tr ? "Talebi kopyala" : "Copy the request"; clicked => { root.copy(); } }
+                if root.requesting: SmallButton { height: 28px; text: Lang.tr ? "Talebi kaydet" : "Save the request"; clicked => { root.save-request(); } }
+                if root.requesting: SmallButton { height: 28px; text: Lang.tr ? "Teşhis dosyasını kaydet" : "Save the diagnosis file"; clicked => { root.save-diagnosis(); } }
+            }
+            if root.ready && root.can-request: HorizontalLayout {
+                spacing: 8px;
+                Hint { horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; text: root.requesting ? (Lang.tr ? "Talebi istediğiniz yapay zekâya siz verirsiniz; program hiçbir yere göndermez. Verilen planı Çözüm Merkezi'nde açın." : "You give the request to the assistant of your choice; the program sends it nowhere. Open the plan you get in the Repair Center.") : (Lang.tr ? "Rapor, işlem kataloğu ve dosya biçimiyle birlikte hazır bir çözüm talebi oluşturur." : "Makes a ready request for a solution with the report, the catalog of actions and the file format."); }
+                VerticalLayout {
+                    alignment: center;
+                    SmallButton { height: 28px; text: root.requesting ? (Lang.tr ? "Rapora dön" : "Back to the report") : (Lang.tr ? "Yapay Zekâdan Çözüm İste" : "Ask AI for a Solution"); clicked => { root.request(!root.requesting); } }
+                }
+            }
+        }
+    }
+}

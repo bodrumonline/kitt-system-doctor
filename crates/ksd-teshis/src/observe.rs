@@ -19,8 +19,8 @@ use ksd_olcum::reading::{Reading, Why};
 use ksd_olcum::units::{self, Unit};
 use ksd_olcum::wifi::{WifiCollector, WifiCounters, WifiInfo};
 use ksd_olcum::{
-    cpu, cpu_info, cpu_temp, display, dns, gpu, gpu_attribution, input, interfaces, journal,
-    memory, pressure, route, udp,
+    cpu, cpu_info, cpu_temp, display, dns, faults, gpu, gpu_attribution, input, interfaces,
+    journal, memory, pressure, records, route, udp,
 };
 
 use crate::evidence::{
@@ -251,6 +251,10 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
     });
     let tailscale = thread::spawn(move || (!quick).then(|| route::tailscale().ok()).flatten());
     let events = thread::spawn(move || journal::events(events_since, now));
+    let device_faults = thread::spawn(move || {
+        let log = records::read_kernel(events_since)?;
+        log.kernel.map_or_else(|| Ok(faults::find(&log)), Err)
+    });
     let activity = thread::spawn(move || journal::activity(period.0, period.1));
 
     let programs = programs(&procs);
@@ -306,6 +310,7 @@ pub fn observe(o: &Options, cancel: &AtomicBool) -> Option<Evidence> {
         programs,
         units,
         events: events.join().unwrap_or(Err(Why::ReadFailed)),
+        faults: device_faults.join().unwrap_or(Err(Why::ReadFailed)),
         activity: activity.join().unwrap_or(Err(Why::ReadFailed)),
         mice,
         mouse_battery,

@@ -1,0 +1,15 @@
+[package]
+name = "ksd-rapor"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KITT System Doctor: reports of a diagnosis, written on this computer"
+
+[dependencies]
+ksd-cozum = { path = "../ksd-cozum" }
+ksd-olcum = { path = "../ksd-olcum" }
+ksd-teshis = { path = "../ksd-teshis" }
+# Compresses spreadsheets and PDF files; already linked through `image`.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

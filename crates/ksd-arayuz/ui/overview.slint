@@ -45,6 +45,8 @@ export component Overview inherits VerticalLayout {
     in property <string> more;
     callback go(int, int);
     callback open-diagnosis();
+    callback open-report();
+    callback open-crash();
     callback open-tile(string);
     callback open-app(int);
     callback open-net();
@@ -59,6 +61,8 @@ export component Overview inherits VerticalLayout {
         level: root.level;
         headline: root.headline;
         subline: root.subline;
+        SmallButton { height: 28px; text: Lang.tr ? "Son Çöküşü İncele" : "Examine Last Crash"; clicked => { root.open-crash(); } }
+        SmallButton { height: 28px; text: Lang.tr ? "Rapor Oluştur" : "Generate Report"; clicked => { root.open-report(); } }
         MainButton { text: Lang.tr ? "Akıllı Teşhis" : "Smart Diagnosis"; clicked => { root.open-diagnosis(); } }
     }
     grid := Rectangle {

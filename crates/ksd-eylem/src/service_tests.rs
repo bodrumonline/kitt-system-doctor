@@ -1,3 +1,5 @@
+use std::process::Command;
+
 use super::*;
 
 fn shown(scope: ServiceScope, action: Action) -> String {
@@ -52,6 +54,12 @@ fn units_the_session_needs_are_known() {
         "NetworkManager.service",
         "systemd-logind.service",
         "org.gnome.Shell@wayland.service",
+        "plasma-kwin_wayland.service",
+        "greetd.service",
+        "iwd.service",
+        "connman.service",
+        "networking.service",
+        "graphical-session.target",
     ] {
         assert!(critical(n), "{n}");
     }
@@ -60,6 +68,8 @@ fn units_the_session_needs_are_known() {
         "backup.timer",
         "docker.service",
         "user-dirs.service",
+        "networkd-dispatcher.service",
+        "nginx.service",
     ] {
         assert!(!critical(n), "{n}");
     }
@@ -177,4 +187,14 @@ fn a_unit_with_a_file_is_enabled_restarted_and_disabled() {
         ]
     );
     assert_ne!(seen[1].3, seen[2].3, "a restart gives a new process");
+}
+
+#[test]
+fn a_password_that_came_too_late_is_no_failed_job() {
+    let late = "Failed to restart x.service: Method call timed out\nSee system logs";
+    assert_eq!(why(late.into()), Failure::Late);
+    let refused = "Failed to stop x.service: Access denied";
+    assert_eq!(why(refused.into()), Failure::Declined);
+    let job = "Job for x.service failed because a timeout was exceeded.";
+    assert_eq!(why(job.into()), Failure::Other(job.into()));
 }

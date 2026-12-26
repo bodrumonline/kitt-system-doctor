@@ -37,7 +37,7 @@ export component AskPanel inherits Rectangle {
     TouchArea { clicked => { root.dismiss(); } }
     Card {
         width: Math.min(600px, root.width - 60px);
-        height: Math.min(col.preferred-height, root.height - 60px);
+        height: col.preferred-height;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
         TouchArea {}
@@ -46,24 +46,33 @@ export component AskPanel inherits Rectangle {
             spacing: 10px;
             Text { text: root.title; font-size: 16px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
             Text { text: Lang.tr ? "Onaylarsanız şunlar olur:" : "If you approve, this happens:"; color: Theme.text-dim; font-size: 12px; }
-            for e in root.effects: HorizontalLayout {
-                spacing: 10px;
-                VerticalLayout {
-                    padding-top: 5px;
+            // The buttons stay in sight however long the list is.
+            Scroll {
+                height: Math.min(inner.preferred-height, Math.max(80px, root.height - 260px));
+                inner := VerticalLayout {
                     alignment: start;
-                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: e.level == 2 ? Theme.err : (e.level == 1 ? Theme.warn : Theme.accent); }
-                }
-                Text { text: e.text; color: Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
-            }
-            if root.command != "": VerticalLayout {
-                spacing: 4px;
-                Text { text: Lang.tr ? "Çalıştırılacak komut" : "Command that will run"; color: Theme.text-dim; font-size: 12px; }
-                Rectangle {
-                    background: Theme.panel-bg;
-                    border-radius: 6px;
-                    VerticalLayout {
-                        padding: 8px;
-                        Text { text: root.command; color: Theme.text; font-size: 11px; wrap: char-wrap; }
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for e in root.effects: HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            padding-top: 5px;
+                            alignment: start;
+                            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: e.level == 2 ? Theme.err : (e.level == 1 ? Theme.warn : Theme.accent); }
+                        }
+                        Text { text: e.text; color: Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+                    }
+                    if root.command != "": VerticalLayout {
+                        spacing: 4px;
+                        Text { text: Lang.tr ? "Çalıştırılacak komut" : "Command that will run"; color: Theme.text-dim; font-size: 12px; }
+                        Rectangle {
+                            background: Theme.panel-bg;
+                            border-radius: 6px;
+                            VerticalLayout {
+                                padding: 8px;
+                                Text { text: root.command; color: Theme.text; font-size: 11px; wrap: char-wrap; }
+                            }
+                        }
                     }
                 }
             }

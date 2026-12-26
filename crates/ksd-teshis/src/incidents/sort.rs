@@ -2,6 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use ksd_olcum::faults::line::line;
+use ksd_olcum::faults::{self, Class, Faults};
 use ksd_olcum::journal::{self, Kind};
 use ksd_olcum::records::{Log, Note, Record};
 
@@ -15,6 +17,7 @@ pub enum Area {
     Disk,
     Memory,
     Processor,
+    Pcie,
     Gpu,
     Usb,
     Wifi,
@@ -32,6 +35,7 @@ impl Area {
             (Area::Memory, Lang::En) => "Memory",
             (Area::Processor, Lang::Tr) => "İşlemci",
             (Area::Processor, Lang::En) => "Processor",
+            (Area::Pcie, _) => "PCIe",
             (Area::Gpu, _) => "GPU",
             (Area::Usb, _) => "USB",
             (Area::Wifi, _) => "Wi-Fi",
@@ -52,8 +56,8 @@ pub(super) enum Topic {
     Kernel(Kind),
     /// A service or container reached its own limit; the machine had memory.
     MemoryLimit,
-    /// The device corrected the error itself.
-    Corrected,
+    /// A device or driver; see [`ksd_olcum::faults`].
+    Fault(Class),
     UncleanEnd,
     /// A named service.
     Unit,
@@ -66,11 +70,6 @@ pub(super) enum Topic {
     Notice(Area),
     /// Errors a program wrote into the log.
     Program,
-}
-
-pub(super) fn shutdown(r: &Record) -> bool {
-    r.program == "systemd-shutdown"
-        || r.program == "systemd-journald" && r.text.contains("PID 1 (systemd-shutdow")
 }
 
 /// Made for one command: systemd deletes these when they are over.
@@ -111,6 +110,7 @@ fn family(unit: &str) -> &str {
 
 pub(super) fn topic(
     r: &Record,
+    faults: &Faults,
     commands: &Commands,
     failing: &HashSet<&str>,
     dependent: &HashSet<&str>,
@@ -119,7 +119,7 @@ pub(super) fn topic(
         return Some((Topic::Crash, r.program.clone()));
     }
     if r.kernel {
-        return kernel(r);
+        return kernel(r, faults);
     }
     if r.program == "systemd-oomd" {
         let unit = r.text.strip_prefix("Killed ")?.split(' ').next()?;
@@ -214,8 +214,16 @@ fn wrapped(wrapper: &str, args: &[&str]) -> Option<usize> {
     args.iter().position(|w| !option(w))
 }
 
-fn kernel(r: &Record) -> Option<(Topic, String)> {
+/// Device, volume or program an error of the kernel is about.
+pub(crate) fn about(m: &str) -> String {
+    journal::kernel(m).map_or(String::new(), |(kind, device, _)| subject(&kind, device, m))
+}
+
+fn kernel(r: &Record, faults: &Faults) -> Option<(Topic, String)> {
     let m = r.text.as_str();
+    if let Some(l) = line(m) {
+        return Some((Topic::Fault(l.class), faults.subject(&r.boot, &l)));
+    }
     if let Some((kind, device, _)) = journal::kernel(m) {
         let subject = subject(&kind, device, m);
         let topic = match kind {
@@ -226,9 +234,6 @@ fn kernel(r: &Record) -> Option<(Topic, String)> {
             | Kind::MouseFound => return None,
             Kind::WifiDropped(_) => Topic::Kernel(Kind::WifiDropped(0)),
             Kind::OutOfMemory if m.contains("cgroup") => Topic::MemoryLimit,
-            Kind::HardwareError if m.contains("orrected") && !m.contains("ncorrected") => {
-                Topic::Corrected
-            }
             k => Topic::Kernel(k),
         };
         return Some((topic, subject));
@@ -243,14 +248,7 @@ fn kernel(r: &Record) -> Option<(Topic, String)> {
     }
     // Lines of a dump continue the message before them.
     let first = m.split([' ', ':', '(']).next().unwrap_or("");
-    let continued = r.text.starts_with(['<', '[', '"', '#'])
-        || m.contains("+0x")
-        || first.len() < 3
-        || [
-            "RIP", "Call", "Code", "RSP", "Hardware", "Node", "Not", "CPU", "Mem-Info", "Tasks",
-        ]
-        .contains(&first);
-    if r.priority > 4 || continued {
+    if r.priority > 4 || faults::continued(m) {
         return None;
     }
     let (area, name) = driver(first)?;
@@ -311,22 +309,10 @@ fn subject(kind: &Kind, device: &str, m: &str) -> String {
     match kind {
         Kind::DiskError => match m.split_once(" dev ") {
             Some((_, rest)) => rest.split([',', ' ']).next().unwrap_or("").to_string(),
-            None if device == "nvme" => {
-                let word = m.split([' ', ':']).nth(1).unwrap_or(device);
-                word.to_string()
-            }
             // `ata3.00` and `ata3` are the same socket.
             None => device.split('.').next().unwrap_or("").to_string(),
         },
         Kind::FilesystemError => between('(', ')').map(name).unwrap_or_default(),
-        Kind::GpuFault | Kind::HardwareError => pci(m).unwrap_or_default(),
-        Kind::Lockup => match m.split_once("task ") {
-            Some((_, rest)) => name(rest),
-            None => (m.rsplit_once('['))
-                .and_then(|(_, r)| r.split_once(':'))
-                .map(|(n, _)| n.to_string())
-                .unwrap_or_default(),
-        },
         Kind::OutOfMemory => {
             let killed = m.split_once("Killed process").map_or(m, |(_, r)| r);
             (killed.split_once('('))
@@ -342,19 +328,31 @@ fn subject(kind: &Kind, device: &str, m: &str) -> String {
     }
 }
 
+fn of_class(c: Class) -> Area {
+    match c {
+        c if c.graphics() => Area::Gpu,
+        Class::Machine => Area::Processor,
+        Class::MemoryError => Area::Memory,
+        Class::PcieResume | Class::PcieLink | Class::PcieError | Class::Usb4 => Area::Pcie,
+        Class::Nvme => Area::Disk,
+        Class::RuntimePm | Class::Acpi => Area::Driver,
+        _ => Area::Kernel,
+    }
+}
+
 pub(super) fn area(topic: &Topic) -> Area {
     match topic {
         Topic::Kernel(k) => match k {
             Kind::DiskError | Kind::FilesystemError => Area::Disk,
-            Kind::GpuFault => Area::Gpu,
             Kind::OutOfMemory => Area::Memory,
             Kind::UsbError | Kind::UsbGone | Kind::UsbFound | Kind::MouseFound => Area::Usb,
             Kind::WifiDropped(_) => Area::Wifi,
-            Kind::HardwareError | Kind::Overheated => Area::Processor,
-            Kind::Lockup | Kind::Boot | Kind::ShutdownBegun => Area::Kernel,
+            Kind::Overheated => Area::Processor,
+            Kind::Fault(c) => of_class(*c),
+            Kind::Boot | Kind::ShutdownBegun => Area::Kernel,
         },
         Topic::MemoryLimit => Area::Memory,
-        Topic::Corrected => Area::Processor,
+        Topic::Fault(c) => of_class(*c),
         Topic::UncleanEnd => Area::Kernel,
         Topic::Unit | Topic::Dependent | Topic::Temporary => Area::Service,
         Topic::Crash | Topic::Program => Area::Program,

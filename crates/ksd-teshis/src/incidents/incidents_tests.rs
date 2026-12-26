@@ -61,8 +61,12 @@ fn log(mut records: Vec<Record>) -> Log {
     }
 }
 
+fn found(l: &Log, units: &[ServiceInfo], p: &Present) -> Vec<Incident> {
+    find(l, &faults::find_on(l, &faults::Host::none()), units, p, NOW)
+}
+
 fn of(records: Vec<Record>) -> Vec<Incident> {
-    find(&log(records), &[], &Present::default(), NOW)
+    found(&log(records), &[], &Present::default())
 }
 
 fn only(records: Vec<Record>) -> Incident {
@@ -133,7 +137,7 @@ fn a_service_goes_on_failing_only_while_systemd_says_so() {
     let records = || log(vec![failed(9000.0, "sync.service", "exit-code")]);
     let state = |active: &str, sub: &str| {
         let s = [service("sync.service", active, sub)];
-        find(&records(), &s, &Present::default(), NOW)[0].state
+        found(&records(), &s, &Present::default())[0].state
     };
     assert_eq!(state("failed", "failed"), State::Ongoing);
     assert_eq!(state("activating", "auto-restart"), State::Ongoing);
@@ -147,7 +151,7 @@ fn a_failed_service_without_a_record_in_the_period_is_not_lost() {
         service("old.service", "failed", "failed"),
         service("fine.service", "active", "running"),
     ];
-    let all = find(&Log::default(), &s, &Present::default(), NOW);
+    let all = found(&Log::default(), &s, &Present::default());
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].state, State::Ongoing);
     assert_eq!((all[0].first, all[0].times), (None, 0));
@@ -164,7 +168,7 @@ fn a_read_only_file_system_goes_on_and_another_one_does_not() {
             read_only: HashSet::from([ro.to_string()]),
             ..Present::default()
         };
-        find(&l, &[], &p, NOW)[0].state
+        found(&l, &[], &p)[0].state
     };
     assert_eq!(state("sda1"), State::Ongoing);
     assert_eq!(state("sdb1"), State::Past);
@@ -238,7 +242,7 @@ fn temporary(result: &str, command: &str) -> Incident {
     let name = "run-p77-i78.service";
     let mut l = log(vec![failed(100.0, name, result)]);
     l.commands.insert(name.into(), command.into());
-    let mut all = find(&l, &[], &Present::default(), NOW);
+    let mut all = found(&l, &[], &Present::default());
     assert_eq!(all.len(), 1);
     all.remove(0)
 }
@@ -333,8 +337,15 @@ fn what_only_fails_during_shutdown_is_unimportant() {
 
 #[test]
 fn only_a_start_without_a_shutdown_before_it_is_unclean() {
-    let boot = |ago: f64| kernel(ago, "Linux version 7.0.0 (builder)");
-    let end = |ago: f64| shutdown(ago);
+    let in_boot = |boot: &str, r: Record| Record {
+        boot: boot.into(),
+        ..r
+    };
+    let boot = |ago: f64| {
+        let id = format!("b{ago}");
+        in_boot(&id, kernel(ago, "Linux version 7.0.0 (builder)"))
+    };
+    let end = |ago: f64| in_boot("b9000", shutdown(ago));
     assert!(of(vec![boot(9000.0), end(8000.0), boot(7900.0)]).is_empty());
     // What was before the first start is unknown.
     assert!(of(vec![boot(9000.0)]).is_empty());
@@ -402,7 +413,7 @@ fn a_corrected_hardware_error_is_less_than_an_uncorrected_one() {
         100.0,
         "pcieport 0000:00:01.1: AER: Corrected error message received from 0000:01:00.0",
     )]);
-    assert_eq!((i.weight, i.area), (0, Area::Processor));
+    assert_eq!((i.weight, i.area), (0, Area::Pcie));
 }
 
 #[test]
@@ -479,7 +490,7 @@ fn listed_one_time_commands_are_grouped_and_say_that_the_log_is_closed() {
         kernel: Some(ksd_olcum::reading::Why::PermissionDenied),
         ..Log::default()
     };
-    let all = find(&closed, &units, &Present::default(), NOW);
+    let all = found(&closed, &units, &Present::default());
     assert_eq!(all.len(), 2);
     assert_eq!((all[0].minor, all[1].minor), (false, true));
     assert_eq!(all[1].subject, "env → false");
@@ -488,7 +499,7 @@ fn listed_one_time_commands_are_grouped_and_say_that_the_log_is_closed() {
     let text = |l: &Log| {
         format!(
             "{:?}",
-            find(l, &units, &Present::default(), NOW)[0].parts(Lang::En)
+            found(l, &units, &Present::default())[0].parts(Lang::En)
         )
     };
     assert!(text(&closed).contains("could not be read"));
@@ -504,4 +515,40 @@ fn records_from_the_future_prove_nothing_about_now() {
         kernel(-900.0, DISK),
     ]);
     assert_eq!(i.state, State::Repeating);
+}
+
+#[test]
+fn the_field_case_is_shown_with_device_and_recovery() {
+    let l = faults::from_case(include_str!("../../../ksd-olcum/src/faults/case.txt"));
+    let host = faults::Host {
+        names: |ids| {
+            let name = |i: &faults::pci::Id| (*i, format!("{:04x}:{:04x}", i.vendor, i.device));
+            ids.iter().map(name).collect()
+        },
+        ..faults::Host::none()
+    };
+    let known = faults::find_on(&l, &host);
+    let all = find(&l, &known, &[], &Present::default(), NOW);
+    let of = |c: Class| -> Vec<&Incident> {
+        let is = |i: &&Incident| i.faults.first().is_some_and(|f| f.class == c);
+        all.iter().filter(is).collect()
+    };
+    let p = of(Class::PcieResume);
+    assert_eq!((p.len(), p[0].weight, p[0].minor), (1, 2, false));
+    assert_eq!((p[0].area, p[0].records, p[0].times), (Area::Pcie, 8, 2));
+    let parts = p[0].parts(Lang::Tr);
+    let part = |name: &str| parts.iter().find(|(l, _)| *l == name).unwrap().1.join(" ");
+    assert!(part("Donanım").contains("1b21:2421"));
+    assert!(part("Kurtarma").contains("Başarısız kurtarma"));
+    assert!(part("Olay kimliği").starts_with("event-"));
+    assert!(
+        of(Class::GpuFence)
+            .iter()
+            .all(|i| !i.minor && i.area == Area::Gpu)
+    );
+    assert!(of(Class::Worker).iter().all(|i| i.minor));
+    let g = of(Class::GpuFence);
+    assert_eq!((g.len(), g[0].times), (1, 5), "one chip at two addresses");
+    let ends = of(Class::UncleanEnd);
+    assert_eq!((ends.len(), ends[0].times), (1, 2));
 }

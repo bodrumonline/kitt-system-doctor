@@ -26,7 +26,7 @@ impl Signal {
 /// The descriptor pins whatever runs under the PID now; comparing the start
 /// time afterwards proves it is still the process the user saw, so a reused
 /// PID is never hit.
-fn open(target: ProcId) -> io::Result<OwnedFd> {
+pub(crate) fn open(target: ProcId) -> io::Result<OwnedFd> {
     // SAFETY: pidfd_open takes integers only; the result is checked below.
     let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, target.pid, 0) };
     if fd < 0 {

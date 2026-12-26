@@ -91,3 +91,50 @@ fn only_disks_for_data_count_as_read_only() {
         HashSet::from(["sda1".to_string(), "sdc1".to_string()])
     );
 }
+
+#[test]
+fn the_black_box_adds_only_what_did_not_reach_the_log() {
+    use crate::tape::Head;
+    let record = |boot: &str, up: f64, text: &str| Record {
+        at: 1000.0 + up,
+        up,
+        boot: boot.into(),
+        kernel: true,
+        text: text.into(),
+        ..Record::default()
+    };
+    let tape = |boot: &str| Tape {
+        head: Head {
+            boot: boot.into(),
+            at: 1000.0,
+            ..Head::default()
+        },
+        events: vec![
+            Event::new(0, 1050.0, 50.0, "kept by both"),
+            Event::new(1, 1070.0, 70.0, "nvme nvme0: controller is down"),
+        ],
+        ..Tape::default()
+    };
+    let mut log = Log {
+        records: vec![
+            record("a", 1.0, "start"),
+            record("a", 50.0, "kept by both"),
+            record("b", 100.0, "next start"),
+        ],
+        order: vec!["a".into(), "b".into()],
+        ..Log::default()
+    };
+    complete(&mut log, &[tape("a"), tape("unknown")]);
+    let texts: Vec<&str> = log.records.iter().map(|r| r.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "start",
+            "kept by both",
+            "nvme nvme0: controller is down",
+            "next start"
+        ]
+    );
+    assert_eq!(log.boxed.len(), 1);
+    assert_eq!(log.boxed["a"].len(), 1);
+}

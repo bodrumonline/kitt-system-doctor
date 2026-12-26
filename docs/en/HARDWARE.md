@@ -60,7 +60,7 @@ NVIDIA or Intel card.
 - Warning near the temperature limit: real on a Ryzen 7 9800X3D at 92–94 °C;
   other models imitated. Throttling counter of Intel: imitated.
 - Without a sensor the line stays empty and says why; `0 °C` is never shown.
-- Virtual machines: all 15 pages were opened in two complete desktops under
+- Virtual machines: all 18 pages were opened in two complete desktops under
   QEMU/KVM (Ubuntu 26.04 with GNOME on Wayland, Kali 2026.4 with XFCE on X11).
   VirtualBox and VMware were **not tried**.
 

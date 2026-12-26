@@ -1,6 +1,6 @@
 # Bilinen kısıtlamalar
 
-[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.6.0-beta.1
+[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.7.0-beta.1
 
 ## Ölçüm
 
@@ -30,12 +30,66 @@
   `systemd-journal` grubunda olmayan kullanıcı günlüğü okuyamaz. O zaman geçmiş
   hatalar eksik kalır ve sayfa bunu söyler.
 - **Sistem hataları**: yalnızca bilinen kayıt türleri açıklanır; çekirdeğin
-  diğer uyarıları yargısız, önemsiz olarak listelenir. USB, Wi-Fi ya da ekran
+  diğer uyarıları yargısız listelenir, teşhis ve raporlar kaç hatayı
+  sınıflandıramadığını yazar. AMD ekran kartı ve uyuyan PCIe aygıtı kuralları
+  gerçek günlüklerden gelir. NVIDIA ve Intel ekran kartı, EDAC, AER, USB4 ve NVMe
+  kuralları iletilerin bilinen yazımına göre hazırlandı, bu arızaları yaşayan bir
+  bilgisayarda denenmedi. USB, Wi-Fi ya da ekran
   kartı hatasının sürüp sürmediği yalnızca yeni kayıtlardan anlaşılır.
+- **Çöküş analizi** yalnızca diske ulaşanı görür. Donmada ya da elektrik
+  kesintisinde son saniyeler çoğunlukla eksiktir; öncesinde hiç kayıt olmayan
+  çöküş açıklanamaz. Çekirdeğin çöküş dökümleri (pstore) yalnızca yönetici
+  yetkisiyle okunur; sayfa o zaman bakamadığını yazar.
+- **Kara kutu**: donma ya da elektrik kesintisinden önceki son saniyeler eksik
+  kalabilir. Yalnızca oturumunuz açıkken çalışır. NVIDIA kartların değerleri ve Intel
+  grafiğin yükü kaydedilmez. 5 saniyeden kısa süren olaylar görünmeyebilir.
+- **Yapılandırma**: AGESA yalnızca yöneticiye açıktır, ölçülemedi olarak gösterilir.
+  RAM hızı firmware'in kendi tablosundan okunur. Sorunsuz sürenin olasılık
+  tahmini, çöküşlerin eşit dağıldığını varsayar; gerçekte nadiren öyledir.
 - **Tek seferlik komutlar**: günlük komutu ve isteyen süreci yazar, uygulamayı
   yazmaz. Birimin adı ya da komutun yolu da söylemiyorsa uygulama bilinmez.
 - Birçok anakartta kasa ve işlemci fanları görünmez, çünkü sensör yongasının
   sürücüsü yüklü değildir.
+
+## Raporlar
+
+- **Kişisel bilgiler** kurallarla tanınır: bu bilgisayarın kendisi hakkında
+  bildiği adlar ve adresler ile adres, dosya yolu, seri numarası ve anahtar gibi
+  biçimler. Başka bir programın serbest metnindeki bir ad ya da parola olduğu belirtilmeden
+  yazılmış bir parola fark edilmeyebilir. Önce önizlemeyi okuyun.
+- **Karşılaştırma** sorunları türüne ve aygıtına ya da programına göre eşler.
+  Arada aygıtın adı değiştiyse sorun bir kez ortadan kalkmış, bir kez yeni
+  görünür.
+- **Ortalamalar** yalnızca ölçülen süre içindir. Bekleme (PSI) değerleri ve
+  hizmet sayıları tek okumadır ve öyle işaretlenir.
+- Latin, Yunan ve Kiril dışındaki harfler PDF'te kutu olarak görünür; diğer
+  biçimler korur.
+- Dosyalar Poppler, Ghostscript ve hesap tablosunun yapısı okunarak denetlendi.
+  Microsoft Excel denenmedi.
+
+## Çözüm Merkezi
+
+- **Program planın ne yapacağını denetler, akıllıca olup olmadığını değil.** Yapay
+  zekâ yanılabilir. Her adımın amacını, değişikliğini ve riskini okuyun.
+- **Plan raporuna bağlıdır, imzalı değildir.** Program başka bilgisayarın planını
+  ve eski raporu fark eder. Planı kimin yazdığını bilemez.
+- **Çözülen sorun yalnızca 10 saniyelik ölçümlerle görülür.** Gelip giden bir
+  sorun rastlantıyla çözülmüş görünebilir.
+- **Hizmet önceliği ve sınırları** bilgisayar yeniden başlayınca kalkar; bunları
+  kalıcı yapan bir işlem yoktur.
+- **İşlemci önceliği** bir uygulamanın ya da hizmetin tamamının payını değiştirir;
+  yalnızca işlemci yetmediğinde ve aynı gruptakilere göre etkilidir.
+- **Disk önceliği** `bfq` ya da `mq-deadline` zamanlayıcısı ister. NVMe disklerin
+  çoğunda zamanlayıcı yoktur; orada adım reddedilir.
+- **Wi-Fi güç tasarrufu** `iw` programını ve yönetici yetkisini ister. Bağlantı
+  yenilenince eski değerine dönebilir.
+- **PCI aygıtının uyku izni** (`pci.runtime_pm`) yeniden başlatana kadar geçerlidir ve
+  yönetici yetkisi ister. Uyanık tutulan aygıt daha çok güç tüketir; ne kadar
+  olduğu ölçülmez. Uyanamayan bir aygıt, uyanık kalması istendiği anda bilgisayarı
+  kilitleyebilir. Arızaya yarayıp yaramadığını yalnızca zaman gösterir.
+- BIOS, RAM hızı, firmware, sürücü ve genel güç yönetimi hiçbir zaman
+  değiştirilmez; program bunları yalnızca gösterir.
+- Durdurulan ya da yeniden başlatılan hizmetin yarıda kalan işi geri gelmez.
 
 ## Sistemler
 
@@ -52,8 +106,18 @@
 
 - Paket imzasızdır ve paket deposu yoktur; güncellemeler elle kurulur.
 - Kullanım sayfası (`man`) ve yazılım merkezlerinde kayıt henüz yok.
-- Bir değişiklik tek tıkla geri alınamaz.
+- Yalnızca çözüm planıyla yapılan değişiklikler tıklayarak geri alınabilir;
+  süreç, hizmet ve başlangıç sayfalarında yapılanlar alınamaz.
+- Çözüm Merkezi sanal makinelerde denendi. Wi-Fi güç tasarrufu yalnızca benzetilmiş
+  bir kartla, dosya bırakma yalnızca GNOME (Wayland) ile denendi.
+- Disk önceliği yalnızca onu tanıyan zamanlayıcılarda çalışır (BFQ, kısmen
+  mq-deadline). Öncelik ve sınır değişiklikleri yeniden başlatınca kalkar.
 - Uzak rotalar yalnızca IPv4 üzerinden incelenir.
+- **Destek sayfası**: PayPal'ın sayfası dışarıdan tutar almaz, orada siz yazarsınız.
+  Sayfa programdan internetsiz sanal makinelerde açıldı; sınama için ödeme
+  yapılmadı.
+- Pencere ekrandan büyük açılmaz. 1280×720, 1366×768, 1600×900 ve 1920×1080
+  boylarında kullanıldı; daha küçük ekranlar denenmedi.
 - Sürecin tuttuğu bellek uzun oturumlarda yavaşça büyür: 45 dakikalık sürekli
   kullanımda 31 MB'tan 34 MB'a. Sızıntı bulunmadı. Sekiz saatlik koşu yapılmadı.
 - Ekran okuyucularla denenmedi.

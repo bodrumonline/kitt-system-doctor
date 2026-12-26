@@ -56,7 +56,7 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 - İşlemci sıcaklığı: AMD (`k10temp`) gerçek; Intel (`coretemp`) **doğrulanmadı**, ad eşleşmesi birim testinde.
 - Sıcaklık sınırına yaklaşma uyarısı: Ryzen 7 9800X3D üzerinde 92–94 °C ile gerçek; diğer modeller sentetik. Intel kısıtlama sayacı: sentetik.
 - Sensör yoksa ilgili satır nedeniyle birlikte boş kalır; `0 °C` yazılmaz (sentetik).
-- Sanal makine: pencerenin 15 sayfası QEMU/KVM üzerinde iki tam masaüstünde açıldı (Ubuntu 26.04 GNOME/Wayland, Kali 2026.4 XFCE/X11). VirtualBox ve VMware **denenmedi**.
+- Sanal makine: pencerenin 18 sayfası QEMU/KVM üzerinde iki tam masaüstünde açıldı (Ubuntu 26.04 GNOME/Wayland, Kali 2026.4 XFCE/X11). VirtualBox ve VMware **denenmedi**.
 
 ## Düzeltilen kusurlar
 

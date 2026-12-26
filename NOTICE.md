@@ -23,7 +23,9 @@ by the authors of rproc.
   notices: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 - The window uses [Slint](https://slint.dev) under the Slint Royalty-free
   License 2.0 and shows its `AboutSlint` component under Settings, About.
-- The Debian package contains letter shapes of Noto Sans, Copyright 2015 Google
+- Reports in PDF embed a reduced Noto Sans, kept in
+  [crates/ksd-rapor/font](crates/ksd-rapor/font) and made by
+  `scripts/pdf_font.py`, and the Debian package contains its letter shapes, Copyright 2015 Google
   LLC, SIL Open Font License 1.1: [OFL-1.1.txt](packaging/deb/OFL-1.1.txt).
 
 Mission Center, Magpie and Culprit (GPL-3.0) were studied and compared. No code

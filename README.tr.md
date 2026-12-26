@@ -2,16 +2,18 @@
 
 [English](README.md)
 
-Bu bilgisayar neden yavaş? KITT System Doctor bir Linux bilgisayarı ölçer ve
-nedeni, sorumlu programı, kanıtı ve ne kadar kesin olduğunu söyler. Ölçemediğini
-de söyler; hiçbir zaman sıfır diye göstermez.
+**Sorunu bulun. Nedenini anlayın. Güvenli çözümü uygulayın. Sonucu doğrulayın.**
+
+Bu bilgisayar neden yavaş, neden çöktü? KITT System Doctor bir Linux bilgisayarı
+ölçer; nedeni, sorumlu programı ya da aygıtı, kanıtı ve ne kadar kesin olduğunu
+söyler. Ölçemediğini de söyler; hiçbir zaman sıfır diye göstermez.
 
 **Sonsuza dek ücretsizdir:** bütün özellikler açık, reklam, abonelik, hesap ve
 telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
 ![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
 
-> **Herkese açık ilk beta, sürüm 0.6.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
+> **Herkese açık beta, sürüm 0.7.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
 > makinede geliştirildi ve sınandı. Lütfen [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md)
 > okuyun.
 
@@ -27,29 +29,48 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 - **Yazılım sayfaları.** Süreçler, hizmetler, başlangıç uygulamaları ve otomatik
   görevler.
 - **Sistem hataları.** Olaylara gruplanmış günlük kayıtları; kodlarının anlamı,
-  nedenleri, önerileri ve hâlâ sürüp sürmediği.
+  nedenleri, önerileri ve hâlâ sürüp sürmediği. Ekran kartı ve PCIe hataları
+  geldikleri aygıta bağlanır.
+- **Çöküş analizi.** Önceki oturumlar nasıl bitti, çöküşten önceki saatte hangi
+  aygıtta ne oldu, çöküşlerin ortak yanı ne; BIOS, çekirdek ya da yapılandırma
+  değişikliğinden sonra azaldılar mı.
+- **Kara kutu (Black Box Recorder).** İsteğe bağlı, varsayılan olarak kapalı.
+  Yükün, sıcaklıkların, belleğin, disklerin ve ekran kartlarının son 30 dakikasını
+  saklar; çöküş iz bırakır.
+- **Raporlar.** Markdown, PDF, Excel, JSON ya da düz metin; bilgisayarınızda
+  oluşturulur, kişisel bilgiler gizlenir, önce önizleme gösterilir. İki rapor
+  karşılaştırılabilir.
+- **AI Repair Bridge.** Raporu, olası hedefleri ve izin verilen işlemleri
+  seçtiğiniz yapay zekâ için tek metinde toplar. Program yapay zekâ içermez ve
+  hiçbirine bağlanmaz: metni siz iletirsiniz, dönen plan bilgisayarınızda adım
+  adım denetlenir.
+- **Çözüm Merkezi.** Böyle bir planı ya da bir kişinin yazdığını açık dosya
+  biçiminden yükler. Her adımın hedefini, riskini, tam komutunu ve geri alınışını
+  gösterir, yalnızca seçip onayladıklarınızı çalıştırır; önce ve sonra ölçer, geri
+  alınabileni geri alır.
 - **Komut satırı.** `ksd-cli` aynı ölçümleri ve teşhisi yazar.
 
 Türkçe ve İngilizce.
 
 ## Ne yapmaz
 
-- Arkada hizmet bırakmaz; pencere kapanınca hiçbir şey çalışmaz.
+- Arkada hizmet bırakmaz; pencere kapanınca hiçbir şey çalışmaz. Tek istisna
+  çöküşler için kara kutudur; o da yalnızca siz açık tuttuğunuz sürece.
 - Hiçbir yere veri göndermez. Gecikme, rota ve hız testi yalnızca siz
-  başlatınca çalışır.
+  başlatınca çalışır; destek sayfası PayPal'ı yalnızca düğmesine basınca açar.
 - Kendiliğinden hiçbir şeyi değiştirmez. Her işlem önce etkilerini ve tam
   komutu gösterir, onayınızı bekler.
 - Pencere hiçbir zaman yönetici olarak çalışmaz.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS üzerine kurulum
 
-[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb)
-ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.6.0-beta.1/kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256)
+[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb)
+ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256)
 aynı klasöre indirin, sonra:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.6.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.6.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.7.0-beta.1_amd64.deb
 ```
 
 Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
@@ -62,7 +83,11 @@ Sanal makinede çekildi. Durumlar hazırlandı, ölçümler gerçektir.
 
 | | |
 |---|---|
-| ![Kanıt, kesinlik ve bilinmeyenler](img/diagnosis-tr.png) | ![Olaylara gruplanmış günlük hataları (İngilizce)](img/errors-en.png) |
+| ![Kanıt, kesinlik ve bilinmeyenler](img/diagnosis-tr.png) | ![Beklenmeyen bir bitiş ve kara kutunun son ölçümleri](img/crash-tr.png) |
+| ![Olaylara gruplanmış günlük hataları](img/errors-tr.png) | ![Hangi program kiminle konuşuyor, onu ne sınırlıyor](img/connections-tr.png) |
+| ![Önizlemesiyle rapor; kişisel bilgiler gizlenir](img/reports-tr.png) | ![AI Repair Bridge: seçtiğiniz yapay zekâya vereceğiniz talep](img/bridge-tr.png) |
+| ![Bu bilgisayarda denetlenen çözüm planı: her adımın hedefi, riski, değişikliği ve komutu](img/repair-tr.png) | ![Her değişiklik önce etkilerini ve tam komutu gösterir](img/approval-tr.png) |
+| ![Kara kutu: neyi saklar, neyi almaz](img/black-box-tr.png) | |
 
 ## Komut satırı
 
@@ -71,6 +96,8 @@ ksd-cli teshis    # neden yavaş, yaklaşık 12 saniye
 ksd-cli ozet      # sistemin durumu
 ksd-cli ag 3      # hizmet, süreç ve bağlantıya göre TCP
 ksd-cli gecikme   # modemin yanıt süresi
+ksd-cli rapor --dosya rapor.pdf   # rapor; biçimi dosya uzantısı belirler
+ksd-cli plan cozum.ksdrepair      # çözüm planını denetler; bir şey değiştirmez
 ```
 
 ## Belgeler
@@ -79,6 +106,7 @@ ksd-cli gecikme   # modemin yanıt süresi
 |---|---|
 | [Kullanım kılavuzu](docs/tr/KULLANIM.md) | bulgu okuma, bütün sayfalar, işlemler |
 | [Kurulum ve kaldırma](docs/tr/KURULUM.md) | kaynaktan derleme de burada |
+| [Dosya biçimleri](docs/tr/DOSYA-BICIMLERI.md) | `.ksdreport`, `.ksdrepair`, `.ksdresult` |
 | [Sık sorulan sorular](docs/tr/SSS.md) | |
 | [Donanım](docs/tr/DONANIM.md) | gerçek aygıtta ne sınandı, ne sınanmadı |
 | [Bilinen kısıtlamalar](docs/tr/KISITLAMALAR.md) | |
@@ -106,10 +134,18 @@ ksd-cli gecikme   # modemin yanıt süresi
 - Kendi ağ alanındaki kapsayıcılar görülmez.
 - Flatpak ve Snap diğer süreçleri programdan gizler; bu yüzden sunulmaz.
 
-## Bağış
+## Destek
 
-İsteyen 1 USD ya da daha fazla bağış yapabilir. Yapmayan için kilitli özellik,
-bekleme ya da hatırlatma yoktur. Henüz bağış bağlantısı yok.
+İsterseniz çalışmayı 1, 3, 5 ya da 10 USD ile destekleyebilirsiniz: menünün en
+altındaki altın kalp, **Destek Ol**, tarayıcınızda
+[PayPal sayfasını](https://www.paypal.com/ncp/payment/625ELFAHCRSPA) açar. Tutarı
+orada siz yazarsınız. Destek gönüllüdür ve karşılığında bir şey verilmez: bütün
+özellikler ücretsiz kalır; destek vermeyen için kilitli özellik, bekleme ya da
+hatırlatma yoktur. Proje bir yardım kuruluşu değildir; ödemeler vergiden
+düşülebilen bağış sayılmaz. Sayfa açılıyor, ama gerçek bir ödeme henüz sınanmadı;
+orada bir sorun yaşarsanız lütfen bildirin.
+
+![Destek sayfası: 1, 3, 5 ya da 10 USD ve ücretsiz kalanlar](img/support-tr.png)
 
 ## Lisans
 

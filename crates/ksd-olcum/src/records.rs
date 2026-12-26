@@ -4,8 +4,10 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
+use crate::faults;
 use crate::journal;
 use crate::reading::Why;
+use crate::tape::{self, Event, Tape};
 
 const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT";
 
@@ -34,6 +36,8 @@ pub enum Note {
 pub struct Record {
     /// Seconds since 1970.
     pub at: f64,
+    /// Seconds since the start of the kernel.
+    pub up: f64,
     pub boot: String,
     /// 0 emergency … 3 error, 4 warning … 7 debug.
     pub priority: u8,
@@ -54,42 +58,35 @@ pub struct Log {
     pub commands: HashMap<String, String>,
     /// Without membership in `adm` the kernel's records stay hidden.
     pub kernel: Option<Why>,
+    /// Starts in the order they ran.
+    pub order: Vec<String>,
+    /// Messages of the kernel in `records` that only the black box kept, by
+    /// start.
+    pub boxed: HashMap<String, Vec<Event>>,
 }
 
 /// Programs that tell about the system as a whole.
 const SYSTEM: [&str; 3] = ["systemd-shutdown", "systemd-journald", "systemd-oomd"];
 
+const KERNEL: [&str; 7] = [
+    "_TRANSPORT=kernel",
+    "+",
+    "SYSLOG_IDENTIFIER=systemd-shutdown",
+    "+",
+    "SYSLOG_IDENTIFIER=systemd-journald",
+    "+",
+    "SYSLOG_IDENTIFIER=systemd-oomd",
+];
+
 /// Records of the kernel, failures systemd reports and errors of programs from
 /// `since` until now.
 pub fn read(since: f64) -> Result<Log, Why> {
-    let kernel = export(
-        &[
-            "_TRANSPORT=kernel",
-            "+",
-            "SYSLOG_IDENTIFIER=systemd-shutdown",
-            "+",
-            "SYSLOG_IDENTIFIER=systemd-journald",
-            "+",
-            "SYSLOG_IDENTIFIER=systemd-oomd",
-        ],
-        since,
-    )?;
+    let mut out = read_kernel(since)?;
     let notes = [UNIT_FAILED, START_FAILED, EXITED, CRASHED].map(|id| format!("MESSAGE_ID={id}"));
     let notes: Vec<&str> = notes.iter().map(String::as_str).collect();
     let units = export(&notes, since)?;
     let programs = export(&["--priority=err"], since)?;
 
-    let mut out = Log::default();
-    let mut read_kernel = parse(&kernel);
-    if !read_kernel.iter().any(|r| r.kernel) {
-        // Even a quiet kernel writes some during start, but not every hour.
-        out.kernel = journal::kernel_hidden().then_some(Why::PermissionDenied);
-    }
-    read_kernel.retain(|r| match r.kernel {
-        true => r.priority <= 4 || known(&r.text),
-        false => SYSTEM.contains(&r.program.as_str()),
-    });
-    out.records = read_kernel;
     out.records.extend(parse(&units));
     let others = parse(&programs).into_iter();
     out.records.extend(
@@ -107,8 +104,110 @@ pub fn read(since: f64) -> Result<Log, Why> {
     Ok(out)
 }
 
+/// The kernel and system records alone: enough for the faults of devices.
+pub fn read_kernel(since: f64) -> Result<Log, Why> {
+    let text = export(&KERNEL, since)?;
+    let mut records = parse(&text);
+    // Even a quiet kernel writes some during start, but not every hour.
+    let hidden = !records.iter().any(|r| r.kernel) && journal::kernel_hidden();
+    let order = order(&records);
+    records.retain(|r| match r.kernel {
+        true => r.priority <= 4 || known(&r.text) || faults::needed(&r.text),
+        false => SYSTEM.contains(&r.program.as_str()),
+    });
+    let mut log = Log {
+        records,
+        kernel: hidden.then_some(Why::PermissionDenied),
+        order,
+        ..Log::default()
+    };
+    if let Ok(cut) = tape::cut_short(&tape::folder(), since) {
+        complete(&mut log, &cut);
+    }
+    Ok(log)
+}
+
+/// Adds what the kernel wrote after the last record that reached the disk.
+pub fn complete(log: &mut Log, tapes: &[Tape]) {
+    for t in tapes {
+        let boot = &t.head.boot;
+        if !log.order.contains(boot) {
+            continue;
+        }
+        let own = |r: &&Record| r.boot == *boot;
+        let end = (log.records.iter().filter(own)).fold(0.0, |m: f64, r| m.max(r.up));
+        let new: Vec<Event> = (t.events.iter())
+            .filter(|e| e.up > end + 0.001)
+            .cloned()
+            .collect();
+        let last = log.records.iter().rposition(|r| r.boot == *boot);
+        let mut at = last.map_or_else(
+            || log.records.partition_point(|r| r.at < t.head.at),
+            |i| i + 1,
+        );
+        for e in &new {
+            let record = Record {
+                at: e.at,
+                up: e.up,
+                boot: boot.clone(),
+                priority: 3,
+                kernel: true,
+                program: "kernel".into(),
+                text: e.text.clone(),
+                ..Record::default()
+            };
+            log.records.insert(at, record);
+            at += 1;
+        }
+        if !new.is_empty() {
+            log.boxed.entry(boot.clone()).or_default().extend(new);
+        }
+    }
+}
+
+/// What the kernel wrote of errors and faults in this start since `since`,
+/// oldest first. Cheap enough to ask for again and again.
+pub fn kernel_errors(since: f64) -> Result<Vec<Record>, Why> {
+    let since = format!("--since=@{since:.0}");
+    let fields = "--output-fields=MESSAGE,PRIORITY,_TRANSPORT";
+    let args = [
+        "-b",
+        "-n500",
+        "-o",
+        "export",
+        fields,
+        &since,
+        "_TRANSPORT=kernel",
+    ];
+    let mut all = parse(&journal::query(&args)?);
+    all.retain(|r| r.priority <= 3 || faults::line::line(&r.text).is_some());
+    Ok(all)
+}
+
+/// The last records of one start, of all programs, oldest first.
+pub fn tail(boot: &str, count: usize) -> Result<Vec<Record>, Why> {
+    if !faults::is_boot(boot) {
+        return Err(Why::NoTarget);
+    }
+    let (boot, count) = (format!("_BOOT_ID={boot}"), format!("-n{count}"));
+    let text = journal::query(&["-o", "export", FIELDS, &count, &boot])?;
+    Ok(parse(&text))
+}
+
+/// The journal keeps the order things happened in, whatever the clock said.
+fn order(records: &[Record]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for r in records {
+        if !r.boot.is_empty() && out.last() != Some(&r.boot) && !out.contains(&r.boot) {
+            out.push(r.boot.clone());
+        }
+    }
+    out
+}
+
 fn known(text: &str) -> bool {
     journal::kernel(text).is_some()
+        || faults::line::line(text).is_some()
         || text.contains("reset succeeded")
         || text.starts_with("oom-kill:")
         || text.contains("segfault at")
@@ -165,6 +264,9 @@ fn parse(text: &str) -> Vec<Record> {
             };
             Some(Record {
                 at: get("__REALTIME_TIMESTAMP")?.parse::<f64>().ok()? / 1e6,
+                up: (get("__MONOTONIC_TIMESTAMP"))
+                    .and_then(|t| t.parse::<f64>().ok())
+                    .map_or(0.0, |t| t / 1e6),
                 boot: own("_BOOT_ID"),
                 priority: get("PRIORITY").and_then(|p| p.parse().ok()).unwrap_or(6),
                 // Programs write into the kernel's buffer as well while the

@@ -6,6 +6,8 @@
 use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::faults::line::line;
+use crate::faults::{Class, Level, Step};
 use crate::reading::Why;
 use crate::run;
 
@@ -23,11 +25,8 @@ pub enum Kind {
     MouseFound,
     DiskError,
     FilesystemError,
-    GpuFault,
-    /// Reported by the processor or a PCIe device itself.
-    HardwareError,
-    /// The kernel noticed a processor or task that made no progress.
-    Lockup,
+    /// A device, driver or the kernel itself; see [`crate::faults`].
+    Fault(Class),
     OutOfMemory,
     Overheated,
     /// The access point ended the connection, with its reason code.
@@ -144,7 +143,7 @@ fn span(since: f64, until: f64, now: f64) -> Vec<String> {
 
 /// An unprivileged user outside the `adm` group sees no kernel records at all;
 /// even a quiet kernel writes some during start.
-pub(crate) fn kernel_hidden() -> bool {
+pub fn kernel_hidden() -> bool {
     query(&["-n", "1", "_TRANSPORT=kernel"]).is_ok_and(|s| s.trim().is_empty())
 }
 
@@ -272,33 +271,17 @@ pub fn kernel(m: &str) -> Option<(Kind, &str, &str)> {
             m.rsplit_once("Reason: ")?.1.trim_end_matches(')'),
         ));
     }
+    // What a healthy start also writes is no event.
+    if let Some(l) = line(m).filter(|l| l.level > Level::Note || l.step == Step::Detail) {
+        return Some((Kind::Fault(l.class), l.bdf, m));
+    }
     let kind = if has(&["xhci_hcd"]) && has(&["died", "not responding", "HC halted"]) {
         Kind::UsbError
-    } else if has(&[
-        "soft lockup",
-        "hard LOCKUP",
-        "blocked for more than",
-        "detected stalls",
-        "self-detected stall",
-    ]) {
-        Kind::Lockup
     } else if has(&[
         "Out of memory: Killed",
         "Memory cgroup out of memory: Killed",
     ]) {
         Kind::OutOfMemory
-    } else if has(&[
-        "[Hardware Error]",
-        "Machine check events logged",
-        "Uncorrected",
-        "Uncorrectable",
-    ]) || (m.contains("AER:") && m.contains("error"))
-    {
-        Kind::HardwareError
-    } else if m.contains("amdgpu") && m.contains("ring ") && m.contains("timeout")
-        || has(&["GPU reset begin", "GPU HANG", "NVRM: Xid"])
-    {
-        Kind::GpuFault
     } else if has(&[
         "EXT4-fs error",
         "Remounting filesystem read-only",
@@ -308,13 +291,7 @@ pub fn kernel(m: &str) -> Option<(Kind, &str, &str)> {
     ]) && has(&["error", "read-only", "critical", "orruption"])
     {
         Kind::FilesystemError
-    } else if has(&[
-        "I/O error, dev",
-        "critical medium error",
-        "controller is down",
-        "failed command:",
-    ]) || (m.contains("nvme") && has(&["timeout", "resetting controller"]))
-    {
+    } else if has(&["I/O error, dev", "critical medium error", "failed command:"]) {
         Kind::DiskError
     } else if has(&[
         "temperature above threshold",

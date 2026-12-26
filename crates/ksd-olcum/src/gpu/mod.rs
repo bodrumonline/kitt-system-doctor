@@ -192,9 +192,26 @@ pub struct GpuCollector {
     cards: Vec<Card>,
     scanned: Instant,
     ram_total: u64,
+    /// Address of the only card to read.
+    only: Option<String>,
 }
 
 impl GpuCollector {
+    /// One card alone and without NVIDIA's library, which takes more memory
+    /// than all of the rest and holds the card open.
+    pub fn one(address: &str) -> Self {
+        let mut own = Self {
+            nvml: None,
+            nvml_missing: true,
+            cards: vec![],
+            scanned: Instant::now(),
+            ram_total: meminfo_total_bytes(),
+            only: Some(address.into()),
+        };
+        own.update(scan::cards());
+        own
+    }
+
     pub fn init() -> Self {
         Self {
             nvml: None,
@@ -202,6 +219,7 @@ impl GpuCollector {
             cards: scan::cards().into_iter().map(Card::new).collect(),
             scanned: Instant::now(),
             ram_total: meminfo_total_bytes(),
+            only: None,
         }
     }
 
@@ -260,11 +278,14 @@ impl GpuCollector {
     }
 
     /// Keeps what is known about cards that are still there.
-    fn update(&mut self, found: Vec<Found>) {
+    fn update(&mut self, mut found: Vec<Found>) {
+        if let Some(only) = &self.only {
+            found.retain(|f| pci_address(&f.device) == *only);
+        }
         if self.cards.iter().map(|c| &c.found).eq(&found) {
             return;
         }
-        self.nvml_missing = false;
+        self.nvml_missing = self.only.is_some();
         let mut old = std::mem::take(&mut self.cards);
         self.cards = found
             .into_iter()
@@ -307,6 +328,17 @@ pub fn pci_name(address: &str) -> String {
 fn is_asleep(device: &Path) -> bool {
     fs::read_to_string(device.join("power/runtime_status"))
         .is_ok_and(|s| matches!(s.trim(), "suspended" | "suspending"))
+}
+
+/// Whether a graphics device sits on a card or in the processor.
+pub(crate) fn form_of(device: &Path, vendor: u32) -> Form {
+    match vendor {
+        scan::AMD => amd::form(device),
+        scan::INTEL => intel::form(device),
+        scan::NVIDIA => Form::Card,
+        v if scan::is_virtual(v) => Form::Virtual,
+        _ => Form::Unknown,
+    }
 }
 
 fn pci_address(device: &Path) -> String {

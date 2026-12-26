@@ -8,6 +8,26 @@ export component Card inherits Rectangle {
     in-out property <length> pad: 12px;
 }
 
+// Drawn on a grid of 16 x 16.
+export component Heart inherits Rectangle {
+    in property <length> size: 16px;
+    in property <color> shade;
+    width: root.size;
+    height: root.size;
+    Path {
+        fill: root.shade;
+        viewbox-width: 16; viewbox-height: 16; width: 100%; height: 100%;
+        MoveTo { x: 8; y: 14.4; }
+        CubicTo { control-1-x: 4.6; control-1-y: 11.8; control-2-x: 1; control-2-y: 8.9; x: 1; y: 5.6; }
+        CubicTo { control-1-x: 1; control-1-y: 3.4; control-2-x: 2.7; control-2-y: 1.8; x: 4.7; y: 1.8; }
+        CubicTo { control-1-x: 6.1; control-1-y: 1.8; control-2-x: 7.3; control-2-y: 2.5; x: 8; y: 3.8; }
+        CubicTo { control-1-x: 8.7; control-1-y: 2.5; control-2-x: 9.9; control-2-y: 1.8; x: 11.3; y: 1.8; }
+        CubicTo { control-1-x: 13.3; control-1-y: 1.8; control-2-x: 15; control-2-y: 3.4; x: 15; y: 5.6; }
+        CubicTo { control-1-x: 15; control-1-y: 8.9; control-2-x: 11.4; control-2-y: 11.8; x: 8; y: 14.4; }
+        Close { }
+    }
+}
+
 export component Panel inherits Rectangle {
     background: Theme.panel-bg;
     border-radius: 8px;

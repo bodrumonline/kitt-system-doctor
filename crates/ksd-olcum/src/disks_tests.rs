@@ -111,3 +111,33 @@ fn a_drive_with_several_paths_is_asked_through_its_first_controller() {
     assert_eq!(grouped, group.join("nvme0"));
     assert_eq!(plain, group);
 }
+
+#[test]
+fn traffic_is_what_passed_between_two_looks() {
+    let old = Counters {
+        read: 1000,
+        written: 0,
+        reads: 10,
+        writes: 0,
+        read_ms: 50,
+        write_ms: 0,
+        busy_ms: 100,
+        queued_ms: 0,
+    };
+    let new = Counters {
+        read: 6000,
+        writes: 10,
+        write_ms: 200,
+        busy_ms: 2600,
+        ..old
+    };
+    let t = traffic(&new, &old, 5.0);
+    assert_eq!((t.busy, t.wait_ms, t.read), (0.5, Some(20.0), 1000.0));
+    assert_eq!(
+        traffic(&old, &old, 5.0).wait_ms,
+        None,
+        "no request, no wait"
+    );
+    // A disk that was replaced starts at zero again.
+    assert_eq!(traffic(&old, &new, 5.0).read, 0.0);
+}

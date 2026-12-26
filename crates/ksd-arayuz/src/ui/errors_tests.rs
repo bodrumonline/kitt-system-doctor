@@ -31,7 +31,13 @@ fn state(records: Vec<Entry>) -> State {
     };
     State {
         data: Some(Data {
-            incidents: incidents::find(&log, &[], &Present::default(), 1e6),
+            incidents: incidents::find(
+                &log,
+                &faults::find_on(&log, &faults::Host::none()),
+                &[],
+                &Present::default(),
+                1e6,
+            ),
             log: None,
             kernel: None,
         }),

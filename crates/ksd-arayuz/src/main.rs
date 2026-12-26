@@ -1,9 +1,11 @@
 slint::include_modules!();
 
 mod app;
+mod files;
 mod lang;
 mod paths;
 mod settings;
+mod support;
 mod theme;
 mod ui;
 

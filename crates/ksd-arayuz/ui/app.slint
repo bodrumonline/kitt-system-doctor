@@ -1,6 +1,6 @@
 import { Theme, Lang } from "theme.slint";
 import { Card, Panel, StatRow, SmallButton, Scroll, Plot } from "widgets.slint";
-import { CardData, GraphSeries, CoreCell, StatLine, PathField, ProcRow, ServiceRow, StartupRow, RefreshPreset, AttribRow, MenuEntry, FindingCard, ErrorItem, HomeTile, HomeApp, HomeNet, HomeLeftover, EffectRow, UnitLink, JobRow, FindingPart, InfoGroup, UserRow, TableRow } from "structs.slint";
+import { CardData, GraphSeries, CoreCell, StatLine, PathField, ProcRow, ServiceRow, StartupRow, RefreshPreset, AttribRow, MenuEntry, FindingCard, ErrorItem, CrashSession, CrashStep, ChangeGroup, NamedLine, RecordedCurve, HomeTile, HomeApp, HomeNet, HomeLeftover, EffectRow, UnitLink, JobRow, FindingPart, InfoGroup, UserRow, TableRow, PreviewLine, RepairStep, RepairEntry } from "structs.slint";
 import { Sidebar } from "sidebar.slint";
 import { Performance } from "performance.slint";
 import { Processes } from "processes.slint";
@@ -11,8 +11,12 @@ import { Overview } from "overview.slint";
 import { Diagnosis } from "diagnosis.slint";
 import { Sensors, Usb } from "hardware.slint";
 import { Errors } from "errors.slint";
+import { Crash } from "crash.slint";
+import { Reports } from "report.slint";
+import { Repair } from "repair.slint";
 import { Network } from "network.slint";
 import { Jobs } from "jobs.slint";
+import { Support } from "support.slint";
 import { UnitPanel } from "unit.slint";
 import { AskPanel } from "ask.slint";
 
@@ -31,6 +35,19 @@ export component MainWindow inherits Window {
     in-out property <int> tab: 5;
     in property <bool> has-battery;
     callback select-tab(int);
+
+    // --- Voluntary support ---
+    in property <[string]> support-amounts;
+    in property <int> support-chosen;
+    in property <bool> support-test: true;
+    in property <bool> support-typed;
+    in property <bool> support-busy;
+    in property <bool> support-failed;
+    in property <string> support-note;
+    in property <string> support-link;
+    callback support-choose(int);
+    callback support-open();
+    callback support-copy();
 
     // --- Pause (freezes sampling so a moment can be inspected) ---
     in-out property <bool> paused;
@@ -135,6 +152,118 @@ export component MainWindow inherits Window {
     callback diag-back();
     callback diag-go(int, int);
 
+    // --- Reports ---
+    in property <bool> report-comparing;
+    in property <[string]> report-kinds;
+    in property <int> report-kind;
+    in property <[string]> report-parts;
+    in property <[bool]> report-parts-on;
+    in property <[string]> report-subjects;
+    in property <int> report-subject;
+    in property <int> report-duration;
+    in property <int> report-period;
+    in property <bool> report-latency;
+    in property <bool> report-anonymous: true;
+    in property <bool> report-asking;
+    in property <bool> report-running;
+    in property <float> report-progress;
+    in property <string> report-status;
+    in property <int> report-status-level;
+    in property <bool> report-has-saved;
+    in property <[PreviewLine]> report-lines;
+    in property <bool> report-ready;
+    in property <int> report-format;
+    in property <[string]> report-found;
+    // The request for a repair plan is shown instead of the report.
+    in property <bool> report-requesting;
+    in property <bool> report-can-request;
+    callback report-request(bool);
+    callback report-save-request();
+    callback report-save-diagnosis();
+    in-out property <string> report-folder;
+    in-out property <string> report-before;
+    in-out property <string> report-after;
+    in-out property <bool> report-reading;
+    callback report-show-compare(bool);
+    callback report-pick-kind(int);
+    callback report-toggle-part(int);
+    callback report-pick-subject(int);
+    callback report-pick-duration(int);
+    callback report-pick-period(int);
+    callback report-toggle-latency();
+    callback report-toggle-anonymous();
+    callback report-answer(bool);
+    callback report-begin();
+    callback report-cancel();
+    callback report-pick-format(int);
+    callback report-save();
+    callback report-copy();
+    callback report-open-folder();
+    callback report-list-folder();
+    callback report-use-before(int);
+    callback report-use-after(int);
+
+    // --- Repair Center ---
+    in property <bool> repair-history;
+    in property <int> repair-phase;
+    in property <float> repair-progress;
+    in property <string> repair-status;
+    in property <int> repair-status-level;
+    in property <bool> repair-has-saved;
+    in property <[string]> repair-faults;
+    in property <[string]> repair-found;
+    in property <string> repair-title;
+    in property <string> repair-summary;
+    in property <[StatLine]> repair-facts;
+    in property <[EffectRow]> repair-notices;
+    in property <[RepairStep]> repair-steps;
+    in property <int> repair-taken;
+    in property <int> repair-undo-count;
+    in property <string> repair-counts;
+    in property <string> repair-caution;
+    in property <[UserRow]> repair-values;
+    in property <[EffectRow]> repair-problems;
+    in property <bool> repair-anonymous: true;
+    in property <[RepairEntry]> repair-entries;
+    in property <bool> repair-dragged;
+    in-out property <string> repair-path;
+    callback repair-show-history(bool);
+    callback repair-open-path();
+    callback repair-open-found(int);
+    callback repair-paste();
+    callback repair-reload();
+    callback repair-cancel();
+    callback repair-close();
+    callback repair-take(int);
+    callback repair-refuse(int);
+    callback repair-take-all();
+    callback repair-apply();
+    callback repair-stop();
+    callback repair-again();
+    callback repair-undo(int);
+    callback repair-undo-all();
+    callback repair-undo-earlier(int, int);
+    callback repair-toggle-anonymous();
+    callback repair-save();
+    callback repair-open-folder();
+
+    // Only a text field reaches the clipboard without a helper program.
+    public function copy-text(text: string) {
+        clip.text = text;
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+    }
+    public function pasted-text() -> string {
+        clip.text = "";
+        clip.paste();
+        clipped = clip.text;
+        clip.text = "";
+        return clipped;
+    }
+    property <string> clipped;
+    clip := TextInput { width: 0px; height: 0px; visible: false; single-line: false; }
+
     // --- Sensors, peripherals, errors ---
     in property <[InfoGroup]> sensor-left;
     in property <[InfoGroup]> sensor-right;
@@ -164,6 +293,65 @@ export component MainWindow inherits Window {
     callback error-show-minor();
     callback error-go(int, int);
     callback error-open-log();
+
+    // --- Crash analysis ---
+    in property <bool> crash-loading;
+    in property <int> crash-level: -1;
+    in property <string> crash-headline;
+    in property <string> crash-subline;
+    in property <string> crash-limits;
+    in property <int> crash-section;
+    in property <[CrashSession]> crash-sessions;
+    in property <int> crash-chosen;
+    in property <string> crash-title;
+    in property <[FindingPart]> crash-verdict;
+    in property <[CrashStep]> crash-steps;
+    in property <string> crash-steps-note;
+    in property <[FindingCard]> crash-suspects;
+    in property <[CrashStep]> crash-after;
+    in property <[NamedLine]> crash-gear;
+    in property <string> crash-records;
+    in property <[RecordedCurve]> crash-curves;
+    in property <string> crash-unmeasured;
+    in property <bool> crash-curves-long;
+    callback crash-pick-curves(bool);
+    in property <int> box-level: -1;
+    in property <string> box-headline;
+    in property <bool> box-usable;
+    in property <bool> box-runs;
+    in property <bool> box-auto;
+    in property <[NamedLine]> box-lines;
+    in property <[TableRow]> box-rows;
+    callback box-act(bool);
+    in property <[NamedLine]> crash-common;
+    in property <[NamedLine]> crash-devices;
+    callback crash-reload();
+    callback crash-report();
+    callback crash-latest();
+    callback crash-choose-section(int);
+    callback crash-choose(int);
+    callback crash-go(int, int);
+    callback crash-open-records();
+    in property <string> setup-note;
+    in property <bool> setup-busy;
+    in property <string> setup-saved;
+    in property <bool> setup-open;
+    in property <[string]> setup-keys;
+    in property <int> setup-key;
+    in property <[string]> setup-devices;
+    in property <int> setup-device;
+    in property <bool> setup-with-device;
+    in property <[string]> setup-told;
+    in property <[ChangeGroup]> setup-groups;
+    in property <[NamedLine]> setup-counters;
+    in property <[TableRow]> setup-rows;
+    in property <string> setup-now;
+    callback setup-save();
+    callback setup-show-form(bool);
+    callback setup-pick-key(int);
+    callback setup-pick-device(int);
+    callback setup-add(string, string, string);
+    callback setup-remove(int);
 
     // --- Approval of a change ---
     in property <bool> ask-open;
@@ -465,6 +653,104 @@ export component MainWindow inherits Window {
                     reload => { root.usb-reload(); }
                 }
 
+                if root.tab == 16: Reports {
+                    comparing: root.report-comparing;
+                    kinds: root.report-kinds;
+                    kind: root.report-kind;
+                    parts: root.report-parts;
+                    parts-on: root.report-parts-on;
+                    subjects: root.report-subjects;
+                    subject: root.report-subject;
+                    duration: root.report-duration;
+                    period: root.report-period;
+                    latency: root.report-latency;
+                    anonymous: root.report-anonymous;
+                    asking: root.report-asking;
+                    running: root.report-running;
+                    progress: root.report-progress;
+                    status: root.report-status;
+                    status-level: root.report-status-level;
+                    has-saved: root.report-has-saved;
+                    lines: root.report-lines;
+                    ready: root.report-ready;
+                    format: root.report-format;
+                    found: root.report-found;
+                    requesting: root.report-requesting;
+                    can-request: root.report-can-request;
+                    request(on) => { root.report-request(on); }
+                    save-request => { root.report-save-request(); }
+                    save-diagnosis => { root.report-save-diagnosis(); }
+                    folder <=> root.report-folder;
+                    before <=> root.report-before;
+                    after <=> root.report-after;
+                    reading <=> root.report-reading;
+                    show-compare(c) => { root.report-show-compare(c); }
+                    pick-kind(i) => { root.report-pick-kind(i); }
+                    toggle-part(i) => { root.report-toggle-part(i); }
+                    pick-subject(i) => { root.report-pick-subject(i); }
+                    pick-duration(i) => { root.report-pick-duration(i); }
+                    pick-period(i) => { root.report-pick-period(i); }
+                    toggle-latency => { root.report-toggle-latency(); }
+                    toggle-anonymous => { root.report-toggle-anonymous(); }
+                    answer(yes) => { root.report-answer(yes); }
+                    begin => { root.report-begin(); }
+                    cancel => { root.report-cancel(); }
+                    pick-format(i) => { root.report-pick-format(i); }
+                    save => { root.report-save(); }
+                    copy => { root.report-copy(); }
+                    open-folder => { root.report-open-folder(); }
+                    list-folder => { root.report-list-folder(); }
+                    use-before(i) => { root.report-use-before(i); }
+                    use-after(i) => { root.report-use-after(i); }
+                }
+
+                if root.tab == 17: Repair {
+                    history: root.repair-history;
+                    phase: root.repair-phase;
+                    progress: root.repair-progress;
+                    status: root.repair-status;
+                    status-level: root.repair-status-level;
+                    has-saved: root.repair-has-saved;
+                    faults: root.repair-faults;
+                    found: root.repair-found;
+                    title: root.repair-title;
+                    summary: root.repair-summary;
+                    facts: root.repair-facts;
+                    notices: root.repair-notices;
+                    steps: root.repair-steps;
+                    taken: root.repair-taken;
+                    undo-count: root.repair-undo-count;
+                    counts: root.repair-counts;
+                    caution: root.repair-caution;
+                    values: root.repair-values;
+                    problems: root.repair-problems;
+                    anonymous: root.repair-anonymous;
+                    entries: root.repair-entries;
+                    dragged: root.repair-dragged;
+                    path <=> root.repair-path;
+                    folder <=> root.report-folder;
+                    show-history(i) => { root.repair-show-history(i); }
+                    open-path => { root.repair-open-path(); }
+                    open-found(i) => { root.repair-open-found(i); }
+                    paste => { root.repair-paste(); }
+                    reload => { root.repair-reload(); }
+                    cancel => { root.repair-cancel(); }
+                    close => { root.repair-close(); }
+                    take(i) => { root.repair-take(i); }
+                    refuse(i) => { root.repair-refuse(i); }
+                    take-all => { root.repair-take-all(); }
+                    apply => { root.repair-apply(); }
+                    stop => { root.repair-stop(); }
+                    again => { root.repair-again(); }
+                    undo(i) => { root.repair-undo(i); }
+                    undo-all => { root.repair-undo-all(); }
+                    undo-earlier(i, j) => { root.repair-undo-earlier(i, j); }
+                    toggle-anonymous => { root.repair-toggle-anonymous(); }
+                    save => { root.repair-save(); }
+                    open-folder => { root.repair-open-folder(); }
+                    ask-ai => { root.select-tab(16); }
+                }
+
                 if root.tab == 14: Errors {
                     period: root.error-period;
                     loading: root.error-loading;
@@ -484,6 +770,65 @@ export component MainWindow inherits Window {
                     show-minor => { root.error-show-minor(); }
                     go(i, k) => { root.error-go(i, k); }
                     open-log => { root.error-open-log(); }
+                }
+
+                if root.tab == 18: Crash {
+                    loading: root.crash-loading;
+                    level: root.crash-level;
+                    headline: root.crash-headline;
+                    subline: root.crash-subline;
+                    limits: root.crash-limits;
+                    section: root.crash-section;
+                    sessions: root.crash-sessions;
+                    chosen: root.crash-chosen;
+                    title: root.crash-title;
+                    verdict: root.crash-verdict;
+                    steps: root.crash-steps;
+                    steps-note: root.crash-steps-note;
+                    suspects: root.crash-suspects;
+                    after: root.crash-after;
+                    gear: root.crash-gear;
+                    records: root.crash-records;
+                    curves: root.crash-curves;
+                    unmeasured: root.crash-unmeasured;
+                    curves-long: root.crash-curves-long;
+                    pick-curves(on) => { root.crash-pick-curves(on); }
+                    box-level: root.box-level;
+                    box-headline: root.box-headline;
+                    box-usable: root.box-usable;
+                    box-runs: root.box-runs;
+                    box-auto: root.box-auto;
+                    box-lines: root.box-lines;
+                    box-rows: root.box-rows;
+                    box-act(on) => { root.box-act(on); }
+                    common: root.crash-common;
+                    devices: root.crash-devices;
+                    setup-note: root.setup-note;
+                    setup-busy: root.setup-busy;
+                    setup-saved: root.setup-saved;
+                    setup-open: root.setup-open;
+                    setup-keys: root.setup-keys;
+                    setup-key: root.setup-key;
+                    setup-devices: root.setup-devices;
+                    setup-device: root.setup-device;
+                    setup-with-device: root.setup-with-device;
+                    setup-told: root.setup-told;
+                    setup-groups: root.setup-groups;
+                    setup-counters: root.setup-counters;
+                    setup-rows: root.setup-rows;
+                    setup-now: root.setup-now;
+                    setup-save => { root.setup-save(); }
+                    setup-show-form(on) => { root.setup-show-form(on); }
+                    setup-pick-key(i) => { root.setup-pick-key(i); }
+                    setup-pick-device(i) => { root.setup-pick-device(i); }
+                    setup-add(b, a, t) => { root.setup-add(b, a, t); }
+                    setup-remove(i) => { root.setup-remove(i); }
+                    reload => { root.crash-reload(); }
+                    report => { root.crash-report(); }
+                    choose-section(i) => { root.crash-choose-section(i); }
+                    choose(i) => { root.crash-choose(i); }
+                    go(i, k) => { root.crash-go(i, k); }
+                    open-records => { root.crash-open-records(); }
                 }
 
                 if root.tab == 2: Startup {
@@ -527,6 +872,8 @@ export component MainWindow inherits Window {
                     more: root.home-more;
                     go(f, p) => { root.diag-go(f, p); }
                     open-diagnosis => { root.select-tab(13); }
+                    open-report => { root.select-tab(16); }
+                    open-crash => { root.crash-latest(); }
                     open-tile(id) => { root.home-open-tile(id); }
                     open-app(i) => { root.home-open-app(i); }
                     open-net => { root.home-open-net(); }
@@ -569,6 +916,20 @@ export component MainWindow inherits Window {
                     choose(k) => { root.job-choose(k); }
                     filter-changed(t) => { root.job-filter-changed(t); }
                     open(i) => { root.job-open(i); }
+                }
+
+                if root.tab == 19: Support {
+                    amounts: root.support-amounts;
+                    chosen: root.support-chosen;
+                    test: root.support-test;
+                    typed: root.support-typed;
+                    busy: root.support-busy;
+                    failed: root.support-failed;
+                    note: root.support-note;
+                    link: root.support-link;
+                    choose(i) => { root.support-choose(i); }
+                    open => { root.support-open(); }
+                    copy => { root.support-copy(); }
                 }
 
                 if root.tab == 4: Settings {

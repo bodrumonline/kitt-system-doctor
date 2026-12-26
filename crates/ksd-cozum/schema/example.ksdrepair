@@ -1,0 +1,65 @@
+{
+  "format": "kitt-system-doctor-repair",
+  "format_version": 1,
+  "origin": {
+    "report": "00112233445566778899aabbccddeeff",
+    "created_unix": 1798282800,
+    "computer": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+    "boot": "f0e1d2c3b4a5968778695a4b3c2d1e0f"
+  },
+  "title": "Keep the file indexer from slowing the desktop down",
+  "summary": "The report shows demo-indexer.service using almost two processor cores while other programs wait. The plan lowers its priority first and limits it only as a second step.",
+  "author": "Example assistant",
+  "steps": [
+    {
+      "id": "look",
+      "action": "service.inspect",
+      "target": "service-0123456789abcdef",
+      "target_name": "demo-indexer.service",
+      "parameters": {},
+      "purpose": "See whether the service is still the one that keeps the processor busy.",
+      "expected_benefit": "Shows its present load, limits and recent errors before anything is changed.",
+      "risk": "none"
+    },
+    {
+      "id": "priority",
+      "action": "application.cpu_priority",
+      "target": "service-0123456789abcdef",
+      "target_name": "demo-indexer.service",
+      "parameters": {
+        "level": "low"
+      },
+      "purpose": "Let other programs go first when the processor is busy.",
+      "expected_benefit": "The share of time other programs wait for the processor should fall.",
+      "side_effects": "Indexing takes longer while the computer is in use.",
+      "risk": "low",
+      "depends_on": [
+        "look"
+      ]
+    },
+    {
+      "id": "limit",
+      "action": "service.limits",
+      "target": "service-0123456789abcdef",
+      "target_name": "demo-indexer.service",
+      "parameters": {
+        "cpu_percent": 100,
+        "memory_mib": 1024
+      },
+      "purpose": "Keep the service to one core and one gigabyte.",
+      "expected_benefit": "Processor load and temperature should fall; compare the averages before and after.",
+      "side_effects": "Indexing takes about twice as long.",
+      "risk": "low",
+      "depends_on": [
+        "priority"
+      ]
+    },
+    {
+      "id": "compare",
+      "action": "system.compare",
+      "parameters": {},
+      "purpose": "Check whether the limits made a difference.",
+      "expected_benefit": "Differences between the measurements before and after."
+    }
+  ]
+}

@@ -7,6 +7,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use ksd_olcum::cpu_temp::Limit;
 use ksd_olcum::disks::DiskInfo;
 use ksd_olcum::dns::DnsServer;
+use ksd_olcum::faults::Faults;
 use ksd_olcum::gpu::GpuInfo;
 use ksd_olcum::input::Mouse;
 use ksd_olcum::journal::{Activity, Event};
@@ -59,6 +60,7 @@ pub struct Evidence {
     pub programs: HashMap<u32, Program>,
     pub units: Vec<UnitUse>,
     pub events: Result<Vec<Event>, Why>,
+    pub faults: Result<Faults, Why>,
     pub activity: Result<Activity, Why>,
     pub mice: Result<Vec<Mouse>, Why>,
     pub mouse_battery: Reading<f32>,

@@ -9,12 +9,36 @@ da söyler. Hiçbiri açıklamıyorsa bunu da söyler.
 
 **Gerçekten ücretsiz mi? Bir hilesi var mı?**
 Bütün özellikler ücretsizdir ve öyle kalır. Reklam, abonelik, hesap ve telemetri
-yoktur. İleride 1 USD ya da daha fazla bağış yapma yolu eklenebilir; hiçbir şey
-buna bağlı olmaz. Bkz. [yayın politikası](../YAYIN-POLITIKASI.md).
+yoktur. İsteyen **Destek Ol** sayfasından çalışmayı destekleyebilir; hiçbir şey
+buna bağlı değildir. Bkz. [yayın politikası](../YAYIN-POLITIKASI.md).
+
+**Destek nasıl işliyor, tutarı neden kendim yazıyorum?**
+**Destek Ol**, tarayıcınızda PayPal'ın kendi sayfasını açar. O sayfada tek bir boş
+tutar alanı vardır ve dışarıdan tutar almaz; bu yüzden program seçtiğinizi
+hatırlatır, siz orada yazarsınız. PayPal onaydan önce toplamı gösterir. Program
+ödeme bilgisi istemez, ödeme yapıp yapmadığınızı öğrenmez, sayfayı kendiliğinden
+açmaz. Ödemeler vergiden düşülebilen bağış sayılmaz.
 
 **Yapay zekâ ya da bulut hizmeti kullanıyor mu?**
 Hayır. Teşhis, bilgisayarınızda çalışan sabit kurallardan oluşur. Aynı ölçümler
-aynı yanıtı verir.
+aynı yanıtı verir. Raporlar sayfasındaki **Yapay Zekâ İçin Kopyala** raporu
+yalnızca panoya koyar; istediğiniz yere siz yapıştırırsınız.
+
+**AI Repair Bridge nedir? Yapay zekâ bununla bilgisayarımı onarabilir mi?**
+Yapay zekâ plan yazabilir; onu yalnızca siz uygulayabilirsiniz. Raporlar
+sayfasındaki **Yapay Zekâdan Çözüm İste** raporu, hedefleri ve izin verilen
+işlemleri tek metinde toplar. Metni seçtiğiniz yapay zekâya siz verir, yanıtı
+Çözüm Merkezi'ne siz getirirsiniz. Plan sabit bir işlem listesini kullanır, kendi
+komutunu ekleyemez. Program her adımı bilgisayarınızda denetler ve yalnızca seçip
+onayladıklarınızı çalıştırır. [Dosya biçimleri](DOSYA-BICIMLERI.md) açıktır; hangi
+yapay zekâ olduğu fark etmez. Yapay zekâ yanılabilir: denetim bir adımın ne
+yapacağını gösterir, akıllıca olup olmadığını değil.
+
+**Bilgisayarım dondu ya da kendiliğinden yeniden başladı. Nedenini söyler mi?**
+Çoğu zaman öncesinde ne olduğunu söyler: **Çöküş Analizi** oturumun son saatini,
+ilgili aygıtları ve her olası nedeni destekleyenle karşı çıkanı gösterir. Donma ya
+da elektrik kesintisi hiç kayıt bırakmayabilir; o zaman neden açık kalır. Aynı
+sayfada açabileceğiniz kara kutu, bir sonraki sefer için son ölçümleri saklar.
 
 **İnternet gerekiyor mu?**
 Hayır. Yalnızca gecikme, rota ve hız ölçümleri ağı kullanır, onlar da siz
@@ -24,11 +48,11 @@ başlatınca. Bkz. [mahremiyet politikası](../../PRIVACY.tr.md).
 Sınama bilgisayarında (8 çekirdek, Ryzen 7) açılış sayfası bir çekirdeğin
 yaklaşık %0,4'ünü ve 15–40 MB bellek kullandı. En ağır sayfa olan süreç listesi
 bir çekirdeğin yaklaşık %1,7'sini kullandı. Pencere kapanınca hiçbir şey
-çalışmaz.
+çalışmaz; tek istisna, açtıysanız kara kutudur.
 
 **Neden parola istiyor?**
-İsteyen program değil, sistem. İki durumda olur: bir sistem hizmetindeki
-değişikliği onayladınız ya da UDP/QUIC sayacını başlattınız. Program parolayı
+İsteyen program değil, sistem. İki durumda olur: sistem hizmeti gibi yönetici
+yetkisi isteyen bir değişikliği onayladınız ya da UDP/QUIC sayacını başlattınız. Program parolayı
 hiç görmez ve kendisi yönetici olarak çalışmaz.
 
 **Ağ trafiğinde neden "tahmin" ya da "≥" yazıyor?**

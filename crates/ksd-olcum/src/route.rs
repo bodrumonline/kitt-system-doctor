@@ -166,6 +166,8 @@ pub struct TailscalePeer {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tailscale {
     pub active: Vec<TailscalePeer>,
+    /// Of every device, also of those that are switched off.
+    pub names: Vec<String>,
     /// All internet traffic leaves through this device.
     pub exit_node: Option<String>,
 }
@@ -182,6 +184,7 @@ fn parse_tailscale(text: &str) -> Tailscale {
         let (Some(_ip), Some(name)) = (words.next(), words.next()) else {
             continue;
         };
+        out.names.push(name.to_string());
         let state = words.skip(2).collect::<Vec<_>>().join(" ");
         let mut parts = state.split(';').map(str::trim);
         if parts.clone().any(|p| p == "exit node") {

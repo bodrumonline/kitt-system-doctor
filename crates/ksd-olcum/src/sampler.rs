@@ -678,7 +678,7 @@ fn keep_sensors(now: &mut [gpu::GpuInfo], before: &[gpu::GpuInfo]) {
 
 /// Traffic of the real links by protocol. What runs inside a tunnel is left
 /// out: on the link it is the tunnel's own packets.
-fn traffic(
+pub fn traffic(
     link: &[system::NetInfo],
     sample: &network::NetworkSample,
     packets: Option<udp::Packets>,

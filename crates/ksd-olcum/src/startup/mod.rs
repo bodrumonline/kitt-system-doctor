@@ -25,7 +25,23 @@ pub struct StartupEntry {
     pub critical: bool,
 }
 
-pub fn collect() -> Vec<StartupEntry> {
+/// Applications the desktop starts at login. A file of the user replaces the
+/// one of the system with the same name.
+pub fn applications() -> Vec<StartupEntry> {
+    let mut all = desktop_files();
+    let own: Vec<_> = (all.iter())
+        .filter(|e| e.source == StartupSource::UserAutostart)
+        .filter_map(|e| e.path.file_name().map(ToOwned::to_owned))
+        .collect();
+    all.retain(|e| {
+        e.source == StartupSource::UserAutostart
+            || !own.iter().any(|n| e.path.file_name() == Some(n))
+    });
+    all.sort_by(|a, b| a.path.cmp(&b.path));
+    all
+}
+
+fn desktop_files() -> Vec<StartupEntry> {
     let mut out = Vec::new();
 
     if let Ok(home) = std::env::var("HOME") {
@@ -38,6 +54,11 @@ pub fn collect() -> Vec<StartupEntry> {
         PathBuf::from("/etc/xdg/autostart"),
         StartupSource::SystemAutostart,
     ));
+    out
+}
+
+pub fn collect() -> Vec<StartupEntry> {
+    let mut out = desktop_files();
 
     let protected_system = systemd::protected_units(false);
     let protected_user = systemd::protected_units(true);

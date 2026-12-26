@@ -64,7 +64,7 @@ pub(super) fn read(device: &Path, name: &str, rest: &mut Rest, depth: Depth) -> 
     }
 }
 
-fn form(device: &Path) -> Form {
+pub(super) fn form(device: &Path) -> Form {
     // Only cards have memory chips of their own, with a maker.
     let own_memory = ["mem_info_vram_vendor", "board_info"];
     if own_memory.iter().any(|f| device.join(f).exists()) {

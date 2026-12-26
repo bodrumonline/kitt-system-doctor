@@ -4,15 +4,17 @@
 
 mod codes;
 mod explain;
-mod sort;
+pub(crate) mod sort;
 
 use std::collections::{HashMap, HashSet};
 
+use ksd_olcum::faults::{self, Class, End, Fault, Faults};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Log, Note, Present, Record};
 use ksd_olcum::schedule::local_time;
 use ksd_olcum::services::{ServiceInfo, ServiceScope};
 
+use crate::faults as texts;
 use crate::finding::Place;
 use crate::text::{Lang, Text, text};
 pub use sort::Area;
@@ -85,6 +87,8 @@ pub struct Incident {
     /// What else happened at the same time.
     pub together: Vec<Text>,
     pub places: Vec<Place>,
+    /// Of a device or driver: the same events in the model all pages share.
+    pub faults: Vec<Fault>,
     /// Newest first: time, source and text as the log has them.
     pub raw: Vec<(f64, String)>,
 }
@@ -102,6 +106,7 @@ struct Group<'a> {
 /// The state of things now and names that the records themselves lack.
 struct Context<'a> {
     log: &'a Log,
+    faults: &'a Faults,
     present: &'a Present,
     commands: &'a sort::Commands,
     units: HashMap<(&'a str, bool), &'a ServiceInfo>,
@@ -110,7 +115,13 @@ struct Context<'a> {
     now: f64,
 }
 
-pub fn find(log: &Log, units: &[ServiceInfo], present: &Present, now: f64) -> Vec<Incident> {
+pub fn find(
+    log: &Log,
+    faults: &Faults,
+    units: &[ServiceInfo],
+    present: &Present,
+    now: f64,
+) -> Vec<Incident> {
     let is_user = |s: &ServiceInfo| s.scope == ServiceScope::User;
     // The description still has the command when the log does not.
     let mut commands = log.commands.clone();
@@ -120,6 +131,7 @@ pub fn find(log: &Log, units: &[ServiceInfo], present: &Present, now: f64) -> Ve
     }));
     let c = Context {
         log,
+        faults,
         present,
         commands: &commands,
         units: (units.iter())
@@ -128,7 +140,7 @@ pub fn find(log: &Log, units: &[ServiceInfo], present: &Present, now: f64) -> Ve
         ended: ended(&log.records),
         now,
     };
-    let mut groups = group(log, &commands);
+    let mut groups = group(log, faults, &commands);
     let known: HashSet<(String, bool)> = groups
         .iter()
         .filter(|g| matches!(g.topic, Topic::Unit | Topic::Dependent | Topic::Temporary))
@@ -216,7 +228,7 @@ fn ended(records: &[Record]) -> HashMap<&str, f64> {
     let mut orderly = HashSet::new();
     for r in records {
         last.insert(r.boot.as_str(), r.at);
-        if sort::shutdown(r) {
+        if faults::shutdown(r) {
             orderly.insert(r.boot.as_str());
         }
     }
@@ -224,7 +236,7 @@ fn ended(records: &[Record]) -> HashMap<&str, f64> {
     last
 }
 
-fn group<'a>(log: &'a Log, commands: &sort::Commands) -> Vec<Group<'a>> {
+fn group<'a>(log: &'a Log, faults: &Faults, commands: &sort::Commands) -> Vec<Group<'a>> {
     let mut groups: Vec<Group> = Vec::new();
     let mut index: HashMap<(Topic, String, bool), usize> = HashMap::new();
     let failing: HashSet<&str> = log
@@ -237,8 +249,8 @@ fn group<'a>(log: &'a Log, commands: &sort::Commands) -> Vec<Group<'a>> {
     for (r, (topic, subject)) in log
         .records
         .iter()
-        .filter_map(|r| Some((r, sort::topic(r, commands, &failing, &dependent)?)))
-        .chain(unclean(&log.records).map(|r| (r, (Topic::UncleanEnd, String::new()))))
+        .filter_map(|r| Some((r, sort::topic(r, faults, commands, &failing, &dependent)?)))
+        .chain(unclean(log, faults).map(|r| (r, (Topic::UncleanEnd, String::new()))))
     {
         let user = r.user && matches!(topic, Topic::Unit | Topic::Dependent);
         let i = *index
@@ -259,16 +271,13 @@ fn group<'a>(log: &'a Log, commands: &sort::Commands) -> Vec<Group<'a>> {
 }
 
 /// Starts of the kernel that no orderly shutdown preceded.
-fn unclean(records: &[Record]) -> impl Iterator<Item = &Record> {
-    // What came before the first start in the period is unknown.
-    let mut orderly = None;
-    records.iter().filter(move |r| {
-        if sort::shutdown(r) {
-            orderly = Some(true);
-        } else if r.kernel && r.text.starts_with("Linux version ") {
-            return orderly.replace(false) == Some(false);
-        }
-        false
+fn unclean<'a>(log: &'a Log, faults: &Faults) -> impl Iterator<Item = &'a Record> {
+    let after: HashSet<String> = (faults.boots.windows(2))
+        .filter(|w| w[0].ended == End::Unclean)
+        .map(|w| w[1].id.clone())
+        .collect();
+    (log.records.iter()).filter(move |r| {
+        r.kernel && r.text.starts_with("Linux version ") && after.contains(&r.boot)
     })
 }
 
@@ -388,6 +397,20 @@ fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
     }
 }
 
+/// The events behind a group. A device keeps its group when its address
+/// changes from one start to the next.
+fn of_group<'a>(g: &'a Group, c: &Context<'a>) -> impl Iterator<Item = &'a Fault> {
+    let class = match g.topic {
+        Topic::Fault(class) => Some(class),
+        Topic::UncleanEnd => Some(Class::UncleanEnd),
+        _ => None,
+    };
+    let wanted = move |f: &&Fault| {
+        Some(f.class) == class && (f.class == Class::UncleanEnd || f.subject() == g.subject)
+    };
+    c.faults.all.iter().filter(wanted)
+}
+
 fn incident(g: &Group, c: &Context) -> Incident {
     let times = times(g);
     let (state, basis) = state(g, times, c);
@@ -418,6 +441,7 @@ fn incident(g: &Group, c: &Context) -> Incident {
         open: e.open,
         together: vec![],
         places: e.places,
+        faults: of_group(g, c).cloned().collect(),
         raw: (g.hits.iter().rev().take(RAW))
             .map(|r| (r.at, source(r)))
             .collect(),
@@ -449,6 +473,22 @@ impl Incident {
             (n, r) => format!("{n} ({r} {})", t("kayıt", "records")),
         };
         let codes = self.codes.iter();
+        // The newest event speaks for the group; all are in the reports.
+        let newest = self.faults.last();
+        let device = (newest.and_then(|f| f.hardware.as_ref()))
+            .map(|h| texts::device(h).get(l).to_string())
+            .into_iter()
+            .collect();
+        let ended = (newest.filter(|f| f.class != Class::UncleanEnd))
+            .map(|f| {
+                let (p, o) = (texts::pattern(f.pattern), texts::outcome(f.outcome));
+                format!("{} · {}", p.get(l), o.get(l))
+            })
+            .into_iter()
+            .collect();
+        let ids = (self.faults.iter().rev().take(MOST_TOGETHER))
+            .map(|f| f.id.clone())
+            .collect();
         let origin = self.origin.iter().map(|o| o.get(l).to_string());
         [
             (
@@ -467,6 +507,9 @@ impl Incident {
                     .collect(),
             ),
             (t("Kaynağı", "Origin"), origin.collect()),
+            (t("Donanım", "Hardware"), device),
+            (t("Kurtarma", "Recovery"), ended),
+            (t("Olay kimliği", "Event id"), ids),
             (
                 t("Durum", "State"),
                 vec![format!("{}. {}", self.state.text(l), self.basis.get(l))],

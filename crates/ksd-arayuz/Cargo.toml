@@ -18,8 +18,15 @@ path = "src/main.rs"
 [dependencies]
 ksd-olcum = { path = "../ksd-olcum" }
 ksd-eylem = { path = "../ksd-eylem" }
+ksd-kutu = { path = "../ksd-kutu" }
 ksd-teshis = { path = "../ksd-teshis" }
-slint = { version = "=1.16.1", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software", "software-renderer-path"] }
+ksd-rapor = { path = "../ksd-rapor" }
+ksd-cozum = { path = "../ksd-cozum" }
+ksd-cozum-linux = { path = "../ksd-cozum-linux" }
+slint = { version = "=1.16.1", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software", "software-renderer-path", "unstable-winit-030"] }
+# For files dropped on the window under Wayland, which winit does not tell of.
+# Both come with winit already.
+wayland-client = { version = "0.31", features = ["system"] }
 # Process icons are decoded and downscaled to display size here (not via Slint's
 # image loaders) so a 256x256 themed PNG/SVG costs ~1 KB resident, not ~256 KB.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

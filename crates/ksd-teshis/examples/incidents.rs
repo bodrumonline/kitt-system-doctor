@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use ksd_olcum::{journal, records, services};
+use ksd_olcum::{faults, journal, records, services};
 use ksd_teshis::incidents;
 use ksd_teshis::text::Lang;
 
@@ -18,7 +18,13 @@ fn main() {
     let (now, started) = (journal::now(), Instant::now());
     let log = records::read(now - days * 86_400.0).unwrap_or_default();
     let read = started.elapsed();
-    let all = incidents::find(&log, &services::list(), &records::present(), now);
+    let all = incidents::find(
+        &log,
+        &faults::find(&log),
+        &services::list(),
+        &records::present(),
+        now,
+    );
     println!(
         "{} records, {} incidents; read {read:.2?}, all {:.2?}",
         log.records.len(),

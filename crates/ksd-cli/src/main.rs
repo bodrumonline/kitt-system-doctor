@@ -1,5 +1,9 @@
-//! Measurements on the command line. Runs once and exits; nothing stays behind.
+//! Measurements on the command line. Runs once and exits; only the black box
+//! goes on until it is stopped.
 
+mod kutu;
+mod plan;
+mod rapor;
 mod teshis;
 
 use std::collections::HashMap;
@@ -25,6 +29,26 @@ Kullanım: ksd-cli KOMUT
       --hiz-testi-giden MBIT          Hız testinizin yükleme sonucu
       --sure SANİYE                   Gözlem süresi (varsayılan 8)
       --hedef IPv4                    Gecikmesi ölçülecek internet sunucusu
+  rapor [SEÇENEK...]        Sistem raporu oluştur (seçeneksiz: ekrana Markdown)
+      --tur tam|sorunlar|ag|donanim|hatalar|cokus|surecler
+      --bolumler problems,load,hardware,processes,services,network,errors,crash
+      --bicim md|pdf|xlsx|json|txt|ksdreport
+      --dosya AD
+      --sure SANİYE                   Ortalamalar için ölçüm süresi (3-600)
+      --gunluk SAAT                   Günlüğün ne kadar gerisi (varsayılan 24)
+      --gecikme                       Yönlendirici, DNS ve internet gecikmesini de ölç
+      --yapay-zeka                    Başına inceleme talebini ekle (yalnızca md ya da txt)
+      --anonim-degil                  Adları ve adresleri değiştirmeden yaz
+      --karsilastir ÖNCE.json SONRA.json
+  plan DOSYA|-              Çözüm planını denetle ve ne yapacağını göster; hiçbir şeyi değiştirmez
+      --talep [--dosya AD] [--anonim-degil]   Yapay zekâya verilecek çözüm talebini yaz
+      --sema                          Planın JSON şeması
+      --ornek                         Örnek plan
+  kara-kutu KOMUT           Çöküş öncesini kaydeden isteğe bağlı kaydedici (varsayılan olarak kapalı)
+      durum                           Çalışıyor mu, hangi kayıtlar var
+      baslat | durdur                 Pencere kapalıyken de çalışan kaydediciyi başlat, durdur
+      otomatik-ac | otomatik-kapat    Oturum açılışında kendiliğinden başlasın, başlamasın
+      calis [--sure SANİYE] [--klasor KLASÖR]   Bu uçbirimde, Ctrl+C'ye kadar kaydet
   udp [SANİYE]              UDP/QUIC trafiğini süreç bazında say (yönetici yetkisi ister)
   ozet                      Sistem, GPU, disk ve ağ durumu
   ag [SANİYE]               Hizmet, süreç ve bağlantı bazında TCP kullanımı
@@ -40,6 +64,26 @@ Usage: ksd-cli COMMAND
       --speed-up MBIT                   Upload result of your speed test
       --seconds SECONDS                 Observation time (default 8)
       --target IPv4                     Internet server to measure latency to
+  report [OPTION...]        Make a system report (no options: Markdown on the screen)
+      --kind full|problems|network|hardware|errors|crash|software
+      --sections problems,load,hardware,processes,services,network,errors,crash
+      --format md|pdf|xlsx|json|txt|ksdreport
+      --file NAME
+      --seconds SECONDS                 Time to measure averages over (3-600)
+      --log HOURS                       How far back to read the log (default 24)
+      --latency                         Also measure the delay to router, DNS and internet
+      --for-ai                          Put the request for a review in front (md or txt only)
+      --not-anonymous                   Leave names and addresses as they are
+      --compare BEFORE.json AFTER.json
+  plan FILE|-               Check a repair plan and show what it would do; changes nothing
+      --request [--file NAME] [--not-anonymous]   Write the request for an assistant
+      --schema                          JSON schema of a plan
+      --example                         Example of a plan
+  black-box COMMAND         Optional recorder of what precedes a crash (off by default)
+      status                          Whether it runs, and which recordings there are
+      start | stop                    Start or stop the recorder that also runs without the window
+      enable | disable                Start it by itself at every login, or no longer
+      run [--seconds SECONDS] [--folder FOLDER]   Record in this terminal until Ctrl+C
   udp [SECONDS]             Count UDP/QUIC traffic by process (needs administrator rights)
   summary                   System, GPU, disk and network state
   network [SECONDS]         TCP usage by service, process and connection
@@ -54,6 +98,9 @@ fn main() -> ExitCode {
     let number = |i: usize, default: u64| arg(i).map_or(Some(default), |v| v.parse().ok());
     let done = match arg(0) {
         Some("teshis" | "diagnose") => teshis::options(&args[1..]).map(|o| teshis::run(lang, &o)),
+        Some("rapor" | "report") => rapor::order(&args[1..]).map(|o| rapor::run(lang, &o)),
+        Some("plan") => plan::order(&args[1..]).map(|o| plan::run(lang, &o)),
+        Some("kara-kutu" | "black-box") => kutu::order(&args[1..]).map(|o| kutu::run(lang, &o)),
         Some("udp") => number(1, 5)
             .filter(|s| (1..=60).contains(s))
             .map(|s| teshis::udp(lang, s as u32)),

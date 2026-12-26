@@ -1,0 +1,28 @@
+amdgpu 0000:03:00.0: PSP is resuming...
+amdgpu 0000:03:00.0: reserve 0xa00000 from 0x83fd000000 for PSP TMR
+amdgpu 0000:03:00.0: SECUREDISPLAY: optional securedisplay ta ucode is not available
+amdgpu 0000:03:00.0: RAS: optional ras ta ucode is not available
+amdgpu 0000:03:00.0: smu driver if version = 0x00000040, smu fw if version = 0x00000041, smu fw program = 0, version = 0x003a5b00 (58.91.0)
+amdgpu 0000:03:00.0: SMU is resumed successfully!
+amdgpu 0000:03:00.0: [drm] PCIE GART of 512M enabled (table at 0x00000083FEB00000).
+amdgpu 0000:03:00.0: [drm] Cannot find any crtc or sizes
+amdgpu 0000:03:00.0: [drm] Registered 6 planes with drm panic
+amdgpu 0000:03:00.0: ring sdma3 uses VM inv eng 16 on hub 0
+amdgpu 0000:03:00.0: ring jpeg_dec uses VM inv eng 8 on hub 8
+i915 0000:00:02.0: [drm] GuC firmware i915/adlp_guc_70.bin version 70.36.0
+NVRM: loading NVIDIA UNIX x86_64 Kernel Module  595.10  Release Build
+NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.
+EDAC MC: Ver: 3.0.0
+MCE: In-kernel MCE decoding enabled.
+mce: CPU0: Thermal monitoring enabled (TM1)
+acpi PNP0A08:00: _OSC: OS now controls [PCIeHotplug SHPCHotplug PME AER PCIeCapability LTR DPC]
+pcieport 0000:00:02.1: AER: enabled with IRQ 40
+pcieport 0000:00:02.1: PME: Signaling with IRQ 40
+ACPI: bus type thunderbolt registered
+thunderbolt 0000:72:00.0: enabling device (0000 -> 0002)
+nvme nvme0: using unchecked data buffer
+nvme nvme0: missing or invalid SUBNQN field.
+nvme nvme1: bad crto:0 cap:8202020ff0103ff
+nvme nvme1: D3 entry latency set to 10 seconds
+nvme 0000:04:00.0: platform quirk: setting simple suspend
+Freeing unused kernel image (initmem) memory: 4096K

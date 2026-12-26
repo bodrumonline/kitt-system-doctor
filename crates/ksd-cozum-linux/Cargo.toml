@@ -1,0 +1,16 @@
+[package]
+name = "ksd-cozum-linux"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KITT System Doctor: carries repair plans out on Linux"
+
+[dependencies]
+ksd-cozum = { path = "../ksd-cozum" }
+ksd-eylem = { path = "../ksd-eylem" }
+ksd-olcum = { path = "../ksd-olcum" }
+ksd-rapor = { path = "../ksd-rapor" }
+ksd-teshis = { path = "../ksd-teshis" }
+libc.workspace = true

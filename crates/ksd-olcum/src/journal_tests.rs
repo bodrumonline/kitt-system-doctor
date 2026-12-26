@@ -51,7 +51,7 @@ fn harmless_records_are_not_faults() {
 ";
     let found = parse(text);
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].kind, Kind::HardwareError);
+    assert_eq!(found[0].kind, Kind::Fault(Class::Machine));
 }
 
 #[test]

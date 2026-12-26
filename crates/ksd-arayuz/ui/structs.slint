@@ -160,6 +160,40 @@ export struct ErrorItem {
     card: FindingCard,
 }
 
+// One start of the system. level: 0 fine, 1 unknown, 2 unexpected end.
+export struct CrashSession {
+    when: string,
+    how: string,
+    detail: string,
+    level: int,
+}
+
+// One moment before the end. level: 0 note, 1 warning, 2 serious.
+export struct CrashStep {
+    apart: string,
+    title: string,
+    device: string,
+    detail: string,
+    text: string,
+    level: int,
+}
+
+// A quantity the black box measured. kind: 0 processor, 1 memory, 2 disk, 3 graphics.
+export struct RecordedCurve {
+    title: string,
+    device: string,
+    last: string,
+    peak: string,
+    values: [float],
+    kind: int,
+}
+
+// A device, or a kind of event, with a line about it.
+export struct NamedLine {
+    name: string,
+    body: string,
+}
+
 // level: 0 normal, 1 high, 2 at the limit. share < 0 draws no bar.
 export struct HomeTile {
     id: string,
@@ -230,4 +264,46 @@ export struct TableRow {
     g: string,
     level: int,
     marked: bool,
+}
+
+// One line of a report as src/ui/report.rs prepares it. `look`: 0 title,
+// 1 section, 2 heading, 3 text, 4 dim, 5 fact, 6 header, 7 row, 8 finding, 9 tree.
+export struct PreviewCell { text: string, share: float, right: bool }
+export struct PreviewLine { look: int, label: string, text: string, depth: int, cells: [PreviewCell] }
+
+// One action of a repair plan. `choice`: 0 open, 1 selected, 2 rejected.
+// `state`: 0 not run, 1 succeeded, 2 failed, 3 skipped, 4 rejected, 5 running.
+export struct RepairStep {
+    number: string,
+    title: string,
+    target: string,
+    purpose: string,
+    benefit: string,
+    said: string,
+    after: string,
+    change: string,
+    command: string,
+    risk: string,
+    risk-level: int,
+    admin: bool,
+    undo: string,
+    undo-level: int,
+    blocked: string,
+    effects: [EffectRow],
+    choice: int,
+    state: int,
+    outcome: [EffectRow],
+    can-undo: bool,
+    undone: bool,
+}
+export struct RepairNote { text: string, command: string, undone: bool }
+export struct RepairEntry { title: string, at: string, notes: [RepairNote] }
+
+// Changes of the setup that lie together, and both sides of them.
+export struct ChangeGroup {
+    title: string,
+    changes: [NamedLine],
+    sides: [TableRow],
+    faults: [NamedLine],
+    verdict: string,
 }

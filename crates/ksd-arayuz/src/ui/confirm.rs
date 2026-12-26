@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use ksd_cozum_linux::{Entry, Run};
 use ksd_eylem::counter::{self, Failure};
 use ksd_eylem::process::{Signal, signal, still_running};
 use ksd_eylem::service::{self, Action, Request};
@@ -17,6 +18,7 @@ use ksd_olcum::startup::StartupEntry;
 use slint::{ModelRc, VecModel};
 
 use crate::lang::{self, t};
+use crate::ui::repair::{self, Order};
 use crate::ui::task::Task;
 use crate::ui::widgets::format_bytes;
 use crate::{EffectRow, MainWindow};
@@ -35,6 +37,12 @@ pub enum Job {
     Startup(Box<StartupEntry>, bool),
     CountUdp,
     SpeedTest(Plan),
+    Repair(Order),
+    PutBack {
+        entry: Box<Entry>,
+        steps: Vec<String>,
+        commands: Vec<String>,
+    },
 }
 
 /// level: 0 information, 1 caution, 2 danger, which needs an extra tick.
@@ -71,6 +79,9 @@ pub enum Done {
     StillRunning(Vec<ProcId>),
     Counted(HashMap<u32, (u64, u64)>),
     Speed(Box<speed::Outcome>),
+    Repaired(Box<Run>),
+    /// And what could not be put back.
+    PutBack(Box<Entry>, Vec<String>),
 }
 
 type Outcome = Result<Done, String>;
@@ -213,6 +224,32 @@ impl State {
         }
     }
 
+    pub fn ask_repair(&mut self, order: Order, effects: Vec<Effect>) {
+        self.ask_ready(Job::Repair(order), effects);
+    }
+
+    pub fn ask_put_back(&mut self, entry: Entry, steps: Vec<String>) {
+        let (effects, commands) = repair::undo_effects(&entry, &steps);
+        let job = Job::PutBack {
+            entry: Box::new(entry),
+            steps,
+            commands,
+        };
+        self.ask_ready(job, effects);
+    }
+
+    pub fn repairs(&self) -> bool {
+        matches!(self.running, Some((Job::Repair(_), _)))
+    }
+
+    /// Withdraws a password question; what already runs is waited for, and no
+    /// further step begins.
+    pub fn stop_repair(&mut self) {
+        if self.repairs() {
+            self.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
     pub fn tests_speed(&self) -> bool {
         matches!(self.running, Some((Job::SpeedTest(_), _)))
     }
@@ -241,6 +278,10 @@ impl State {
         if let Some(a) = &mut self.asked {
             a.agreed = !a.agreed;
         }
+    }
+
+    pub fn asking(&self) -> bool {
+        self.asked.is_some()
     }
 
     pub fn dismiss(&mut self) {
@@ -291,6 +332,24 @@ impl State {
             Some(Ok(done)) => {
                 self.notice = Some(match &done {
                     Done::StillRunning(ids) => (false, format!("{title} · {}", waiting(ids))),
+                    Done::Repaired(_) => (
+                        true,
+                        format!(
+                            "{title} · {}",
+                            t(
+                                "bitti; sonuç Çözüm Merkezi'nde",
+                                "finished; the result is in the Repair Center"
+                            )
+                        ),
+                    ),
+                    Done::PutBack(_, failed) if !failed.is_empty() => (
+                        false,
+                        format!(
+                            "{title} · {}: {}",
+                            t("geri alınamayan", "not undone"),
+                            failed.join("; ")
+                        ),
+                    ),
                     _ => (true, format!("{title} · {}", t("yapıldı", "done"))),
                 });
                 (true, Some(done))
@@ -359,6 +418,16 @@ fn run(job: &Job, cancel: &AtomicBool) -> Outcome {
         Job::Startup(entry, on) => {
             ksd_eylem::startup::set_enabled(entry, *on).map(|()| Done::Changed)
         }
+        Job::Repair(order) => {
+            (order.run(cancel).map(|r| Done::Repaired(Box::new(r)))).ok_or_else(|| {
+                t(
+                    "plan yeniden denetlenmeli",
+                    "the plan has to be checked again",
+                )
+                .into()
+            })
+        }
+        Job::PutBack { entry, steps, .. } => Ok(repair::put_back((**entry).clone(), steps, cancel)),
         Job::CountUdp => counter::count(COUNT_SECS, cancel)
             .map(Done::Counted)
             .map_err(|e| match e {
@@ -367,7 +436,7 @@ fn run(job: &Job, cancel: &AtomicBool) -> Outcome {
                     "administrator permission was not given",
                 )
                 .into(),
-                Failure::Cancelled => t("vazgeçildi", "cancelled").into(),
+                Failure::Late | Failure::Cancelled => t("vazgeçildi", "cancelled").into(),
                 Failure::Missing => t(
                     "pkexec ya da bpftrace kurulu değil",
                     "pkexec or bpftrace is not installed",
@@ -438,6 +507,8 @@ pub fn title(job: &Job) -> String {
         )
         .into(),
         Job::SpeedTest(_) => t("Hız testi", "Speed test").into(),
+        Job::Repair(order) => order.title().into(),
+        Job::PutBack { entry, steps, .. } => repair::undo_title(entry, steps),
     }
 }
 
@@ -446,6 +517,8 @@ fn command(job: &Job) -> String {
         Job::Unit(r) => r.command_line(),
         Job::CountUdp => counter::command_line(COUNT_SECS),
         Job::SpeedTest(plan) => plan.command_line(),
+        Job::Repair(order) => order.command(),
+        Job::PutBack { commands, .. } => commands.join("\n"),
         _ => String::new(),
     }
 }

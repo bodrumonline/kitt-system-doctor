@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::process::Command;
+use std::time::Duration;
 
 #[derive(Clone, Default, PartialEq, Debug)]
 pub enum ServiceScope {
@@ -152,6 +154,135 @@ fn parse_show_output(text: &str) -> ServiceProperties {
         }
     }
     out
+}
+
+/// Units the desktop, the login or the network depends on. Stopping one can
+/// end the session or cut the connection.
+pub fn critical(name: &str) -> bool {
+    const NAMES: [&str; 45] = [
+        "dbus",
+        "dbus-broker",
+        "gdm",
+        "gdm3",
+        "sddm",
+        "lightdm",
+        "display-manager",
+        "NetworkManager",
+        "wpa_supplicant",
+        "polkit",
+        "pipewire",
+        "wireplumber",
+        "gnome-session-manager",
+        "tailscaled",
+        // Other ways to log in, to connect and to draw the desktop.
+        "greetd",
+        "lxdm",
+        "ly",
+        "xdm",
+        "emptty",
+        "seatd",
+        "elogind",
+        "iwd",
+        "connman",
+        "dhcpcd",
+        "networking",
+        "network",
+        "network-online",
+        "netctl-auto",
+        "ModemManager",
+        "pipewire-pulse",
+        "pulseaudio",
+        "graphical-session",
+        "graphical",
+        "multi-user",
+        "default",
+        "basic",
+        "sysinit",
+        "sockets",
+        "local-fs",
+        "remote-fs",
+        "xfce4-session",
+        "cinnamon-session",
+        "mate-session",
+        "sway",
+        "hyprland",
+    ];
+    let base = name.rsplit_once('.').map_or(name, |(b, _)| b);
+    let base = base.split('@').next().unwrap_or(base);
+    NAMES.contains(&base)
+        || base == "user"
+        || base == "init"
+        || [
+            "systemd-",
+            "org.gnome.Shell",
+            "session-",
+            "gnome-session",
+            "plasma-",
+            "wayland-wm",
+        ]
+        .iter()
+        .any(|p| base.starts_with(p))
+}
+
+/// Services that guard the computer or the privacy of the connection. A plan
+/// from somewhere else must not weaken them.
+pub fn protective(name: &str) -> bool {
+    const PARTS: [&str; 32] = [
+        "apparmor",
+        "selinux",
+        "audit",
+        "ufw",
+        "firewall",
+        "nftables",
+        "iptables",
+        "ip6tables",
+        "shorewall",
+        "fail2ban",
+        "crowdsec",
+        "sshguard",
+        "clam",
+        "antivirus",
+        "sophos",
+        "falcon",
+        "mdatp",
+        "wazuh",
+        "ossec",
+        "usbguard",
+        "aide",
+        "rkhunter",
+        "unattended-upgrades",
+        "apt-daily",
+        "dnf-automatic",
+        "fwupd",
+        "opensnitch",
+        "portmaster",
+        "mullvad",
+        "openvpn",
+        "wg-quick",
+        "nordvpn",
+    ];
+    let name = name.to_ascii_lowercase();
+    PARTS.iter().any(|p| name.contains(p))
+}
+
+/// `enabled`, `disabled`, `static` and so on by unit, for every unit file.
+pub fn file_states(scope: &ServiceScope) -> HashMap<String, String> {
+    let mut args = vec![
+        "list-unit-files",
+        "--type=service",
+        "--no-legend",
+        "--no-pager",
+        "--plain",
+    ];
+    if *scope == ServiceScope::User {
+        args.insert(0, "--user");
+    }
+    let text = crate::run::output("systemctl", &args, Duration::from_secs(5)).unwrap_or_default();
+    let pair = |l: &str| {
+        let mut w = l.split_whitespace();
+        Some((w.next()?.to_string(), w.next()?.to_string()))
+    };
+    text.lines().filter_map(pair).collect()
 }
 
 #[cfg(test)]

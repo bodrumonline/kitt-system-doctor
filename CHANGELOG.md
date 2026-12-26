@@ -2,6 +2,66 @@
 
 [Türkçe](CHANGELOG.tr.md)
 
+## 0.7.0-beta.1 (2026-12-27)
+
+Second public beta. Settings of 0.6.0-beta.1 are kept.
+
+- Support page at the end of the menu, with a golden heart: 1, 3, 5 or 10 USD.
+  Its button opens PayPal's own page in your browser, where you enter the
+  amount. Voluntary; no feature depends on it, and it never opens by itself. A
+  real payment has not been tried yet.
+- Reports page and `ksd-cli report`: nine kinds of report as Markdown, PDF,
+  Excel, JSON or plain text, from the present measurements or over 10 seconds to
+  5 minutes, with a preview.
+- Names, addresses, serial numbers, personal paths and sensitive arguments are
+  replaced by placeholders by default. What looks like a password or an access
+  key is always removed.
+- "Copy for AI" puts a request and the report on the clipboard. Nothing is sent.
+- Two reports can be compared: problems gone, remaining and new, and differences
+  in use where the measurements are comparable.
+- Repair Center: loads a repair plan from a file, by drag and drop or from the
+  clipboard, checks it against this computer, shows target, risk, change,
+  command and way back of every step, and runs only what you select and approve.
+  Measures before and after and can undo changes, also later.
+- AI Repair Bridge: "Ask AI for a Solution" on the Reports page puts report,
+  targets, catalog of actions and file format into one text for the assistant you
+  choose. Nothing is sent; the plan that comes back is checked on this computer.
+- Open file formats `.ksdreport`, `.ksdrepair` and `.ksdresult` with JSON
+  schemas, and `ksd-cli plan` to check a plan without changing anything.
+- Crash Analysis: lists earlier sessions by boot ID, tells orderly from
+  unexpected ends, shows the last hour before a crash, the devices involved and
+  possible causes with what speaks for and against each, compares all crashes
+  with the orderly sessions, and keeps the records after the restart apart. Also
+  as a report in every format and with `ksd-cli report --kind crash`.
+- Setup: BIOS, microcode, kernel, Mesa, memory speed, PCIe power management,
+  graphics firmware and disk counters with source and time. Changes of BIOS and
+  kernel are found in the log; others come from a saved setup or your own report
+  and are marked as such. Crashes and faults are compared before and after a
+  change; a quiet time is not called a solution.
+- Black box: an optional recorder that is off by default, needs no administrator
+  and works without the window. It keeps the last 30 minutes of load, temperatures,
+  memory, disks, graphics cards and device sleep, at most 50 MB in all. After an
+  unexpected end the crash analysis and its report show what it measured last. Also
+  as `ksd-cli black-box`.
+- Repair plans can change whether one PCI device may sleep while running (runtime
+  PM): only graphics, USB4, NVMe and the bridges that lead to them, until the
+  restart, with approval, and it can be undone.
+- Fixed: `ksd-cli report --for-ai` wrote Markdown under any file name, such as
+  `.pdf`; it now accepts only Markdown and text.
+- Fixed: a service held back by its own processor limit was reported as "The
+  processor is fully loaded" while most cores were free.
+- Fixed: faults of graphics cards and PCIe devices went unnoticed, and the
+  diagnosis then said the kernel log had no hardware errors. Lost completion
+  signals (fence), PCIe devices that do not come back from sleep, timeouts of
+  the display controller, AER, USB4, NVMe, EDAC, ACPI, hung tasks and kernel
+  crashes are now recognised. Single warnings, repeated errors, failed recovery
+  and confirmed crashes are told apart, the device is taken from the PCI list of
+  that very start, and error records without a rule are counted, not passed over.
+- Fixed: on small screens the window opened larger than the screen, and the end of
+  the menu was out of reach.
+- Fixed: reading the link speed could wake a sleeping PCIe device.
+- Fixed: a USB device that hangs held up the list of devices without end.
+
 ## 0.6.0-beta.1 (2026-12-25)
 
 First public beta.

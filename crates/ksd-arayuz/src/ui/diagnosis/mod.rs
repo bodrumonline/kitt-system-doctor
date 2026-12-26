@@ -241,6 +241,14 @@ impl State {
         true
     }
 
+    /// What was found last about the present, and whether the user asked.
+    pub fn known(&self) -> Option<(Report, bool)> {
+        match &self.report {
+            Some(r) if !self.past => Some((r.clone(), true)),
+            _ => self.look.as_ref().map(|l| (l.0.clone(), false)),
+        }
+    }
+
     pub fn report_text(&self) -> Option<String> {
         self.report.as_ref().map(|r| r.to_text(lang::current()))
     }

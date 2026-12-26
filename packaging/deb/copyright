@@ -9,11 +9,11 @@ Copyright: 2026 Trystan Sarrade
            2026 Gökhan Arslan
 License: MIT
 
-Files: usr/bin/ksd
+Files: usr/bin/ksd usr/bin/ksd-cli
 Copyright: 2015 Google LLC
 License: OFL-1.1
-Comment: Only the letter shapes of Noto Sans that the window draws are part of
- the program; the font itself is not shipped.
+Comment: The programs hold the letter shapes of Noto Sans that the window draws
+ and a reduced Noto Sans that is embedded in reports as PDF.
 
 License: MIT
 @MIT@

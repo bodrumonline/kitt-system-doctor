@@ -352,6 +352,22 @@ fn seconds(t: &mut libc::tm) -> Option<i64> {
     (s != -1).then_some(s)
 }
 
+/// Seconds since 1970 of a local date and time; `None` for one that does not
+/// exist.
+pub fn from_local(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> Option<f64> {
+    let small = |v: u32| i32::try_from(v).ok().filter(|v| *v < 100);
+    let mut t = local(0);
+    t.tm_year = year.checked_sub(1900)?;
+    t.tm_mon = small(month)? - 1;
+    (t.tm_mday, t.tm_hour, t.tm_min) = (small(day)?, small(hour)?, small(minute)?);
+    (t.tm_sec, t.tm_isdst) = (0, -1);
+    let at = seconds(&mut t)? as f64;
+    let same = (year, month, day, hour, minute);
+    local_time(at)
+        .is_some_and(|(y, mo, d, h, m, _)| (y, mo, d, h, m) == same)
+        .then_some(at)
+}
+
 /// Local date and time, `2026-12-24 19:51`; `None` before 1970.
 pub fn local_time(at: f64) -> Option<(i32, u32, u32, u32, u32, u32)> {
     let t = (at > 0.0).then(|| local(at as i64))?;
