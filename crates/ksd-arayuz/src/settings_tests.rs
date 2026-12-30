@@ -23,3 +23,34 @@ fn an_unknown_line_stays_unknown() {
     assert_eq!(s.line(), Line::default());
     assert!(!s.text().contains("line_"));
 }
+
+#[test]
+fn the_chosen_refresh_rate_survives_a_restart() {
+    let folder = std::env::temp_dir().join(format!("ksd-settings-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("config");
+    // As 0.8.0-beta.1 wrote it: without the rate.
+    std::fs::write(&file, "gpu_enabled=false\ntheme=1\nline_up=2500000\n").unwrap();
+    let first = Settings::load_from(file.clone());
+    let before = first.refresh_ms();
+    first.set_refresh_ms(5000);
+    let again = Settings::load_from(file);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!((before, again.refresh_ms()), (DEFAULT_REFRESH_MS, 5000));
+    assert_eq!((again.gpu_enabled(), again.theme_index()), (false, 1));
+    assert_eq!(again.line().up, Some(2_500_000.0));
+}
+
+#[test]
+fn a_refresh_rate_from_the_file_stays_within_its_limits() {
+    let s = Settings::default();
+    for (text, ms) in [
+        ("refresh_ms=x", DEFAULT_REFRESH_MS),
+        ("refresh_ms=0", MIN_REFRESH_MS),
+        ("refresh_ms=99999999", MAX_REFRESH_MS),
+        ("refresh_ms=2000", 2000),
+    ] {
+        s.read(text);
+        assert_eq!(s.refresh_ms(), ms, "{text}");
+    }
+}

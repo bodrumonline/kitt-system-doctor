@@ -1,7 +1,7 @@
 import { Theme, Lang } from "theme.slint";
 import { Card, Toggle, StatRow, Check, ThemedSlider, Scroll } from "widgets.slint";
 import { RefreshPreset } from "structs.slint";
-import { AboutSlint } from "std-widgets.slint";
+import { Fact } from "support.slint";
 
 export component Settings inherits Scroll {
     in property <[RefreshPreset]> presets;
@@ -194,30 +194,24 @@ export component Settings inherits Scroll {
                 padding: 12px;
                 spacing: 4px;
                 Text { text: Lang.tr ? "Hakkında" : "About"; font-weight: 700; font-size: 15px; color: Theme.text; }
+                Text { text: "KITT System Doctor"; font-weight: 700; font-size: 20px; color: Theme.text; }
                 StatRow { label: Lang.tr ? "Sürüm" : "Version"; value: root.version; }
                 StatRow { label: Lang.tr ? "Geliştirici" : "Developer"; value: "Gökhan Arslan"; }
-                StatRow { label: Lang.tr ? "Derleme" : "Build"; value: root.build; }
                 StatRow { label: Lang.tr ? "Lisans" : "License"; value: "MIT"; }
-                Text {
-                    text: Lang.tr ? "Free Forever: bütün özellikler ücretsizdir. Reklam, abonelik, hesap ve telemetri yok; internet bağlantısı gerekmez." : "Free Forever: every feature is free. No advertising, subscription, account or telemetry, and no internet connection needed.";
-                    color: Theme.text; font-size: 12px; wrap: word-wrap;
+                StatRow { label: Lang.tr ? "Derleme" : "Build"; value: root.build; }
+                VerticalLayout {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 4px;
+                    Text { text: Lang.tr ? "Free Forever: sonsuza dek ücretsiz" : "Free Forever"; color: Theme.gold; font-size: 15px; font-weight: 700; }
+                    Fact { text: Lang.tr ? "Bütün özellikler ücretsizdir ve ücretsiz kalır. Ücretli sürüm ya da kilitli özellik yoktur." : "Every feature is free and stays free. There is no paid edition and no locked feature."; }
+                    Fact { text: Lang.tr ? "Reklam, abonelik, hesap ve telemetri yoktur." : "No advertising, subscription, account or telemetry."; }
+                    Fact { text: Lang.tr ? "İnternet bağlantısı gerekmez. Teşhis bilgisayarınızda yapılır." : "No internet connection is needed. The diagnosis runs on your computer."; }
+                    Fact { text: Lang.tr ? "Verileriniz toplanmaz, satılmaz, paylaşılmaz." : "Your data is not collected, sold or shared."; }
                 }
                 Text {
                     text: Lang.tr ? "Trystan Sarrade'ın rproc uygulamasından geliştirildi (MIT, © 2026 Trystan Sarrade)." : "Developed from rproc by Trystan Sarrade (MIT, © 2026 Trystan Sarrade).";
                     color: Theme.text-dim; font-size: 11px; wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    alignment: start;
-                    padding-top: 8px;
-                    // Its text follows the widget palette, not ours, and is
-                    // dark in both themes.
-                    Rectangle {
-                        width: 190px;
-                        height: 104px;
-                        border-radius: 8px;
-                        background: #f4f4f4;
-                        AboutSlint { x: 5px; y: 5px; width: 180px; height: 94px; }
-                    }
                 }
             }
         }

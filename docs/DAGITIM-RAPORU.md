@@ -65,8 +65,8 @@ Kalan kısım bir "görev yöneticisi" olurdu, "neden yavaş" sorusunu yanıtlay
 ## İlk DEB paketi
 
 ```sh
-packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.8.0-beta.1_amd64.deb
-sudo apt install ./target/deb/kitt-system-doctor_0.8.0-beta.1_amd64.deb
+packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.8.0-beta.2_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.8.0-beta.2_amd64.deb
 sudo apt remove kitt-system-doctor
 ```
 

@@ -22,7 +22,12 @@ by the authors of rproc.
 - The crates linked into the programs, with their licenses and copyright
   notices: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 - The window uses [Slint](https://slint.dev) under the Slint Royalty-free
-  License 2.0 and shows its `AboutSlint` component under Settings, About.
+  License 2.0. The attribution it asks for is the Slint badge on the start page
+  of this project, in [README.md](README.md) and [README.tr.md](README.tr.md),
+  under the technologies and third-party licenses.
+- The badge, [MadeWithSlint-logo-whitebg.png](img/MadeWithSlint-logo-whitebg.png),
+  is Copyright © SixtyFPS GmbH, used unchanged under
+  [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/).
 - Reports in PDF embed a reduced Noto Sans, kept in
   [crates/ksd-rapor/font](crates/ksd-rapor/font) and made by
   `scripts/pdf_font.py`, and the Debian package contains its letter shapes, Copyright 2015 Google

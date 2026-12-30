@@ -13,7 +13,7 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
 ![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
 
-> **Herkese açık beta, sürüm 0.8.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
+> **Herkese açık beta, sürüm 0.8.0-beta.2.** Bir AMD bilgisayarda ve iki sanal
 > makinede geliştirildi ve sınandı. Lütfen [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md)
 > okuyun.
 
@@ -64,13 +64,13 @@ Türkçe ve İngilizce.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS üzerine kurulum
 
-[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb)
-ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256)
+[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb)
+ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256)
 aynı klasöre indirin, sonra:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
 ```
 
 Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
@@ -113,6 +113,7 @@ ksd-cli plan cozum.ksdrepair      # çözüm planını denetler; bir şey deği�
 | [Donanım](docs/tr/DONANIM.md) | gerçek aygıtta ne sınandı, ne sınanmadı |
 | [Bilinen kısıtlamalar](docs/tr/KISITLAMALAR.md) | |
 | [Sürüm notları](CHANGELOG.tr.md) | |
+| [Kullanılan teknolojiler ve üçüncü taraf lisansları](#kullanılan-teknolojiler-ve-üçüncü-taraf-lisansları) | bu sayfanın sonunda |
 | [Mahremiyet](PRIVACY.tr.md) · [Güvenlik](SECURITY.tr.md) · [Katkı](CONTRIBUTING.tr.md) | |
 
 ## İsteğe bağlı programlar
@@ -162,6 +163,13 @@ orada bir sorun yaşarsanız lütfen bildirin.
 
 Gökhan Arslan tarafından KITT markasıyla geliştirilmiştir. MIT, bkz. [LICENSE](LICENSE). Trystan Sarrade'nin
 [rproc](https://github.com/Trystan-SA/rproc) projesinden, `9d53a25b` commit'inden
-çatallandı; onun geçmişi bu deponun parçasıdır. Bkz. [NOTICE.md](NOTICE.md). Pencere
-[Slint](https://slint.dev)'i Royalty-free License 2.0 ile kullanır. Bütün
-bileşenler ve bildirimleri: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+çatallandı; onun geçmişi bu deponun parçasıdır. Bkz. [NOTICE.md](NOTICE.md).
+
+## Kullanılan teknolojiler ve üçüncü taraf lisansları
+
+KITT System Doctor Rust ile yazılmıştır. Penceresi Slint 1.16.1 ile yapılmıştır;
+[Slint Royalty-free License 2.0](https://github.com/slint-ui/slint/blob/v1.16.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md)
+ile kullanılır. Bütün bileşenler, lisansları ve telif bildirimleri:
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+<a href="https://slint.dev"><img src="img/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" width="212"></a>

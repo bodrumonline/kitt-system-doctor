@@ -2,6 +2,18 @@
 
 [Türkçe](CHANGELOG.tr.md)
 
+## 0.8.0-beta.2 (2026-12-31)
+
+Fourth public beta. Settings of 0.8.0-beta.1 are kept.
+
+- About shows the product, its version, developer, license and the Free Forever
+  principles. The Slint badge moved from there to the project's start page on
+  GitHub, as the Slint license allows.
+- Fixed: the refresh rate chosen in Settings was forgotten when the program was
+  closed.
+- Fixed: the short text of past file system, disk, overheating and USB errors
+  ended before the record it announced. It now names the latest one.
+
 ## 0.8.0-beta.1 (2026-12-31)
 
 Third public beta. Settings of 0.7.0-beta.1 are kept.

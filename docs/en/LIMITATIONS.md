@@ -1,6 +1,6 @@
 # Known limits
 
-[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.8.0-beta.1
+[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.8.0-beta.2
 
 ## Measurement
 

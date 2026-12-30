@@ -30,6 +30,8 @@ pub struct Settings {
     /// whole UI on high-DPI screens where the default feels too small.
     ui_scale_pct: Arc<AtomicU64>,
     internet: Arc<Mutex<Internet>>,
+    /// Where changes are kept. `None` keeps them in memory only.
+    file: Option<Arc<PathBuf>>,
 }
 
 /// What the internet line can do, in bytes per second.
@@ -58,6 +60,7 @@ impl Default for Settings {
             gpu_enabled: Arc::new(AtomicBool::new(true)),
             ui_scale_pct: Arc::new(AtomicU64::new(DEFAULT_UI_SCALE_PCT)),
             internet: Arc::default(),
+            file: None,
         }
     }
 }
@@ -76,13 +79,18 @@ impl Settings {
     /// key that's missing or unparseable. Never fails: a missing or corrupt
     /// config just yields defaults.
     pub fn load() -> Self {
-        let settings = Self::default();
-        let Ok(path) = config_path() else {
-            return settings;
-        };
+        match config_path() {
+            Ok(path) => Self::load_from(path),
+            Err(_) => Self::default(),
+        }
+    }
+
+    fn load_from(path: PathBuf) -> Self {
+        let mut settings = Self::default();
         if let Ok(text) = std::fs::read_to_string(&path) {
             settings.read(&text);
         }
+        settings.file = Some(Arc::new(path));
         settings
     }
 
@@ -116,6 +124,13 @@ impl Settings {
                         settings
                             .theme
                             .store(if dark { 0 } else { 1 }, Ordering::Relaxed);
+                    }
+                }
+                "refresh_ms" => {
+                    if let Ok(ms) = value.trim().parse::<u64>() {
+                        settings
+                            .refresh_ms
+                            .store(ms.clamp(MIN_REFRESH_MS, MAX_REFRESH_MS), Ordering::Relaxed);
                     }
                 }
                 "ui_scale_pct" => {
@@ -160,9 +175,11 @@ impl Settings {
         self.refresh_ms.load(Ordering::Relaxed)
     }
 
+    /// Set the time between two samples (clamped to a sane range) and persist it.
     pub fn set_refresh_ms(&self, ms: u64) {
         self.refresh_ms
             .store(ms.clamp(MIN_REFRESH_MS, MAX_REFRESH_MS), Ordering::Relaxed);
+        self.save();
     }
 
     /// Get the underlying Arc so the sampler thread can read updates
@@ -253,21 +270,22 @@ impl Settings {
     /// Persist the current settings to disk. Best-effort: any failure is
     /// logged to stderr but never propagates.
     fn save(&self) {
-        let Ok(path) = config_path() else {
+        let Some(path) = &self.file else {
             return;
         };
-        if let Err(e) = std::fs::write(&path, self.text()) {
+        if let Err(e) = std::fs::write(path.as_path(), self.text()) {
             eprintln!("ksd: failed to save settings: {e}");
         }
     }
 
     fn text(&self) -> String {
         let mut body = format!(
-            "attribution_enabled={}\ngpu_enabled={}\ntheme={}\nlanguage={}\nui_scale_pct={}\n",
+            "attribution_enabled={}\ngpu_enabled={}\ntheme={}\nlanguage={}\nrefresh_ms={}\nui_scale_pct={}\n",
             self.attribution_enabled.load(Ordering::Relaxed),
             self.gpu_enabled.load(Ordering::Relaxed),
             self.theme.load(Ordering::Relaxed),
             self.language.load(Ordering::Relaxed),
+            self.refresh_ms.load(Ordering::Relaxed),
             self.ui_scale_pct.load(Ordering::Relaxed)
         );
         let internet = self.internet();

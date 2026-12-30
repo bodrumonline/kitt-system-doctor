@@ -66,7 +66,7 @@ component GoldButton inherits Rectangle {
     }
 }
 
-component Fact inherits HorizontalLayout {
+export component Fact inherits HorizontalLayout {
     in property <string> text;
     spacing: 8px;
     Text { text: "•"; color: Theme.gold; font-weight: 700; vertical-alignment: top; }

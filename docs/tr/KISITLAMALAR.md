@@ -1,6 +1,6 @@
 # Bilinen kısıtlamalar
 
-[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.8.0-beta.1
+[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.8.0-beta.2
 
 ## Ölçüm
 

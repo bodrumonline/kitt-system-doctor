@@ -30,7 +30,7 @@ Uygulamaya 367 paket bağlanıyor. Tam liste, seçilen lisanslar ve telif bildir
 
 Slint üç lisans sunuyor: GPL-3.0, Royalty-free 2.0 ve ticari. Royalty-free kullanılıyor; metni 1.16.1 paketinden okundu. Koşulları:
 
-- `AboutSlint` bileşeni bir "Hakkında" ekranında gösterilir **ya da** indirme sayfasına Slint rozeti konur. Bileşen Ayarlar sayfasındaki Hakkında kartında duruyor.
+- `AboutSlint` bileşeni bir "Hakkında" ekranında gösterilir **ya da** indirme sayfasına Slint rozeti konur. 0.8.0-beta.1'e kadar bileşen Hakkında kartındaydı; 0.8.0-beta.2'den beri rozet kullanılıyor: `README.md` ve `README.tr.md` sonunda, kullanılan teknolojiler ve üçüncü taraf lisansları bölümünde. Rozet kalkarsa ya da bileşensiz bir paket rozetsiz bir sayfadan dağıtılırsa lisans koşulu bozulur. Rozetin resmi (`img/MadeWithSlint-logo-whitebg.png`, CC BY-ND 4.0) değiştirilmez.
 - Masaüstü, mobil ve web uygulaması içindir; gömülü sistemler kapsam dışıdır.
 - Slint tek başına dağıtılamaz, programlama arayüzü dışarı açılamaz.
 

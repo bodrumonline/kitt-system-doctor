@@ -1430,3 +1430,36 @@ fn unknown_errors_and_an_unreadable_log_are_not_called_fine() {
 
 #[path = "gpu_tests.rs"]
 mod gpu_tests;
+
+/// A short view shows only the first line of the evidence.
+#[test]
+fn the_first_line_about_past_records_names_the_latest() {
+    let fs = "EXT4-fs error (device sda1): ext4_lookup:1: inode #@: comm x: bad entry";
+    let disk = "I/O error, dev sdb, sector @ op 0x0:(READ)";
+    let hot = "CPU@: Core temperature above threshold, cpu clock throttled";
+    let usb = "usb 5-2: device descriptor read/64, error -@";
+    let (two_tr, two_en) = ("2 kayıt; en sonuncusu: ", "2 records; the latest: ");
+    let (five_tr, five_en) = ("5 kayıt; en sonuncusu: ", "5 records; the latest: ");
+    let port_tr = "5-2 yuvasında 3 hata kaydı; en sonuncusu: ";
+    let port_en = "3 error records at port 5-2; the latest: ";
+    for (line, id, n, tr, en, lines) in [
+        (fs, "kernel-record", 1, "1 kayıt: ", "1 record: ", 1),
+        (fs, "kernel-record", 5, five_tr, five_en, 3),
+        (disk, "kernel-record", 2, two_tr, two_en, 2),
+        (hot, "kernel-record", 2, two_tr, two_en, 2),
+        (usb, "usb", 3, port_tr, port_en, 2),
+    ] {
+        let nth = |i: u32| line.replace('@', &i.to_string());
+        let log = (1..=n).map(|i| format!("{i}.0 pc kernel: {}\n", nth(i)));
+        let mut e = healthy();
+        record(&mut e, &log.collect::<String>());
+        let r = diagnose(&e);
+        let evidence = &find(&r, id).evidence;
+        let newest = nth(n);
+        let newest = newest.trim_start_matches("usb 5-2: ");
+        assert_eq!(evidence.len(), lines, "{tr}");
+        for (said, head) in [(&evidence[0].tr, tr), (&evidence[0].en, en)] {
+            assert!(said.starts_with(head) && said.ends_with(newest), "{said}");
+        }
+    }
+}

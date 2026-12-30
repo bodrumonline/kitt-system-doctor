@@ -171,6 +171,17 @@ fn dated(x: &Event) -> Text {
     Text::name(&format!("{} · {}", clock(x.at), x.text))
 }
 
+/// The newest records. The latest stands in the first line, for that is all a
+/// short view shows.
+fn latest(head: Text, hits: &[&Event], most: usize) -> Vec<Text> {
+    let mut lines: Vec<Text> = hits.iter().rev().take(most).map(|x| dated(x)).collect();
+    if let Some(first) = lines.first_mut() {
+        *first =
+            text!(l => format!("{}: {}", head.tr, first.tr), format!("{}: {}", head.en, first.en));
+    }
+    lines
+}
+
 fn recorded(kind: &Kind, hits: &[&Event]) -> Finding {
     let (problem, impact, check) = match kind {
         Kind::DiskError => (
@@ -216,11 +227,12 @@ fn recorded(kind: &Kind, hits: &[&Event]) -> Finding {
             ),
         ),
     };
-    let n = hits.len();
-    let mut evidence = vec![
-        text!(l => format!("{n} kayıt; en sonuncuları:"), format!("{n} records; the latest:")),
-    ];
-    evidence.extend(hits.iter().rev().take(3).map(|x| dated(x)));
+    let head = match hits.len() {
+        1 => text!("1 kayıt", "1 record"),
+        n => {
+            text!(l => format!("{n} kayıt; en sonuncusu"), format!("{n} records; the latest"))
+        }
+    };
     Finding {
         id: "kernel-record",
         places: vec![],
@@ -236,7 +248,7 @@ fn recorded(kind: &Kind, hits: &[&Event]) -> Finding {
             "The record proves that it happened, not which part is faulty."
         ),
         certainty: Certainty::Unknown,
-        evidence,
+        evidence: latest(head, hits, 3),
         impact,
         open: vec![text!(
             "Aynı kaydı bozuk parça, kablo, güç, sürücü hatası ya da ayar üretebilir.",
@@ -260,10 +272,7 @@ fn usb(e: &Evidence, r: &mut Report) {
     }
     for (port, hits) in ports.into_iter().filter(|(_, v)| v.len() >= 3) {
         let n = hits.len();
-        let mut evidence = vec![
-            text!(l => format!("{port} yuvasında {n} hata kaydı:"), format!("{n} error records at port {port}:")),
-        ];
-        evidence.extend(hits.iter().rev().take(2).map(|x| dated(x)));
+        let head = text!(l => format!("{port} yuvasında {n} hata kaydı; en sonuncusu"), format!("{n} error records at port {port}; the latest"));
         r.findings.push(Finding {
             id: "usb",
             places: vec![],
@@ -272,7 +281,7 @@ fn usb(e: &Evidence, r: &mut Report) {
             responsible: None,
             cause: text!("Aygıt bilgisayarın ilk sorularına yanıt vermedi.", "The device did not answer the computer's first questions."),
             certainty: Certainty::Unknown,
-            evidence,
+            evidence: latest(head, &hits, 2),
             impact: text!("O aygıt çalışmaz; diğer USB aygıtları bu kayıttan etkilenmiş sayılmaz.", "That device does not work; the record says nothing against other USB devices."),
             open: vec![text!("Aygıtın adı alınamadığı için ne olduğu bilinmiyor. Aygıt, kablo, çoklayıcı ya da yuva aynı kaydı üretir.", "Its name was never received, so it is unknown what it is. The device, cable, hub or socket can all cause this.")],
             remedies: vec![text!("Aygıtı kabloyu değiştirerek ve doğrudan bilgisayara takarak deneyin.", "Try another cable and a socket directly on the computer.")],

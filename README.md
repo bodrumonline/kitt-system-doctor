@@ -14,7 +14,7 @@ account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
 ![A backup fills the upload line: the start page names the service, its timer, the measured delay and the remedy](img/overview-en.png)
 
-> **Public beta, version 0.8.0-beta.1.** Developed and tested on one AMD
+> **Public beta, version 0.8.0-beta.2.** Developed and tested on one AMD
 > machine and in two virtual machines. Please read the
 > [known limits](docs/en/LIMITATIONS.md).
 
@@ -64,13 +64,13 @@ Turkish and English.
 
 ## Install on Debian, Ubuntu, Linux Mint, Pop!_OS
 
-Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb)
-and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256)
+Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb)
+and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256)
 into the same folder, then:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
 ```
 
 Remove it with `sudo apt remove kitt-system-doctor`. It was installed and used
@@ -113,6 +113,7 @@ ksd-cli plan solution.ksdrepair    # check a repair plan; changes nothing
 | [Hardware](docs/en/HARDWARE.md) | what was tested on real devices and what was not |
 | [Known limits](docs/en/LIMITATIONS.md) | |
 | [Changelog](CHANGELOG.md) | |
+| [Technologies and third-party licenses](#technologies-and-third-party-licenses) | at the end of this page |
 | [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) | |
 
 ## Optional programs
@@ -162,6 +163,12 @@ yet; if something goes wrong there, please open an issue.
 Developed by Gökhan Arslan under the KITT brand. MIT, see [LICENSE](LICENSE). Forked from
 [rproc](https://github.com/Trystan-SA/rproc) by Trystan Sarrade at commit
 `9d53a25b`; its history is part of this repository, see [NOTICE.md](NOTICE.md).
-The window uses [Slint](https://slint.dev) under its Royalty-free License 2.0.
-All components with their notices:
+
+## Technologies and third-party licenses
+
+KITT System Doctor is written in Rust. Its window is made with Slint 1.16.1, used
+under the [Slint Royalty-free License 2.0](https://github.com/slint-ui/slint/blob/v1.16.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md).
+All components with their licenses and copyright notices:
 [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+<a href="https://slint.dev"><img src="img/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" width="212"></a>

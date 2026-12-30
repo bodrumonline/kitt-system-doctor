@@ -2,6 +2,18 @@
 
 [English](CHANGELOG.md)
 
+## 0.8.0-beta.2 (31.12.2026)
+
+Dördüncü açık beta. 0.8.0-beta.1 ayarları korunur.
+
+- Hakkında bölümünde ürün, sürüm, geliştirici, lisans ve Free Forever ilkeleri
+  yazar. Slint rozeti, Slint lisansının izin verdiği gibi, oradan projenin GitHub
+  sayfasına taşındı.
+- Düzeltildi: Ayarlar sayfasında seçilen yenileme hızı program kapanınca
+  unutuluyordu.
+- Düzeltildi: geçmiş dosya sistemi, disk, aşırı ısınma ve USB hatalarının kısa
+  açıklaması, duyurduğu kayıttan önce bitiyordu. Artık en son kaydı yazar.
+
 ## 0.8.0-beta.1 (31.12.2026)
 
 Üçüncü açık beta. 0.7.0-beta.1 ayarları korunur.
