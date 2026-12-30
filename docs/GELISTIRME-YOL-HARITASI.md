@@ -6,6 +6,13 @@ Temel kurallar: [MIMARI-KARAR.md](MIMARI-KARAR.md). Süre tahmini verilmez.
 
 Ölçüm katmanı, kurala dayalı teşhis, ağ merkezi, donanım sayfaları, onaylı işlemler, komut satırı, Türkçe ve İngilizce, ilk DEB paketi.
 
+## Sonraki sürümde düzeltilecek küçük kusurlar
+
+0.8.0-beta.1 sınanırken görüldü; ikisi de 0.7.0-beta.1'de de vardı. Ölçümü ve teşhisi etkilemezler.
+
+- **Yenileme hızı saklanmıyor.** Ayarlar sayfasında seçilen hız program kapanınca unutulur; öteki ayarlar saklanır (`ksd-arayuz/src/ui/settings.rs`).
+- **Geçmiş dosya sistemi olayının kısa özeti yarım kalıyor.** Özet iki noktada kesilir ve "2 kayıt; en sonuncuları" diye biter; kayıtlar yalnızca ayrıntıda görünür (`ksd-teshis/src/rules/hardware.rs`).
+
 ## Sıradaki adaylar
 
 - **Mikro takılma ölçümü** ([CULPRIT-KARSILASTIRMA.md](CULPRIT-KARSILASTIRMA.md)): teşhis sırasında zamanlayıcı gecikmesi. Culprit'ten kod alınmaz (GPL-3.0).

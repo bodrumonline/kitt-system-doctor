@@ -279,10 +279,17 @@ fn a_ring_that_was_reset_once_and_then_hung_again_did_not_recover() {
     let f = case();
     let r = one(&f, "three", Class::GpuRing);
     assert_eq!((r.outcome, r.level), (Outcome::Unknown, Level::Serious));
-    assert_eq!(
-        one(&f, "three", Class::GpuReset).outcome,
-        Outcome::Recovered
-    );
+    // Only rings were reset: once with an answer, once without one. The words
+    // "recovered through reset" do not make it a reset of the whole card.
+    let g = r.gpu.as_ref().unwrap();
+    assert_eq!((g.events, g.timeouts), (1, 2));
+    let engine = gpu::Resets {
+        worked: 1,
+        failed: 0,
+        open: 1,
+    };
+    assert_eq!((g.engine, g.full), (engine, gpu::Resets::default()));
+    assert!(!f.all.iter().any(|x| x.class == Class::GpuReset));
     let p = one(&f, "three", Class::PcieResume);
     let h = p.hardware.as_ref().unwrap();
     assert_eq!(

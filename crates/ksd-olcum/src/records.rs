@@ -4,12 +4,16 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
+use crate::crashes::{self, Gap, Process, Source};
 use crate::faults;
 use crate::journal;
 use crate::reading::Why;
 use crate::tape::{self, Event, Tape};
 
-const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT";
+const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT,COREDUMP_PID";
+/// Without the message, which holds the calls of every thread, and without the
+/// command line, environment and memory the journal has of the same crash.
+const CRASH_FIELDS: &str = "--output-fields=PRIORITY,MESSAGE_ID,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT,COREDUMP_PID,COREDUMP_TIMESTAMP";
 
 // Documented in systemd's `sd-messages.h`; they never change.
 const STARTED: &str = "39f53479d3a045ac8e11786248231fbf";
@@ -47,6 +51,8 @@ pub struct Record {
     pub unit: Option<String>,
     pub user: bool,
     pub note: Option<Note>,
+    /// Of a crash: the process it was.
+    pub process: Option<Process>,
     pub text: String,
 }
 
@@ -63,6 +69,8 @@ pub struct Log {
     /// Messages of the kernel in `records` that only the black box kept, by
     /// start.
     pub boxed: HashMap<String, Vec<Event>>,
+    /// What is missing among the crashes of programs.
+    pub gaps: Vec<Gap>,
 }
 
 /// Programs that tell about the system as a whole.
@@ -82,7 +90,7 @@ const KERNEL: [&str; 7] = [
 /// `since` until now.
 pub fn read(since: f64) -> Result<Log, Why> {
     let mut out = read_kernel(since)?;
-    let notes = [UNIT_FAILED, START_FAILED, EXITED, CRASHED].map(|id| format!("MESSAGE_ID={id}"));
+    let notes = [UNIT_FAILED, START_FAILED, EXITED].map(|id| format!("MESSAGE_ID={id}"));
     let notes: Vec<&str> = notes.iter().map(String::as_str).collect();
     let units = export(&notes, since)?;
     let programs = export(&["--priority=err"], since)?;
@@ -104,13 +112,15 @@ pub fn read(since: f64) -> Result<Log, Why> {
     Ok(out)
 }
 
-/// The kernel and system records alone: enough for the faults of devices.
+/// The kernel and system records and the crashes of programs: enough for the
+/// faults of devices and what they struck.
 pub fn read_kernel(since: f64) -> Result<Log, Why> {
     let text = export(&KERNEL, since)?;
     let mut records = parse(&text);
     // Even a quiet kernel writes some during start, but not every hour.
     let hidden = !records.iter().any(|r| r.kernel) && journal::kernel_hidden();
     let order = order(&records);
+    let spans = crashes::spans(&records);
     records.retain(|r| match r.kernel {
         true => r.priority <= 4 || known(&r.text) || faults::needed(&r.text),
         false => SYSTEM.contains(&r.program.as_str()),
@@ -124,6 +134,12 @@ pub fn read_kernel(since: f64) -> Result<Log, Why> {
     if let Ok(cut) = tape::cut_short(&tape::folder(), since) {
         complete(&mut log, &cut);
     }
+    let dumped = parse(&export_with(
+        CRASH_FIELDS,
+        &[&format!("MESSAGE_ID={CRASHED}")],
+        since,
+    )?);
+    log.gaps = crashes::add(&mut log.records, dumped, &spans, since);
     Ok(log)
 }
 
@@ -215,8 +231,12 @@ fn known(text: &str) -> bool {
 }
 
 fn export(matches: &[&str], since: f64) -> Result<String, Why> {
+    export_with(FIELDS, matches, since)
+}
+
+fn export_with(fields: &str, matches: &[&str], since: f64) -> Result<String, Why> {
     let since = format!("--since=@{since:.0}");
-    let mut args = vec!["-o", "export", FIELDS, &since];
+    let mut args = vec!["-o", "export", fields, &since];
     args.extend(matches);
     journal::query(&args)
 }
@@ -262,11 +282,28 @@ fn parse(text: &str) -> Vec<Record> {
                 Some(path) => path.rsplit('/').next().unwrap_or(path),
                 None => get("SYSLOG_IDENTIFIER").or(get("_COMM")).unwrap_or(""),
             };
+            let written = get("__REALTIME_TIMESTAMP")?.parse::<f64>().ok()? / 1e6;
+            // A dump takes time; the crash lies before the record of it.
+            let ended = get("COREDUMP_TIMESTAMP").filter(|_| crashed);
+            let ended = ended.and_then(|t| t.parse::<f64>().ok()).map(|t| t / 1e6);
+            let late = ended.map_or(0.0, |t| (written - t).max(0.0));
+            let process = get("COREDUMP_PID").filter(|_| crashed);
+            let process = process.and_then(|p| p.parse().ok()).map(|pid| Process {
+                pid,
+                sources: vec![Source::Coredump],
+                ..Process::default()
+            });
+            let text = match (&process, &note) {
+                (Some(p), Some(Note::Crashed(s))) if text.is_empty() => {
+                    format!("{program} (PID {}): {s}", p.pid)
+                }
+                _ => text.trim().to_string(),
+            };
             Some(Record {
-                at: get("__REALTIME_TIMESTAMP")?.parse::<f64>().ok()? / 1e6,
+                at: written - late,
                 up: (get("__MONOTONIC_TIMESTAMP"))
                     .and_then(|t| t.parse::<f64>().ok())
-                    .map_or(0.0, |t| t / 1e6),
+                    .map_or(0.0, |t| t / 1e6 - late),
                 boot: own("_BOOT_ID"),
                 priority: get("PRIORITY").and_then(|p| p.parse().ok()).unwrap_or(6),
                 // Programs write into the kernel's buffer as well while the
@@ -275,8 +312,9 @@ fn parse(text: &str) -> Vec<Record> {
                 program: program.to_string(),
                 unit: unit.map(str::to_string),
                 user: user.is_some(),
-                note: note.map(|n| result_from(n, text)),
-                text: text.trim().to_string(),
+                note: note.map(|n| result_from(n, &text)),
+                process,
+                text,
             })
         })
         .collect()

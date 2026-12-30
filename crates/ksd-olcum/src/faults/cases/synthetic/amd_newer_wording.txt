@@ -1,0 +1,9 @@
+#: source drivers/gpu/drm/drm_drv.c after 6.15: "device wedged with method %#lx, %s"
+#: real-hardware no
+#: gpu 0000:a3:00.0 amdgpu events=1 timeouts=1 engine=1/0/0 full=0/0/0 outcome=recovered
+# Newer kernels say "no recovery needed" for what was "recovered through reset".
+one 5 1000.0 kernel: Linux version 7.0.0
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 2000.1 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 2000.1 kernel: amdgpu 0000:a3:00.0: [drm] device wedged with method 0x1, no recovery needed

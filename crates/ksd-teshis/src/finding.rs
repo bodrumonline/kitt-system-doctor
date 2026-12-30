@@ -120,13 +120,18 @@ pub enum Standing {
     Past,
 }
 
+/// A device whose last recovery failed in the start that still runs. No
+/// measurement shows that it goes on, so it stands with the past, but it must
+/// not look like something that is over.
+pub const UNRECOVERED: &str = "kernel-unrecovered";
 /// Findings that come from the system log.
-const RECORDED: [&str; 8] = [
+const RECORDED: [&str; 9] = [
     "usb",
     "mouse",
     "freeze",
     "unclean-end",
     "kernel-record",
+    UNRECOVERED,
     "oom",
     "oom-limit",
     "wifi-drops",
@@ -161,6 +166,8 @@ pub struct Summary {
     pub serious: usize,
     pub warnings: usize,
     pub at_limit: usize,
+    /// Not among `past`.
+    pub unrecovered: usize,
     pub past: usize,
 }
 
@@ -247,10 +254,15 @@ impl Finding {
         }
     }
 
+    pub fn unrecovered(&self) -> bool {
+        self.id == UNRECOVERED
+    }
+
     /// Severity, except where it would sound like a present fault.
     pub fn label(&self, l: Lang) -> &'static str {
         match self.standing() {
             Standing::AtLimit => t(l, "Sınırında", "At its limit"),
+            Standing::Past if self.unrecovered() => t(l, "Kurtarılamadı", "Not recovered"),
             Standing::Past => t(l, "Geçmiş olay", "Past event"),
             Standing::Problem | Standing::Info => self.severity.text(l),
         }
@@ -333,6 +345,7 @@ impl Report {
                 (Standing::Problem, Severity::Serious) => s.serious += 1,
                 (Standing::Problem, _) => s.warnings += 1,
                 (Standing::AtLimit, _) => s.at_limit += 1,
+                (Standing::Past, _) if f.unrecovered() => s.unrecovered += 1,
                 (Standing::Past, _) => s.past += 1,
                 (Standing::Info, _) => {}
             }

@@ -6,9 +6,10 @@ use ksd_olcum::journal::{Event, Kind};
 use ksd_olcum::schedule::local_time;
 
 use super::unmeasured;
+use crate::chain;
 use crate::evidence::Evidence;
 use crate::faults as texts;
-use crate::finding::{Certainty, Finding, Report, Severity};
+use crate::finding::{Certainty, Finding, Report, Severity, UNRECOVERED};
 use crate::text::{Lang, Text, text};
 
 /// How long before an unexpected end its last faults are named.
@@ -38,7 +39,9 @@ pub fn check(e: &Evidence, r: &mut Report) {
 
 fn faults(all: &Faults, r: &mut Report) {
     let mut groups: Vec<(Class, String, Vec<&Fault>)> = Vec::new();
-    for f in all.grave().filter(|f| f.class != Class::UncleanEnd) {
+    // A reset that answers a hang is told with the hang.
+    let own = |f: &&Fault| f.class != Class::UncleanEnd && f.part_of.is_none();
+    for f in all.grave().filter(own) {
         let subject = f.subject();
         match (groups.iter_mut()).find(|(c, s, _)| *c == f.class && *s == subject) {
             Some((.., v)) => v.push(f),
@@ -47,13 +50,17 @@ fn faults(all: &Faults, r: &mut Report) {
     }
     let grave = groups.len();
     for (class, subject, v) in groups {
-        r.findings.push(fault(class, &subject, &v));
+        r.findings.push(fault(class, &subject, &v, all));
     }
     let ends: Vec<&Fault> = (all.all.iter())
         .filter(|f| f.class == Class::UncleanEnd)
         .collect();
     if !ends.is_empty() {
         r.findings.push(unclean(&ends, all));
+    }
+    // Whether a program crashed beside a hang is only known if crashes are.
+    if all.grave().any(texts::hung) {
+        r.unmeasured.extend(all.gaps.iter().map(|g| texts::gap(*g)));
     }
     // Neither of these is a fault, but neither is it "nothing".
     let notes = all.all.iter().filter(|f| f.level == Level::Note).count();
@@ -77,25 +84,37 @@ fn faults(all: &Faults, r: &mut Report) {
     }
 }
 
-fn fault(class: Class, subject: &str, hits: &[&Fault]) -> Finding {
-    let about = texts::about(class);
+fn fault(class: Class, subject: &str, hits: &[&Fault], all: &Faults) -> Finding {
+    let about = texts::about_found(class, hits.iter().copied());
     let title = about.title;
     let level = hits.iter().map(|f| f.level).max().unwrap_or(Level::Note);
     let mut evidence = Vec::new();
     let newest: Vec<&&Fault> = hits.iter().rev().take(3).collect();
     for f in &newest {
-        let (pattern, outcome) = (texts::pattern(f.pattern), texts::outcome(f.outcome));
-        let (when, times, records) = (clock(f.first), f.times, f.records);
+        let (pattern, ended) = (texts::pattern(f.pattern), texts::ended(f));
+        let (when, times, records) = (clock(f.first), texts::counted(&[*f]), f.records);
         evidence.push(text!(l =>
-            format!("{when} · {} · {times} kez, {records} kayıt · {}", pattern.get(l), outcome.get(l)),
-            format!("{when} · {} · {times} times, {records} records · {}", pattern.get(l), outcome.get(l))));
+            format!("{when} · {} · {}, {records} kayıt · {}", pattern.get(l), times.get(l), ended.get(l)),
+            format!("{when} · {} · {}, {records} records · {}", pattern.get(l), times.get(l), ended.get(l))));
+        evidence.extend(texts::resets(&[**f]));
     }
     if let Some(h) = newest.first().and_then(|f| f.hardware.as_ref()) {
         evidence.push(texts::device(h));
     }
-    if let Some((at, m)) = newest.first().and_then(|f| f.raw.last()) {
-        evidence.push(Text::name(&format!("{} · {m}", clock(*at))));
+    // The record that decided it, which need not be the last one.
+    let record = newest.first().and_then(|f| match f.moments.last() {
+        Some(m) if f.gpu.is_some() => Some((m.at, &m.text)),
+        _ => f.raw.last().map(|(at, m)| (*at, m)),
+    });
+    if let Some((at, m)) = record {
+        evidence.push(Text::name(&format!("{} · {m}", clock(at))));
     }
+    if let Some(who) = texts::affected(hits.iter().copied()) {
+        evidence.push(text!(l =>
+            format!("Etkilenen program: {}", who.get(l)),
+            format!("Affected program: {}", who.get(l))));
+    }
+    evidence.extend(chain::crashes(hits, &all.links));
     let mut open = vec![text!(
         "Kayıt olayın olduğunu kanıtlar; hangi parçanın bozuk olduğunu göstermez.",
         "The record proves that it happened, not which part is faulty."
@@ -111,7 +130,11 @@ fn fault(class: Class, subject: &str, hits: &[&Fault]) -> Finding {
         all.join("; ")
     };
     Finding {
-        id: "kernel-record",
+        id: if texts::unrecovered(hits.iter().copied(), &all.boots) {
+            UNRECOVERED
+        } else {
+            "kernel-record"
+        },
         places: vec![],
         severity: if level >= Level::Serious {
             Severity::Serious

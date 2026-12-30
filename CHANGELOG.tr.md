@@ -2,6 +2,27 @@
 
 [English](CHANGELOG.md)
 
+## 0.8.0-beta.1 (31.12.2026)
+
+Üçüncü açık beta. 0.7.0-beta.1 ayarları korunur.
+
+- Ekran kartının yanıtsız kalması AMD, Intel, NVIDIA ve nouveau için tek modelle
+  izlenir: olaylar, zaman aşımları, tek motorun ve bütün kartın resetleri her kart
+  için ayrı sayılır; her reset başarılı, başarısız ya da sonucu yazmıyor diye
+  ayrılır. Eskiden yanıtsız kalma ve reseti iki ayrı olaydı. Gerçek kartta yalnızca
+  AMD sınandı.
+- Olay zinciri: yanıtsız kalma, resetler ve çöken programlar zaman sırasıyla; her
+  bağ kesinleşmiş, olası ya da doğrulanamadı diye işaretli. Zamanca yakınlığa
+  hiçbir yerde neden denmez.
+- Çöken programlar Apport ve `systemd-coredump` kayıtlarından da okunur. Apport
+  raporları bu okumayla görülmüş sayılmaz. Okunamayan raporlar varsa ya da
+  `/var/crash` klasörü bütünüyle kapalıysa sayfa bunu söyler.
+- Kurtarılamayan aygıt olayları Sistem Hataları sayfasında ve Akıllı Teşhis'te
+  kırmızıdır; teşhisin lambası o zaman yeşil kalmaz. Ciddi olaylar bitmiş olsalar
+  da küçüklerden önce gelir.
+- Rapor özeti, hem teşhisin hem günlüğün anlattığı olayı bir kez sayar.
+- Düzeltildi: kartlardaki uzun etiketler kesiliyordu.
+
 ## 0.7.0-beta.1 (27.12.2026)
 
 İkinci açık beta. 0.6.0-beta.1 ayarları korunur.

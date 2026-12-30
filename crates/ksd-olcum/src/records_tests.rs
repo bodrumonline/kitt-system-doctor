@@ -138,3 +138,37 @@ fn the_black_box_adds_only_what_did_not_reach_the_log() {
     assert_eq!(log.boxed.len(), 1);
     assert_eq!(log.boxed["a"].len(), 1);
 }
+
+#[test]
+fn a_dump_is_dated_by_the_crash_and_not_by_its_record() {
+    let text = "__REALTIME_TIMESTAMP=1700000009000000
+__MONOTONIC_TIMESTAMP=509000000
+MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1
+COREDUMP_EXE=/home/me/editor
+COREDUMP_SIGNAL_NAME=SIGSEGV
+COREDUMP_PID=41001
+COREDUMP_TIMESTAMP=1700000000000000
+";
+    let r = &parse(text)[0];
+    assert_eq!((r.at, r.up), (1_700_000_000.0, 500.0));
+    let p = r.process.as_ref().unwrap();
+    assert_eq!((p.pid, p.started), (41001, None));
+    assert_eq!(r.text, "editor (PID 41001): SIGSEGV");
+}
+
+#[test]
+fn the_journal_is_not_asked_for_private_parts_of_a_crash() {
+    for f in [
+        "CMDLINE",
+        "ENVIRON",
+        "CWD",
+        "ROOT",
+        "OPEN_FDS",
+        "MESSAGE,",
+        "COREDUMP=",
+        "PROC_",
+    ] {
+        assert!(!CRASH_FIELDS.contains(f), "{f}");
+    }
+    assert!(!FIELDS.contains("COREDUMP_CMDLINE") && !FIELDS.contains("COREDUMP_ENVIRON"));
+}

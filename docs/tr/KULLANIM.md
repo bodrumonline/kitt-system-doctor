@@ -72,8 +72,14 @@ aynı aygıt, hizmet ya da program ve aynı tür olay.
 
 - **Sürüyor** yalnızca az önce denetlenen şey için yazılır: başarısız durumdaki
   bir hizmet, salt okunura düşmüş bir dosya sistemi ya da daha önce de birkaç
-  kez olup son beş dakikada yeniden yazılan bir hata. **Tekrarlıyor** ayrı
-  zamanlarda olmuştur, **geçmiş** bir kez olmuştur.
+  kez olup son beş dakikada yeniden yazılan bir hata. Bir dakika içinde birkaç
+  kez yanıt vermeyen ekran kartı, bu sürdükçe "sürüyor" sayılır. **Tekrarlıyor**
+  ayrı zamanlarda olmuştur, **geçmiş** bir kez olmuştur.
+- Kırmızı **Kurtarılamadı**, bilgisayar açıldığından beri son kurtarması
+  başarısız olan ve sonradan çalıştığını gösteren kaydı bulunmayan aygıt
+  olayıdır. Kurtarılmış ciddi olaylar bunun altında, bitmiş olsalar bile daha
+  küçük her şeyin üstünde durur. Akıllı Teşhis de ilk türü aynı biçimde
+  işaretler.
 - Her kartta ilk ve son zaman, tekrar sayısı, kodların anlamı, olası nedenler,
   öneriler ve bilinmeyenler vardır. Kayıt bir şeyin olduğunu kanıtlar, hangi
   parçanın bozuk olduğunu değil.
@@ -81,8 +87,20 @@ aynı aygıt, hizmet ya da program ve aynı tür olay.
   görünür. Adresler açılıştan açılışa değişebildiği için aygıt, kaydın ait olduğu
   açılışın PCI listesinden alınır; o liste yoksa bugünkü listenin kullanıldığı
   yazılır. Kurtarma satırı tekil olayı, tekrarlayan hatayı, başarısız kurtarmayı
-  ve çekirdeğin kendi yazdığı çöküşü ayırır. Raporlarda aynı olay kimlikleri
+  ve çekirdeğin kendi yazdığı çöküşü ayırır. Ekran kartlarında olayları, zaman
+  aşımlarını, tek motorun ve bütün kartın resetlerini sayar; her reset için
+  başarılı, başarısız ya da sonucu yazmıyor der. Raporlarda aynı olay kimlikleri
   bulunur.
+- **Olay zinciri** ekran kartının yanıtsız kalmasını, resetleri ve o sırada
+  çöken programları zaman sırasıyla dizer ve her bağın ne kadar kesin olduğunu
+  yazar: **kesinleşmiş** (kayıtlar aynı kartı ya da olaydan önce çalıştığı
+  bilinen aynı süreci adlandırıyor), **olası** (aynı süreç numarası ve program, ama sürecin ne zaman başladığı
+  günlükte yok) ya da **doğrulanamadı** (yalnızca zamanca yakın). Bağ hangi
+  sürecin çöktüğünü gösterir; nedenin ekran kartı olduğunu kanıtlamaz.
+- **Program çöktü** olayları çekirdekten, `systemd-coredump`tan ve Ubuntu'nun
+  çökme bildiricisi Apport'tan gelir. Birkaçının birden yazdığı çökme bir kez
+  sayılır. Apport raporları "görülmüş" sayılmayacak biçimde okunur; böyle
+  okunamayanlar açılmaz ve sayfa kaç tane olduğunu yazar.
 - **Aynı anda** beş saniye içindeki öteki hataları sayar. Bu bir ipucudur,
   neden değildir.
 - **Ham kayıtlar** günlükte yazanı olduğu gibi gösterir. **Çekirdek günlüğü**

@@ -8,27 +8,20 @@ pub(crate) mod sort;
 
 use std::collections::{HashMap, HashSet};
 
-use ksd_olcum::faults::{self, Class, End, Fault, Faults};
+use ksd_olcum::faults::limits::{self, BESIDE, SHUTDOWN, TOGETHER};
+use ksd_olcum::faults::{self, Class, End, Fault, Faults, Level, Link, Outcome};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Log, Note, Present, Record};
 use ksd_olcum::schedule::local_time;
 use ksd_olcum::services::{ServiceInfo, ServiceScope};
 
+use crate::chain;
 use crate::faults as texts;
 use crate::finding::Place;
 use crate::text::{Lang, Text, text};
 pub use sort::Area;
 use sort::Topic;
 
-/// Records closer together than this are one occurrence: a fault writes many
-/// lines.
-const TOGETHER: f64 = 60.0;
-/// An error that wrote within this time, and several times before, goes on.
-const FRESH: f64 = 300.0;
-/// A unit that fails this shortly before an orderly shutdown was ended by it.
-const SHUTDOWN: f64 = 120.0;
-/// Incidents this close are named together; that alone proves no cause.
-const AT_ONCE: f64 = 5.0;
 const MOST_TOGETHER: usize = 4;
 /// Raw records kept for one incident; the newest ones.
 const RAW: usize = 200;
@@ -86,6 +79,10 @@ pub struct Incident {
     pub open: Vec<Text>,
     /// What else happened at the same time.
     pub together: Vec<Text>,
+    /// Steps of an event of the graphics with what ties them together.
+    pub chain: Vec<Text>,
+    /// The last recovery failed and the same start still runs.
+    pub unrecovered: bool,
     pub places: Vec<Place>,
     /// Of a device or driver: the same events in the model all pages share.
     pub faults: Vec<Fault>,
@@ -178,10 +175,20 @@ pub fn find(
     for (i, t) in out.iter_mut().zip(together) {
         i.together = t;
     }
-    // Services fail often and for small reasons; devices come before them.
+    // Services fail often and for small reasons; devices come before them, and
+    // a grave event of one stays in sight after it is over.
     let own = |i: &Incident| i.area < Area::Service;
     out.sort_by(|a, b| {
-        let key = |i: &Incident| (i.minor, i.state, !own(i), std::cmp::Reverse(i.weight));
+        let key = |i: &Incident| {
+            let rank = match i.state {
+                State::Ongoing => 0,
+                _ if i.unrecovered => 1,
+                _ if i.grave() => 2,
+                State::Repeating => 3,
+                State::Past => 4,
+            };
+            (i.minor, rank, !own(i), std::cmp::Reverse(i.weight))
+        };
         key(a)
             .cmp(&key(b))
             .then(b.last.unwrap_or(0.0).total_cmp(&a.last.unwrap_or(0.0)))
@@ -206,7 +213,7 @@ fn at_once(i: usize, groups: &[Group], all: &[Incident], c: &Context) -> Vec<Tex
     }
     let near = |at: &f64| {
         let next = own.partition_point(|x| x < at);
-        let close = |k: usize| own.get(k).is_some_and(|x| (x - at).abs() <= AT_ONCE);
+        let close = |k: usize| own.get(k).is_some_and(|x| (x - at).abs() <= BESIDE);
         close(next) || next > 0 && close(next - 1)
     };
     (0..all.len())
@@ -246,9 +253,13 @@ fn group<'a>(log: &'a Log, faults: &Faults, commands: &sort::Commands) -> Vec<Gr
         .filter_map(|r| r.unit.as_deref())
         .collect();
     let dependent = sort::dependent(log);
+    let twice = faults::repeats(&log.records);
     for (r, (topic, subject)) in log
         .records
         .iter()
+        .enumerate()
+        .filter(|(i, _)| !twice.contains(i))
+        .map(|(_, r)| r)
         .filter_map(|r| Some((r, sort::topic(r, faults, commands, &failing, &dependent)?)))
         .chain(unclean(log, faults).map(|r| (r, (Topic::UncleanEnd, String::new()))))
     {
@@ -281,9 +292,28 @@ fn unclean<'a>(log: &'a Log, faults: &Faults) -> impl Iterator<Item = &'a Record
     })
 }
 
+/// Crashes in the group: each process once, however often the kernel wrote
+/// about it. `None` when nothing tells the processes.
+fn crashes(g: &Group) -> Option<usize> {
+    let mut all: Vec<(&str, u32, f64)> = Vec::new();
+    for r in &g.hits {
+        let pid = r.process.as_ref()?.pid;
+        let same = |(b, p, at): &(&str, u32, f64)| {
+            *b == r.boot && *p == pid && (r.at - at).abs() <= limits::SAME_CRASH
+        };
+        if !all.iter().any(same) {
+            all.push((&r.boot, pid, r.at));
+        }
+    }
+    (!all.is_empty()).then_some(all.len())
+}
+
 /// How often it happened: failures as systemd counts them, otherwise records
 /// that lie apart.
 fn times(g: &Group) -> usize {
+    if let Some(n) = (g.topic == Topic::Crash).then(|| crashes(g)).flatten() {
+        return n;
+    }
     let count = |f: fn(&Note) -> bool| {
         (g.hits.iter())
             .filter(|r| r.note.as_ref().is_some_and(f))
@@ -328,18 +358,52 @@ fn goes_on(g: &Group, c: &Context) -> Option<Text> {
         }
         _ => {}
     }
-    // A single burst may be over; three spread ones up to now are not.
-    // After the clock was set back, records can lie in the future.
-    let recent = |r: &&&Record| (0.0..=6.0 * FRESH).contains(&(c.now - r.at));
-    let last = g.hits.last()?.at;
-    let spread = last - g.hits.iter().find(|r| recent(r))?.at;
-    (g.hits.iter().filter(recent).count() >= 3 && (0.0..=FRESH).contains(&(c.now - last)) && spread >= TOGETHER)
-        .then(|| {
+    // What an earlier start wrote ended with it.
+    let last = g.hits.last()?;
+    let later = (c.faults.boots.last()).is_some_and(|b| b.id != last.boot);
+    if later || c.ended.contains_key(last.boot.as_str()) {
+        return None;
+    }
+    // One hang writes many records; the hangs themselves are counted.
+    let own: Vec<&Fault> = of_group(g, c).filter(|f| texts::hung(f)).collect();
+    let acts = own
+        .iter()
+        .filter_map(|f| f.gpu.as_ref())
+        .flat_map(|x| &x.acts);
+    let hangs: Vec<f64> = acts.filter(|a| a.deed.hangs()).map(|a| a.at).collect();
+    let times = if hangs.is_empty() {
+        g.hits.iter().map(|r| r.at).collect()
+    } else {
+        hangs
+    };
+    let recovered = own.last().is_some_and(|f| f.outcome == Outcome::Recovered);
+    if limits::burst(&times, c.now) {
+        return Some(if recovered {
+            text!(
+                "Art arda en az üç kez oldu, sonuncusu bir dakikadan yakın. Son kurtarma başarılı, ama dizinin bittiği henüz söylenemez.",
+                "It happened at least three times in a row, the last time less than a minute ago. The last recovery worked, but it is too early to say that the run is over."
+            )
+        } else {
+            text!(
+                "Art arda en az üç kez oldu, sonuncusu bir dakikadan yakın.",
+                "It happened at least three times in a row, the last time less than a minute ago."
+            )
+        });
+    }
+    // Recovered, and quiet since: no fault that goes on.
+    (!recovered && limits::run(&times, c.now)).then(|| {
             text!(
                 "Son 5 dakikada yine yazıldı ve son yarım saatte en az üç kaydı var.",
                 "It was written again within the last 5 minutes, with at least three records in the last half hour."
             )
         })
+}
+
+/// See [`texts::unrecovered`]; what the log says ended by a crash is over.
+fn unrecovered(g: &Group, c: &Context) -> bool {
+    let boot = c.faults.boots.last().map(|b| b.id.as_str());
+    texts::unrecovered(of_group(g, c), &c.faults.boots)
+        && boot.is_some_and(|b| !c.ended.contains_key(b))
 }
 
 fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
@@ -366,6 +430,10 @@ fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
         (Topic::Temporary, _) => text!(
             " Tek seferlik bir komuttu ve bitti.",
             " It was a one-time command and is over."
+        ),
+        _ if unrecovered(g, c) => text!(
+            " Son kurtarma başarısız oldu ve bu açılışta sonradan düzeldiğini gösteren kayıt yok. Aygıtın şu anda çalışıp çalışmadığı ölçülmedi.",
+            " The last recovery failed, and no record of this start shows that it worked later. Whether the device works now was not measured."
         ),
         _ => text!(
             " Şu anda sürdüğünü gösteren bir ölçüm yok.",
@@ -412,9 +480,31 @@ fn of_group<'a>(g: &'a Group, c: &Context<'a>) -> impl Iterator<Item = &'a Fault
 }
 
 fn incident(g: &Group, c: &Context) -> Incident {
-    let times = times(g);
+    let own: Vec<Fault> = of_group(g, c).cloned().collect();
+    // One count for every page; records far apart are a guess beside it.
+    let hangs = own.iter().filter_map(|f| f.gpu.as_ref()).map(|x| x.events);
+    let times = match hangs.sum() {
+        0 => times(g),
+        n => n,
+    };
     let (state, basis) = state(g, times, c);
     let e = explain::explain(g, c);
+    let links = &c.faults.links;
+    let chain = match own.iter().rev().find(|f| f.gpu.is_some()) {
+        Some(f) => chain::of(f, texts::events(&own.iter().collect::<Vec<_>>()), links),
+        None if g.topic == Topic::Crash => {
+            let mine: Vec<&Link> = (links.iter())
+                .filter(|k| {
+                    (g.hits.iter()).any(|r| {
+                        let pid = r.process.as_ref().map(|p| p.pid);
+                        r.boot == k.boot && r.up == k.up && pid == Some(k.pid)
+                    })
+                })
+                .collect();
+            chain::of_program(&mine)
+        }
+        None => vec![],
+    };
     let source = |r: &Record| match r.program.as_str() {
         "" => r.text.clone(),
         p => format!("{p}: {}", r.text),
@@ -440,8 +530,10 @@ fn incident(g: &Group, c: &Context) -> Incident {
         said: e.said,
         open: e.open,
         together: vec![],
+        chain,
+        unrecovered: unrecovered(g, c),
         places: e.places,
-        faults: of_group(g, c).cloned().collect(),
+        faults: own,
         raw: (g.hits.iter().rev().take(RAW))
             .map(|r| (r.at, source(r)))
             .collect(),
@@ -456,6 +548,27 @@ pub fn moment(at: f64) -> String {
 }
 
 impl Incident {
+    /// An event of a device that was grave by itself, however it ended.
+    pub fn grave(&self) -> bool {
+        self.area < Area::Service && self.faults.iter().any(|f| f.peak >= Level::Serious)
+    }
+
+    /// How often a card that hung did so; `None` for everything else.
+    pub fn hangs(&self) -> Option<Text> {
+        let own: Vec<&Fault> = self.faults.iter().filter(|f| texts::hung(f)).collect();
+        (!own.is_empty()).then(|| texts::counted(&own))
+    }
+
+    /// Whom it struck is not where it came from.
+    pub fn origin_label(&self, l: Lang) -> &'static str {
+        match (self.faults.iter().any(texts::hung), l) {
+            (true, Lang::Tr) => "Etkilenen program",
+            (true, Lang::En) => "Affected program",
+            (false, Lang::Tr) => "Kaynağı",
+            (false, Lang::En) => "Origin",
+        }
+    }
+
     /// `(label, lines)` in reading order.
     pub fn parts(&self, l: Lang) -> Vec<(&'static str, Vec<String>)> {
         let t = |tr, en| if l == Lang::Tr { tr } else { en };
@@ -467,7 +580,12 @@ impl Incident {
         }
         .to_string();
         let at = |v: Option<f64>| v.map_or(none.clone(), moment);
+        let hangs: Vec<&Fault> = self.faults.iter().filter(|f| texts::hung(f)).collect();
         let count = match (self.times, self.records) {
+            (n, r) if n > 0 && !hangs.is_empty() => {
+                let n = texts::counted(&hangs);
+                format!("{} ({r} {})", n.get(l), t("kayıt", "records"))
+            }
             (0, _) => none.clone(),
             (n, r) if n == r => format!("{n}"),
             (n, r) => format!("{n} ({r} {})", t("kayıt", "records")),
@@ -481,11 +599,16 @@ impl Incident {
             .collect();
         let ended = (newest.filter(|f| f.class != Class::UncleanEnd))
             .map(|f| {
-                let (p, o) = (texts::pattern(f.pattern), texts::outcome(f.outcome));
-                format!("{} · {}", p.get(l), o.get(l))
+                let (p, o) = (texts::pattern(f.pattern), texts::ended(f));
+                let first = format!("{} · {}", p.get(l), o.get(l));
+                let first = match texts::events(&hangs) {
+                    0 | 1 => first,
+                    _ => format!("{}: {first}", t("Son olay", "The last event")),
+                };
+                let tried = texts::resets(&hangs).map(|r| r.get(l).to_string());
+                std::iter::once(first).chain(tried).collect()
             })
-            .into_iter()
-            .collect();
+            .unwrap_or_default();
         let ids = (self.faults.iter().rev().take(MOST_TOGETHER))
             .map(|f| f.id.clone())
             .collect();
@@ -506,9 +629,10 @@ impl Incident {
                     .into_iter()
                     .collect(),
             ),
-            (t("Kaynağı", "Origin"), origin.collect()),
+            (self.origin_label(l), origin.collect()),
             (t("Donanım", "Hardware"), device),
             (t("Kurtarma", "Recovery"), ended),
+            (t("Olay zinciri", "Chain of events"), all(&self.chain)),
             (t("Olay kimliği", "Event id"), ids),
             (
                 t("Durum", "State"),

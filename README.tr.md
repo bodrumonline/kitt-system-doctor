@@ -13,7 +13,7 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
 ![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
 
-> **Herkese açık beta, sürüm 0.7.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
+> **Herkese açık beta, sürüm 0.8.0-beta.1.** Bir AMD bilgisayarda ve iki sanal
 > makinede geliştirildi ve sınandı. Lütfen [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md)
 > okuyun.
 
@@ -64,13 +64,13 @@ Türkçe ve İngilizce.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS üzerine kurulum
 
-[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb)
-ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256)
+[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb)
+ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256)
 aynı klasöre indirin, sonra:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.7.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.8.0-beta.1_amd64.deb
 ```
 
 Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
@@ -79,7 +79,9 @@ sorunların çözümü: [Kurulum ve kaldırma](docs/tr/KURULUM.md).
 
 ## Görüntüler
 
-Sanal makinede çekildi. Durumlar hazırlandı, ölçümler gerçektir.
+Sanal makinede çekildi. Durumlar hazırlandı, ölçümler gerçektir. Yalnızca son
+resimdeki ekran kartı olayı uydurma bir örnektir: sanal makinede böyle bir kart
+yoktur.
 
 | | |
 |---|---|
@@ -87,7 +89,7 @@ Sanal makinede çekildi. Durumlar hazırlandı, ölçümler gerçektir.
 | ![Olaylara gruplanmış günlük hataları](img/errors-tr.png) | ![Hangi program kiminle konuşuyor, onu ne sınırlıyor](img/connections-tr.png) |
 | ![Önizlemesiyle rapor; kişisel bilgiler gizlenir](img/reports-tr.png) | ![AI Repair Bridge: seçtiğiniz yapay zekâya vereceğiniz talep](img/bridge-tr.png) |
 | ![Bu bilgisayarda denetlenen çözüm planı: her adımın hedefi, riski, değişikliği ve komutu](img/repair-tr.png) | ![Her değişiklik önce etkilerini ve tam komutu gösterir](img/approval-tr.png) |
-| ![Kara kutu: neyi saklar, neyi almaz](img/black-box-tr.png) | |
+| ![Kara kutu: neyi saklar, neyi almaz](img/black-box-tr.png) | ![Yanıt vermeyen ekran kartının olay zinciri: zaman aşımı, resetler ve çöken program; her bağın kesinliğiyle](img/chain-tr.png) |
 
 ## Komut satırı
 

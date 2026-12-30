@@ -1,0 +1,11 @@
+#: source drivers/gpu/drm/amd/amdgpu
+#: real-hardware no
+#: gpu 0000:a3:00.0 amdgpu events=1 timeouts=1 engine=0/1/0 full=0/1/0 outcome=failed
+# Neither the ring nor the whole chip came back. This one is a failure.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 2000.2 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset failed
+one 6 2000.2 kernel: amdgpu 0000:a3:00.0: GPU reset begin!. Source:  1
+one 4 2010.3 kernel: amdgpu 0000:a3:00.0: GPU reset(1) failed with error -110
+one 6 2010.3 kernel: amdgpu 0000:a3:00.0: GPU reset end with ret = -110

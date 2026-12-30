@@ -6,7 +6,8 @@
 
 | Version | Security fixes |
 |---|---|
-| 0.7.0-beta | yes |
+| 0.8.0-beta | yes |
+| 0.7.0-beta | no, please update |
 | 0.6.0-beta | no, please update |
 | older test builds | no |
 

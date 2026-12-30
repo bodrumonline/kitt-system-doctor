@@ -9,6 +9,7 @@ mod cgroup_index;
 pub mod cpu;
 pub mod cpu_info;
 pub mod cpu_temp;
+pub mod crashes;
 pub mod devices;
 pub mod disks;
 pub mod display;

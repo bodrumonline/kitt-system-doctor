@@ -115,6 +115,19 @@ fn the_headline_names_what_the_cards_show() {
     let (level, text) = verdict_of(vec![found("queue", Serious), found("usb", Note)], false);
     assert_eq!(level, 2);
     assert_eq!(text, "1 serious problem · 1 past event on record");
+    // Nothing shows that the device works again, so the lamp is not green.
+    let failed = found(ksd_teshis::finding::UNRECOVERED, Serious);
+    let shown = card(&failed, Taken::default(), true, false);
+    assert_eq!(
+        (shown.severity, shown.severity_text.as_str()),
+        (2, "Not recovered")
+    );
+    let (level, text) = verdict_of(vec![failed, found("oom", Serious)], false);
+    assert_eq!(level, 1);
+    assert_eq!(
+        text,
+        "1 event of a device was not recovered · 1 past event on record"
+    );
 }
 
 fn full_processor(at: f64) -> Report {

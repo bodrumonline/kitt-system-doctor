@@ -34,8 +34,13 @@ pub fn diagnose(e: &Evidence) -> Report {
     }
     // Stable: rules run in the order of the user's priorities. What only the
     // log remembers comes after what is happening now.
-    r.findings
-        .sort_by_key(|f| (f.standing(), std::cmp::Reverse(f.severity)));
+    r.findings.sort_by_key(|f| {
+        (
+            f.standing(),
+            !f.unrecovered(),
+            std::cmp::Reverse(f.severity),
+        )
+    });
     r.taken = Taken {
         at: e.at,
         secs: e.observed_secs,

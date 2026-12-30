@@ -3,14 +3,16 @@
 
 use std::time::Duration;
 
+use ksd_olcum::crashes::Gap;
 use ksd_olcum::faults::{self, Faults};
 use ksd_olcum::reading::Why;
 use ksd_olcum::schedule::local_time;
 use ksd_olcum::service_detail::Record;
 use ksd_olcum::{journal, records, services};
+use ksd_teshis::faults as texts;
 use ksd_teshis::finding::Place;
 use ksd_teshis::incidents::{self, Area, Incident, moment};
-use ksd_teshis::text::Lang;
+use ksd_teshis::text::{Lang, Text};
 use slint::{ModelRc, SharedString, VecModel};
 
 use crate::lang::{self, t};
@@ -31,6 +33,8 @@ struct Data {
     /// The log as a whole or the kernel's part of it could not be read.
     log: Option<Why>,
     kernel: Option<Why>,
+    /// What is missing among the crashes of programs.
+    gaps: Vec<Gap>,
 }
 
 pub enum Link {
@@ -78,6 +82,7 @@ fn load(period: Duration) -> Data {
             ),
             log: None,
             kernel: log.kernel,
+            gaps: log.gaps,
         },
         Err(why) => Data {
             incidents: incidents::find(
@@ -92,6 +97,7 @@ fn load(period: Duration) -> Data {
             ),
             log: Some(why),
             kernel: None,
+            gaps: vec![],
         },
     }
 }
@@ -201,13 +207,30 @@ pub fn when(at: f64) -> String {
 fn severity(i: &Incident) -> i32 {
     match (i.state, i.minor) {
         (incidents::State::Ongoing, false) => i32::from(i.weight).max(1),
+        (incidents::State::Repeating, false) if i.unrecovered => i32::from(i.weight),
         (incidents::State::Repeating, false) => i32::from(i.weight).min(1),
+        (incidents::State::Past, false) if i.unrecovered => i32::from(i.weight),
+        // Over, but too grave to look like any other old record.
+        (incidents::State::Past, false) if i.grave() => 1,
         _ => -1,
     }
 }
 
 fn brief(i: &Incident) -> String {
+    let hangs = i.hangs();
+    let hangs = hangs.as_ref().map(|h| h.get(lang::current()));
     let times = match (i.first, i.last) {
+        (Some(a), Some(b)) if hangs.is_some() && i.times > 1 => format!(
+            "{} {} · {} {} · {}",
+            t("İlk", "First"),
+            moment(a),
+            t("Son", "Last"),
+            moment(b),
+            hangs.unwrap_or_default()
+        ),
+        (_, Some(b)) if hangs.is_some() => {
+            format!("{} · {}", moment(b), hangs.unwrap_or_default())
+        }
         (Some(a), Some(b)) if i.times > 1 => format!(
             "{} {} · {} {} · {} {}",
             t("İlk", "First"),
@@ -236,6 +259,15 @@ fn brief(i: &Incident) -> String {
     format!("{subject}{times}\n{what}")
 }
 
+/// "Past" beside the colour of an alarm would contradict itself.
+fn standing(i: &Incident) -> &'static str {
+    if i.unrecovered && i.state != incidents::State::Ongoing {
+        t("Kurtarılamadı", "Not recovered")
+    } else {
+        i.state.text(lang::current())
+    }
+}
+
 fn card(i: &Incident) -> FindingCard {
     let l = lang::current();
     let parts: Vec<FindingPart> = (i.parts(l).into_iter())
@@ -252,7 +284,7 @@ fn card(i: &Incident) -> FindingCard {
     FindingCard {
         problem: i.problem.get(l).into(),
         severity: severity(i),
-        severity_text: format!("{} · {}", i.area.text(l), i.state.text(l)).into(),
+        severity_text: format!("{} · {}", i.area.text(l), standing(i)).into(),
         parts: model(parts),
         brief: brief(i).into(),
         expanded: false,
@@ -269,6 +301,14 @@ fn heading(i: &Incident) -> &'static str {
         (_, incidents::State::Ongoing) => {
             t("Sürüyor (şu anda doğrulandı)", "Ongoing (checked just now)")
         }
+        _ if i.unrecovered => t(
+            "Kurtarılamayan donanım olayları (sonradan düzeldiğini gösteren kayıt yok)",
+            "Events of devices that were not recovered (no record shows that it worked later)",
+        ),
+        _ if i.grave() => t(
+            "Ciddi donanım olayları (şu anda sürdüğü doğrulanmadı)",
+            "Serious events of devices (not confirmed to go on now)",
+        ),
         (_, incidents::State::Repeating) => t("Tekrarlayan", "Repeating"),
         (_, incidents::State::Past) => t("Geçmiş, bir kez oldu", "Past, happened once"),
     }
@@ -307,18 +347,36 @@ fn overall(state: &State) -> (i32, String, String) {
         t("geçmiş", "past"),
         t("önemsiz", "unimportant")
     );
+    let failed = (state.all().iter())
+        .filter(|i| !i.minor && i.unrecovered && i.state != incidents::State::Ongoing)
+        .count();
     let unread = state.data.as_ref().is_some_and(|d| d.log.is_some());
     let level = match now.iter().map(|i| severity(i)).max() {
         Some(v) => v,
+        // Not measured now, but the last word of this start is a failure.
+        None if failed > 0 => 1,
         None if unread || again + past > 0 => -1,
         None => 0,
     };
     let headline = match now.len() {
+        0 if failed > 0 => format!(
+            "{failed} {}",
+            t(
+                "donanım olayı kurtarılamadı; düzeldiğini gösteren kayıt yok",
+                match failed {
+                    1 =>
+                        "event of a device was not recovered; no record shows that it worked later",
+                    _ =>
+                        "events of devices were not recovered; no record shows that they worked later",
+                }
+            )
+        ),
         0 => t(
             "Şu anda sürdüğü doğrulanan hata yok",
             "No error is confirmed to go on now",
         )
         .into(),
+        1 => format!("1 {}", t("hata şu anda sürüyor", "error goes on now")),
         n => format!("{n} {}", t("hata şu anda sürüyor", "errors go on now")),
     };
     (level, headline, below)
@@ -326,6 +384,8 @@ fn overall(state: &State) -> (i32, String, String) {
 
 fn note(state: &State, shown: usize) -> String {
     let l = lang::current();
+    let gaps = state.data.iter().flat_map(|d| &d.gaps);
+    let missing: Vec<Text> = gaps.map(|g| texts::gap(*g)).collect();
     match &state.data {
         Some(Data { log: Some(w), .. }) => format!(
             "{} {}",
@@ -342,12 +402,20 @@ fn note(state: &State, shown: usize) -> String {
             ),
             w.text(l)
         ),
-        Some(_) if shown == 0 => t(
-            "Bu seçimde önemli bir hata kaydı yok.",
-            "No error that matters in this selection.",
-        )
-        .into(),
-        _ => String::new(),
+        Some(_) => {
+            let none = (shown == 0).then(|| {
+                t(
+                    "Bu seçimde önemli bir hata kaydı yok.",
+                    "No error that matters in this selection.",
+                )
+            });
+            // What is missing counts most where nothing is shown.
+            let all: Vec<&str> = (none.into_iter())
+                .chain(missing.iter().map(|m| m.get(l)))
+                .collect();
+            all.join(" ")
+        }
+        None => String::new(),
     }
 }
 

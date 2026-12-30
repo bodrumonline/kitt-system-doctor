@@ -27,7 +27,7 @@ export component FindingView inherits Card {
             spacing: 6px;
             for p in data.parts: HorizontalLayout {
                 spacing: 8px;
-                Text { width: 92px; text: p.label; color: Theme.text-dim; font-size: 12px; }
+                Text { width: 92px; text: p.label; color: Theme.text-dim; font-size: 12px; wrap: word-wrap; }
                 Text { text: p.text; color: Theme.text; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
             }
         }

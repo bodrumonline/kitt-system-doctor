@@ -1,6 +1,8 @@
 //! Findings of the diagnosis and errors of the log, with present and past kept
 //! apart.
 
+use ksd_olcum::faults::gpu::Course;
+use ksd_olcum::faults::{Bond, Fault, Link};
 use ksd_teshis::faults as texts;
 use ksd_teshis::finding::{Finding, Place, Standing, label};
 use ksd_teshis::incidents::{self, Incident, State};
@@ -31,7 +33,7 @@ const NETWORK: [&str; 13] = [
     "tunnel",
     "weak-signal",
 ];
-const HARDWARE: [&str; 15] = [
+const HARDWARE: [&str; 16] = [
     "cpu-full",
     "cpu-hot",
     "cpu-throttled",
@@ -41,6 +43,7 @@ const HARDWARE: [&str; 15] = [
     "gpu-full",
     "gpu-hot",
     "kernel-record",
+    "kernel-unrecovered",
     "memory",
     "mouse",
     "oom",
@@ -49,12 +52,37 @@ const HARDWARE: [&str; 15] = [
     "vram",
 ];
 
+/// `blender: likely, chrome: near`: ids for files, the same in every language.
+fn crashes(f: &Fault, links: &[Link]) -> Cell {
+    let bond = |b| match b {
+        Bond::Confirmed => "confirmed",
+        Bond::Likely => "likely",
+        Bond::Near => "near",
+    };
+    let own = links.iter().filter(|k| k.fault == f.id);
+    let all: Vec<String> = own
+        .map(|k| format!("{}: {}", k.program, bond(k.bond)))
+        .collect();
+    if all.is_empty() {
+        Cell::Empty
+    } else {
+        Cell::plain(&all.join(", "))
+    }
+}
+
+/// How a hang of the graphics ended and what was tried; empty for the rest.
+fn recovery(i: &Incident, l: Lang) -> Vec<String> {
+    let hung: Vec<&Fault> = i.faults.iter().filter(|f| texts::hung(f)).collect();
+    let all = [i.hangs(), texts::last_ended(&hung), texts::resets(&hung)];
+    all.iter().flatten().map(|t| t.get(l).to_string()).collect()
+}
+
 impl Build<'_> {
     /// Everything found that belongs to this kind of report, most important
     /// first within present and past.
     pub(super) fn items(&self) -> Vec<Item> {
         let findings = self.raw.report.iter().flat_map(|r| &r.findings);
-        let mut out: Vec<Item> = findings
+        let mut out: Vec<(bool, Item)> = findings
             .filter(|f| match self.kind {
                 Kind::Network => NETWORK.contains(&f.id) || f.id == "wifi-drops",
                 Kind::Hardware => HARDWARE.contains(&f.id),
@@ -62,7 +90,7 @@ impl Build<'_> {
                 Kind::Errors => f.standing() == Standing::Past,
                 _ => true,
             })
-            .map(|f| self.finding(f))
+            .map(|f| (false, self.finding(f)))
             .collect();
         let incidents = self.raw.incidents.iter();
         out.extend(
@@ -72,15 +100,23 @@ impl Build<'_> {
                     Kind::Hardware => i.area < incidents::Area::Service,
                     _ => true,
                 })
-                .map(|i| self.incident(i)),
+                .map(|i| (i.grave(), self.incident(i))),
         );
-        let rank = |i: &Item| match i.severity.0 {
+        // What was grave stays in front, although it is over and recovered;
+        // only what goes on now comes before it.
+        let place = |(grave, i): &(bool, Item)| match i.when {
+            When::Now => 0,
+            _ if *grave || i.severity.0 == "serious" => 1,
+            _ => 2,
+        };
+        let rank = |(grave, i): &(bool, Item)| match i.severity.0 {
+            _ if *grave => 0,
             "serious" => 0,
             "warning" => 1,
             _ => 2,
         };
-        out.sort_by_key(|i| (i.minor, i.when, rank(i)));
-        out
+        out.sort_by_key(|i| (i.1.minor, place(i), i.1.when, rank(i)));
+        out.into_iter().map(|(_, i)| i).collect()
     }
 
     pub(super) fn lines(&self, all: &[Text]) -> Vec<String> {
@@ -193,11 +229,17 @@ impl Build<'_> {
                 vec![i.meaning.get(l).into()],
             ),
             part("subject", "İlgili", "About", known(&i.subject)),
+            Part {
+                key: "origin",
+                label: i.origin_label(l).into(),
+                lines: i.origin.iter().map(|o| o.get(l).into()).collect(),
+            },
+            part("recovery", "Kurtarma", "Recovery", recovery(i, l)),
             part(
-                "origin",
-                "Kaynağı",
-                "Origin",
-                i.origin.iter().map(|o| o.get(l).into()).collect(),
+                "chain",
+                "Olay zinciri",
+                "Chain of events",
+                self.lines(&i.chain),
             ),
             part(
                 "codes",
@@ -406,6 +448,7 @@ impl Build<'_> {
                 why.text(self.l)
             ));
         }
+        intro.extend((self.raw.faults.gaps.iter()).map(|g| texts::gap(*g).get(self.l).into()));
         let mut blocks = Vec::new();
         for (id, tr, en, when) in [
             ("ongoing", "Şu anda sürenler", "Going on now", When::Now),
@@ -506,6 +549,14 @@ impl Build<'_> {
                     data(self.column("certainty", "Kesinlik", "Certainty")),
                     data(self.column("related", "İlgili olaylar", "Related events")),
                     data(self.column("record", "Son kayıt", "Newest record")),
+                    data(self.column("gravity", "Olayın kendi ciddiyeti", "Gravity of the event itself")),
+                    data(self.number("hangs", "Yanıtsız kalma", "Hangs")),
+                    data(self.number("timeouts", "Zaman aşımı", "Timeouts")),
+                    data(self.column("resets", "Resetler", "Resets")),
+                    data(self.column("recovered_by", "Nasıl sonuçlandı", "How it ended")),
+                    data(self.column("programs", "Etkilenen programlar", "Affected programs")),
+                    data(self.column("part_of", "Parçası olduğu olay", "Part of event")),
+                    data(self.column("crashes", "Yakınındaki çökmeler", "Crashes beside it")),
                 ],
                 rows: (faults.all.iter().rev())
                     .map(|f| {
@@ -514,6 +565,11 @@ impl Build<'_> {
                             Cell::Missing(self.t("yazmıyor", "not named").into())
                         };
                         let id = h.and_then(|h| h.id);
+                        // Of other faults nothing of the kind is counted.
+                        let hung = f.gpu.as_ref().filter(|g| g.events > 0);
+                        let hangs = |of: fn(&Course) -> usize| {
+                            hung.map(of).map_or(Cell::Empty, |n| Cell::Number(n as f64, n.to_string()))
+                        };
                         vec![
                             Cell::Time(f.first),
                             Cell::plain(texts::about(f.class).title.get(l)),
@@ -535,6 +591,14 @@ impl Build<'_> {
                             Cell::plain(texts::certainty(f.certainty).get(l)),
                             Cell::plain(&f.related.join(", ")),
                             f.raw.last().map_or(Cell::Empty, |(_, m)| Cell::plain(m)),
+                            Cell::plain(texts::level(f.peak).get(l)),
+                            hangs(|g| g.events),
+                            hangs(|g| g.timeouts),
+                            texts::resets(&[f]).map_or(Cell::Empty, |r| Cell::plain(r.get(l))),
+                            f.gpu.as_ref().map_or(Cell::Empty, |_| Cell::plain(texts::ended(f).get(l))),
+                            hung.map_or(Cell::Empty, |g| Cell::plain(&g.names().join(", "))),
+                            f.part_of.as_ref().map_or(Cell::Empty, |id| Cell::plain(id)),
+                            crashes(f, &self.raw.faults.links),
                         ]
                     })
                     .collect(),

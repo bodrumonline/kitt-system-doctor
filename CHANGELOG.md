@@ -2,6 +2,26 @@
 
 [Türkçe](CHANGELOG.tr.md)
 
+## 0.8.0-beta.1 (2026-12-31)
+
+Third public beta. Settings of 0.7.0-beta.1 are kept.
+
+- Hangs of the graphics card follow one model for AMD, Intel, NVIDIA and nouveau:
+  events, timeouts, resets of one engine and of the whole card are counted apart,
+  for each card, with "worked", "failed" or "without a recorded result". Before,
+  a hang and its reset were two incidents. Only AMD was tried on real cards.
+- Chain of events: hang, resets and crashed programs in the order of time, each
+  tie marked as confirmed, likely or not verified. Closeness in time is never
+  called a cause.
+- Crashed programs are also read from Apport and `systemd-coredump`. Apport's
+  reports are not marked as seen by it. The page says when reports could not be
+  read, also when the whole folder `/var/crash` is closed.
+- Events of devices that were not recovered are red on the System Errors page and
+  in Smart Diagnosis, whose lamp is then no longer green. Serious events come
+  before lesser ones, also when they are over.
+- The summary of a report counts an event once that both diagnosis and log tell of.
+- Fixed: long labels on cards were cut off.
+
 ## 0.7.0-beta.1 (2026-12-27)
 
 Second public beta. Settings of 0.6.0-beta.1 are kept.

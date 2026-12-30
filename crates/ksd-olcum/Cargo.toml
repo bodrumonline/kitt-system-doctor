@@ -11,3 +11,5 @@ description = "KITT System Doctor: measurement collectors, no UI"
 sysinfo = "0.33"
 nvml-wrapper = "0.11"
 libc.workspace = true
+# Older logs of Apport are packed; the same crate as in `ksd-rapor`.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

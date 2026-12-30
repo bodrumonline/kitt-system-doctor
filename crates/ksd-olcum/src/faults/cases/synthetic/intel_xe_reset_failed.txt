@@ -1,0 +1,8 @@
+#: source drivers/gpu/drm/xe: xe_guc_submit.c, xe_gt.c, xe_device.c
+#: real-hardware no
+#: gpu 0000:a2:00.0 xe events=1 timeouts=1 engine=0/0/0 full=0/1/0 outcome=failed
+one 5 1000.0 kernel: Linux version 7.0.0
+one 5 2000.0 kernel: xe 0000:a2:00.0: [drm] Tile0: GT0: Timedout job: seqno=1000, lrc_seqno=1000, guc_id=12, flags=0x0 in demo [41040]
+one 6 2000.1 kernel: xe 0000:a2:00.0: [drm] Tile0: GT0: reset started
+one 3 2001.0 kernel: xe 0000:a2:00.0: [drm] *ERROR* Tile0: GT0: reset failed (-ETIMEDOUT)
+one 3 2001.0 kernel: xe 0000:a2:00.0: [drm] *ERROR* CRITICAL: Xe has declared device 0000:a2:00.0 as wedged.

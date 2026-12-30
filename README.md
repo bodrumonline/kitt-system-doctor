@@ -14,7 +14,7 @@ account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
 ![A backup fills the upload line: the start page names the service, its timer, the measured delay and the remedy](img/overview-en.png)
 
-> **Public beta, version 0.7.0-beta.1.** Developed and tested on one AMD
+> **Public beta, version 0.8.0-beta.1.** Developed and tested on one AMD
 > machine and in two virtual machines. Please read the
 > [known limits](docs/en/LIMITATIONS.md).
 
@@ -64,13 +64,13 @@ Turkish and English.
 
 ## Install on Debian, Ubuntu, Linux Mint, Pop!_OS
 
-Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb)
-and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.7.0-beta.1/kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256)
+Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb)
+and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.1/kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256)
 into the same folder, then:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.7.0-beta.1_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.7.0-beta.1_amd64.deb
+sha256sum -c kitt-system-doctor_0.8.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.8.0-beta.1_amd64.deb
 ```
 
 Remove it with `sudo apt remove kitt-system-doctor`. It was installed and used
@@ -80,7 +80,8 @@ if something fails, is in [Install and remove](docs/en/INSTALL.md).
 ## Pictures
 
 Taken in a virtual machine. The situations were prepared, the measurements are
-real.
+real. Only the event of the graphics card in the last picture is an invented
+example: a virtual machine has no such card.
 
 | | |
 |---|---|
@@ -88,7 +89,7 @@ real.
 | ![Errors of the log grouped into incidents](img/errors-en.png) | ![Which program talks to whom, and what limits it](img/connections-en.png) |
 | ![A report with its preview; personal data is made anonymous](img/reports-en.png) | ![AI Repair Bridge: the request you give to the assistant of your choice](img/bridge-en.png) |
 | ![A repair plan, checked on this computer: target, risk, change and command of each step](img/repair-en.png) | ![Every change shows its effects and the exact command first](img/approval-en.png) |
-| ![The black box: what it keeps and what it leaves out](img/black-box-en.png) | |
+| ![The black box: what it keeps and what it leaves out](img/black-box-en.png) | ![Chain of events of a graphics card that did not answer: timeout, resets and the program that crashed, with the certainty of each tie](img/chain-en.png) |
 
 ## Command line
 

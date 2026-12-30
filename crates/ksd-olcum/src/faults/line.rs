@@ -1,7 +1,7 @@
 //! One message of the kernel: is it about a fault of a device or driver, of
 //! which kind, and how did it end. Messages a healthy start writes are none.
 
-use super::{Class, Level, Step};
+use super::{Class, Level, Step, gpu};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line<'a> {
@@ -40,7 +40,7 @@ pub fn bdf(m: &str) -> Option<&str> {
 }
 
 /// The word that follows `mark`.
-fn after<'a>(m: &'a str, mark: &str) -> &'a str {
+pub(super) fn after<'a>(m: &'a str, mark: &str) -> &'a str {
     m.split_once(mark)
         .and_then(|(_, r)| {
             r.split([' ', ',', ':', ';', '(', ')', ']'])
@@ -58,11 +58,14 @@ fn module(m: &str) -> &str {
         .unwrap_or("")
 }
 
-pub fn line(m: &str) -> Option<Line<'_>> {
-    use Class::*;
-    use Level::*;
-    use Step::*;
-    let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
+/// Whether a driver of a graphics card can have written this.
+pub(super) fn graphics(m: &str) -> bool {
+    let first = m.split([' ', ':']).next().unwrap_or("");
+    GPU.contains(&first) || first.starts_with("[drm")
+}
+
+/// Address and driver as the message names them; empty where it does not.
+pub fn source(m: &str) -> (&str, &str) {
     let first = m.split([' ', ':']).next().unwrap_or("");
     let bdf = bdf(m).unwrap_or("");
     let module = module(m);
@@ -75,6 +78,16 @@ pub fn line(m: &str) -> Option<Line<'_>> {
     } else {
         ""
     };
+    (bdf, driver)
+}
+
+pub fn line(m: &str) -> Option<Line<'_>> {
+    use Class::*;
+    use Level::*;
+    use Step::*;
+    let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
+    let first = m.split([' ', ':']).next().unwrap_or("");
+    let (bdf, driver) = source(m);
     let found = |class, level, step, part| {
         Some(Line {
             class,
@@ -212,17 +225,17 @@ pub fn line(m: &str) -> Option<Line<'_>> {
     {
         return found(Worker, Note, Seen, name.split(' ').next().unwrap_or(""));
     }
-    let gpu = GPU.contains(&driver);
-    if gpu && let Some(l) = graphics(m, &has) {
-        return found(l.0, l.1, l.2, l.3);
+    let graphics = GPU.contains(&driver);
+    if graphics || driver.is_empty() {
+        let own = gpu::read(driver, m).and_then(|s| s.known());
+        if let Some(l) = own.or_else(|| graphics.then(|| gpu::other(m)).flatten()) {
+            return found(l.0, l.1, l.2, l.3);
+        }
     }
-    if (gpu || has(&["[drm"]))
+    if (graphics || has(&["[drm"]))
         && let Some(l) = display(m, &has)
     {
         return found(l.0, l.1, l.2, l.3);
-    }
-    if has(&["GPU HANG"]) {
-        return found(GpuDriver, Serious, Seen, "");
     }
 
     if m.starts_with("ACPI") && has(&["Error:", "Error (bug)", "BIOS Error"]) {
@@ -251,109 +264,8 @@ fn uncorrected(m: &str) -> Option<bool> {
     Some(u64::from_str_radix(status, 16).ok()? >> 61 & 1 == 1)
 }
 
-type Known<'a> = (Class, Level, Step, &'a str);
-
-fn graphics<'a>(m: &'a str, has: &dyn Fn(&[&str]) -> bool) -> Option<Known<'a>> {
-    use Class::*;
-    use Level::*;
-    use Step::*;
-    // The work was done, but the card's message about it did not arrive.
-    if m.contains("Fence fallback timer expired") {
-        return Some((GpuFence, Warning, Seen, after(m, "on ring ")));
-    }
-    if m.contains("ence wait timed out") || m.contains("ence timeout") {
-        return Some((GpuFence, Warning, Failed, after(m, "on ring ")));
-    }
-    if m.contains("ring ") && m.contains("timeout") {
-        let soft = m.contains("soft recovered");
-        let step = if soft { Recovered } else { Seen };
-        return Some((GpuRing, Serious, step, after(m, "ring ")));
-    }
-    // One ring alone, from kernel 6.13 on.
-    if let Some((head, _)) = m.split_once(" ring reset") {
-        let ring = head.rsplit(' ').next().unwrap_or("");
-        return Some((GpuRing, Serious, Detail, ring));
-    }
-    if m.contains("Ring ") && m.contains(" reset ") {
-        let step = if m.contains("succeeded") {
-            Recovered
-        } else {
-            Failed
-        };
-        return Some((GpuRing, Serious, step, after(m, "Ring ")));
-    }
-    if m.contains("VRAM is lost") {
-        return Some((GpuReset, Serious, Detail, ""));
-    }
-    let low = m.to_ascii_lowercase();
-    if low.contains("reset") || low.contains("recovery") || low.contains("wedged") {
-        let about = [
-            "gpu ", "gpu(", "mode1", "mode2", "asic", "baco", "gt0", "gt1", "engine", "chip",
-            "wedged",
-        ];
-        let step = if ["succe", "reset done", "recovered"]
-            .iter()
-            .any(|w| low.contains(w))
-        {
-            Some(Recovered)
-        } else if ["fail", "wedged", "ret = -", "end with ret"]
-            .iter()
-            .any(|w| low.contains(w))
-        {
-            Some(Failed)
-        } else if low.ends_with(" reset")
-            || ["begin", "started", "resetting", "trying"]
-                .iter()
-                .any(|w| low.contains(w))
-        {
-            Some(Seen)
-        } else {
-            None
-        };
-        if let Some(step) = step.filter(|_| about.iter().any(|w| low.contains(w))) {
-            let level = if step == Failed { Critical } else { Serious };
-            return Some((GpuReset, level, step, ""));
-        }
-    }
-    if has(&[
-        "page fault (",
-        "PROTECTION_FAULT_STATUS",
-        "mmu fault",
-        "Unexpected fault",
-    ]) {
-        return Some((GpuPageFault, Warning, Seen, ""));
-    }
-    if has(&["Xid ("]) {
-        let number = m.split_once("): ").map_or("", |(_, r)| after(r, ""));
-        // The card is gone or its memory is damaged; the rest are mostly
-        // errors of the work a program gave it.
-        let lost = ["48", "79", "119", "120", "74", "95"].contains(&number);
-        let level = if lost { Serious } else { Warning };
-        return Some((
-            GpuDriver,
-            level,
-            if number == "79" { Failed } else { Seen },
-            number,
-        ));
-    }
-    if has(&["GPU HANG", "Timedout job", "GPU has fallen off the bus"]) {
-        return Some((GpuDriver, Serious, Seen, ""));
-    }
-    let chip = [
-        "firmware", "SMU", "PSP", "psp", "GuC", "HuC", "GSP", "DMUB", "dmub", "VBIOS",
-    ];
-    let wrong = has(&[
-        "ailed",
-        "rror",
-        "timeout",
-        "timed out",
-        "not done with your previous",
-    ]);
-    if wrong && has(&chip) && !has(&["optional", "infoframe", "REG_WAIT"]) {
-        return Some((GpuFirmware, Warning, Seen, ""));
-    }
-    None
-}
+/// Class, level, step and part.
+pub(super) type Known<'a> = (Class, Level, Step, &'a str);
 
 fn display<'a>(m: &'a str, has: &dyn Fn(&[&str]) -> bool) -> Option<Known<'a>> {
     use Class::*;

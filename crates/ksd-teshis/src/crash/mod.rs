@@ -457,7 +457,7 @@ fn step(f: &Fault, m: &Moment, apart: f64) -> Step {
     Step {
         at: m.at,
         apart: apart.max(0.0),
-        title: crate::faults::about(f.class).title,
+        title: crate::faults::about_found(f.class, std::iter::once(f)).title,
         subject: f.subject(),
         bdf: f.hardware.as_ref().map_or(String::new(), |h| h.bdf.clone()),
         level: f.level,
@@ -544,7 +544,8 @@ fn guess(id: Option<pci::Id>) -> Role {
 
 fn suspects(faults: &Faults, past: &Past) -> Vec<Suspect> {
     let mut all: Vec<(i32, Suspect)> = (faults.grave())
-        .filter(|f| f.boot == past.boot && !is_end(f.class))
+        // A reset that answers a hang is no suspect beside it.
+        .filter(|f| f.boot == past.boot && !is_end(f.class) && f.part_of.is_none())
         .map(|f| suspect(f, past))
         .collect();
     all.sort_by_key(|(weight, _)| std::cmp::Reverse(*weight));
@@ -610,7 +611,7 @@ fn suspect(f: &Fault, past: &Past) -> (i32, Suspect) {
             "The system kept running for a long time after it."
         ));
     }
-    let about = crate::faults::about(f.class);
+    let about = crate::faults::about_found(f.class, std::iter::once(f));
     let suspect = Suspect {
         fault: f.id.clone(),
         title: about.title,

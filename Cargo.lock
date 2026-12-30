@@ -2274,7 +2274,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "ksd-arayuz"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "anyhow",
  "image",
@@ -2294,7 +2294,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-cli"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "ksd-cozum",
  "ksd-cozum-linux",
@@ -2308,11 +2308,11 @@ dependencies = [
 
 [[package]]
 name = "ksd-cozum"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 
 [[package]]
 name = "ksd-cozum-linux"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "ksd-cozum",
  "ksd-eylem",
@@ -2324,7 +2324,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-eylem"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "ksd-olcum",
  "libc",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-kutu"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "ksd-olcum",
  "libc",
@@ -2340,8 +2340,9 @@ dependencies = [
 
 [[package]]
 name = "ksd-olcum"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
+ "flate2",
  "libc",
  "nvml-wrapper",
  "sysinfo",
@@ -2349,7 +2350,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-rapor"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "flate2",
  "ksd-cozum",
@@ -2359,7 +2360,7 @@ dependencies = [
 
 [[package]]
 name = "ksd-teshis"
-version = "0.7.0-beta.1"
+version = "0.8.0-beta.1"
 dependencies = [
  "ksd-olcum",
 ]

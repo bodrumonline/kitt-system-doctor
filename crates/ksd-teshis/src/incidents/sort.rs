@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ksd_olcum::faults::line::line;
 use ksd_olcum::faults::{self, Class, Faults};
 use ksd_olcum::journal::{self, Kind};
 use ksd_olcum::records::{Log, Note, Record};
@@ -221,8 +220,8 @@ pub(crate) fn about(m: &str) -> String {
 
 fn kernel(r: &Record, faults: &Faults) -> Option<(Topic, String)> {
     let m = r.text.as_str();
-    if let Some(l) = line(m) {
-        return Some((Topic::Fault(l.class), faults.subject(&r.boot, &l)));
+    if let Some((class, subject)) = faults.place(r) {
+        return Some((Topic::Fault(class), subject));
     }
     if let Some((kind, device, _)) = journal::kernel(m) {
         let subject = subject(&kind, device, m);

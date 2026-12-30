@@ -123,6 +123,11 @@ fn only_a_spread_run_up_to_now_goes_on() {
         kernel(60.0, DISK),
     ]);
     assert_eq!(burst.state, State::Past);
+    // The same burst while it is not a minute old, and two records alone.
+    let now = |ago: &[f64]| only(ago.iter().map(|a| kernel(*a, DISK)).collect()).state;
+    assert_eq!(now(&[12.0, 11.0, 10.0]), State::Ongoing);
+    assert_eq!(now(&[11.0, 10.0]), State::Past);
+    assert_eq!(now(&[10.2, 10.1, 10.0]), State::Past);
     // The same run, but it ended a quarter of an hour ago.
     let ended = only(vec![
         kernel(1700.0, DISK),
@@ -236,6 +241,23 @@ fn a_graphics_reset_names_the_program_and_whether_it_worked() {
     assert_eq!(i.weight, 1);
     let alone = only(vec![kernel(100.0, hang)]);
     assert_eq!((alone.weight, alone.origin), (2, None));
+}
+
+#[test]
+fn a_wrong_memory_access_names_the_program_too() {
+    let all = of(vec![
+        kernel(
+            100.0,
+            "amdgpu 0000:03:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:3 pasid:1)",
+        ),
+        kernel(
+            100.0,
+            "amdgpu 0000:03:00.0:  Process game pid 5 thread game:cs0 pid 6",
+        ),
+    ]);
+    let i = all.iter().find(|i| i.origin.is_some()).unwrap();
+    assert!(i.origin.as_ref().unwrap().en.contains("game"));
+    assert_eq!(i.origin_label(Lang::En), "Origin");
 }
 
 fn temporary(result: &str, command: &str) -> Incident {

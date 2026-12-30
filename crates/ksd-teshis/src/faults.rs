@@ -1,7 +1,10 @@
 //! Words for the faults of devices and drivers. Diagnosis, system errors,
 //! crash analysis and reports all take them from here.
 
-use ksd_olcum::faults::{Certainty, Class, Fault, Hardware, Level, Match, Outcome, Pattern};
+use ksd_olcum::crashes::Gap;
+use ksd_olcum::faults::gpu::{self, Means, Resets};
+use ksd_olcum::faults::{Boot, Certainty, Class, Fault, Hardware, Level, Match, Outcome, Pattern};
+use ksd_olcum::schedule::local_time;
 
 use crate::text::{Lang, Text, text};
 
@@ -444,6 +447,185 @@ pub fn about(class: Class) -> About {
     }
 }
 
+/// The same for faults of this class that were found. Not every driver has a
+/// kind of its own for a card that did not answer.
+pub fn about_found<'a>(class: Class, mut all: impl Iterator<Item = &'a Fault>) -> About {
+    if class != Class::GpuDriver || !all.any(hung) {
+        return about(class);
+    }
+    About {
+        meaning: text!(
+            "Karta verilen bir iş zamanında bitmedi ya da karta erişilemez oldu.",
+            "Work given to the card did not finish in time, or the card could no longer be reached."
+        ),
+        ..about(Class::GpuRing)
+    }
+}
+
+/// A graphics card that did not answer, whoever made it.
+pub fn hung(f: &Fault) -> bool {
+    f.gpu.as_ref().is_some_and(|g| g.events > 0)
+}
+
+/// How often. A card that hung can have run out of time more than once within
+/// one event, so the two are told apart.
+pub fn counted(all: &[&Fault]) -> Text {
+    let gpu = || all.iter().filter_map(|f| f.gpu.as_ref());
+    let events = events(all);
+    let timeouts: usize = gpu().map(|g| g.timeouts).sum();
+    if events == 0 {
+        let n: usize = all.iter().map(|f| f.times).sum();
+        return text!(l => format!("{n} kez"), format!("{n} {}", plural(n, "time")));
+    }
+    if timeouts == 0 {
+        return text!(l => format!("{events} olay"), format!("{events} {}", plural(events, "event")));
+    }
+    text!(l =>
+        format!("{events} olay, {timeouts} zaman aşımı"),
+        format!("{events} {}, {timeouts} {}", plural(events, "event"), plural(timeouts, "timeout")))
+}
+
+/// Hangs of a card, each with all that followed from it.
+pub fn events(all: &[&Fault]) -> usize {
+    let gpu = all.iter().filter_map(|f| f.gpu.as_ref());
+    gpu.map(|g| g.events).sum()
+}
+
+fn plural(n: usize, word: &str) -> String {
+    format!("{word}{}", if n == 1 { "" } else { "s" })
+}
+
+/// Resets that were tried in all of `faults`, by what was reset; `None` when
+/// there were none.
+pub fn resets(faults: &[&Fault]) -> Option<Text> {
+    let sum = |of: fn(&gpu::Course) -> Resets| {
+        let all = faults.iter().filter_map(|f| f.gpu.as_ref()).map(of);
+        all.fold(Resets::default(), |a, b| Resets {
+            worked: a.worked + b.worked,
+            failed: a.failed + b.failed,
+            open: a.open + b.open,
+        })
+    };
+    let one = |r: Resets, tr: &str, en: &str| {
+        let some = [
+            (r.worked, "başarılı", "worked"),
+            (r.failed, "başarısız", "failed"),
+            (r.open, "sonucu yazmıyor", "without a recorded result"),
+        ];
+        let list = |l: Lang| {
+            let shown = some.iter().filter(|(n, ..)| *n > 0);
+            let all =
+                shown.map(|(n, tr, en)| format!("{n} {}", if l == Lang::Tr { tr } else { en }));
+            all.collect::<Vec<_>>().join(", ")
+        };
+        (r.all() > 0)
+            .then(|| text!(l => format!("{tr}: {}", list(l)), format!("{en}: {}", list(l))))
+    };
+    let all = [
+        one(sum(|g| g.engine), "Motor reseti", "Engine resets"),
+        one(sum(|g| g.full), "Tam reset", "Full resets"),
+    ];
+    let all: Vec<Text> = all.into_iter().flatten().collect();
+    let join = |l: Lang| all.iter().map(|t| t.get(l)).collect::<Vec<_>>().join(" · ");
+    (!all.is_empty()).then(|| text!(l => join(l), join(l)))
+}
+
+/// How the newest of several events ended, said to be that of the newest.
+pub fn last_ended(all: &[&Fault]) -> Option<Text> {
+    let how = ended(all.last()?);
+    if events(all) < 2 {
+        return Some(how);
+    }
+    Some(text!(l => format!("Son olay: {}", how.get(l)), format!("The last event: {}", how.get(l))))
+}
+
+/// How it ended, and by what means where the log tells.
+pub fn ended(f: &Fault) -> Text {
+    let Some(g) = &f.gpu else {
+        return outcome(f.outcome);
+    };
+    match (f.outcome, g.means) {
+        (Outcome::Recovered, Some(Means::Full)) if g.engine_first => text!(
+            "Motor reseti başarısız oldu, tam reset kartı kurtardı",
+            "The engine reset failed, the full reset recovered the card"
+        ),
+        (Outcome::Recovered, Some(Means::Full)) => text!(
+            "Tam reset kartı kurtardı",
+            "The full reset recovered the card"
+        ),
+        (Outcome::Recovered, Some(Means::Engine)) => text!(
+            "Motor reseti kartı kurtardı",
+            "The engine reset recovered the card"
+        ),
+        (Outcome::Recovered, Some(Means::Itself)) => text!(
+            "İş gecikerek bitti, reset gerekmedi",
+            "The work finished late, no reset was needed"
+        ),
+        (Outcome::Failed, Some(Means::Full)) => {
+            text!("Tam reset başarısız oldu", "The full reset failed")
+        }
+        (Outcome::Failed, Some(Means::Engine)) => text!(
+            "Motor reseti başarısız oldu; tam reset kaydı yok",
+            "The engine reset failed; no full reset is recorded"
+        ),
+        (Outcome::Failed, Some(Means::Stated)) => text!(
+            "Sürücü, kartın yeniden başlatılmadan düzelmeyeceğini bildirdi",
+            "The driver reported that the card will not come back without a restart"
+        ),
+        (o, _) => outcome(o),
+    }
+}
+
+/// What is missing among the crashes of programs.
+pub fn gap(g: Gap) -> Text {
+    match g {
+        Gap::NoCollector => text!(
+            "Program çökmelerini kaydeden bir hizmet şu anda etkin değil; çökmeler görünmeyebilir.",
+            "No service that records crashes of programs is active now; crashes may be missing."
+        ),
+        Gap::LogClosed => text!(
+            "Apport günlüğü okunamadı; program çökmeleri eksik olabilir.",
+            "Apport's log could not be read; crashes of programs may be missing."
+        ),
+        Gap::LogBegins(at) => {
+            let day = local_time(at).map_or(String::new(), |(y, mo, d, h, m, _)| {
+                format!("{d:02}.{mo:02}.{y} {h:02}:{m:02}")
+            });
+            text!(l =>
+                format!("Apport günlüğü {day} tarihinde başlıyor; daha önceki çökmeler eksik olabilir."),
+                format!("Apport's log begins on {day}; earlier crashes may be missing."))
+        }
+        Gap::ReportsClosed(n) => text!(l =>
+            format!("{n} Apport raporu okunamadı: başka bir kullanıcıya ait ya da okumak onu görülmüş sayardı."),
+            format!("{n} of Apport's reports could not be read: they belong to another user, or reading would mark them as seen.")),
+        Gap::FolderClosed => text!(
+            "/var/crash klasörü açılamadı; içindeki çökme raporları sayılamadı, program çökmeleri eksik olabilir.",
+            "The folder /var/crash could not be opened; crash reports in it were not counted, and crashes of programs may be missing."
+        ),
+        Gap::Unnamed(n) => text!(l =>
+            format!("{n} çökmenin programı kayıtlı değil, örneğin kapsayıcı içinde olduğu için."),
+            format!("The program of {n} crashes is not recorded, for example because it ran in a container.")),
+    }
+}
+
+/// Programs whose work hung. Who was affected is no answer to who caused it.
+pub fn affected<'a>(all: impl Iterator<Item = &'a Fault>) -> Option<Text> {
+    let mut names: Vec<&str> = Vec::new();
+    for g in all.filter(|f| hung(f)).filter_map(|f| f.gpu.as_ref()) {
+        for n in g.names() {
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    let list = names.join(", ");
+    (!names.is_empty()).then(|| {
+        text!(l =>
+            format!("{list} (sürücünün o anda çalışan iş olarak yazdığı; neden olduğunu göstermez)"),
+            format!("{list} (named by the driver as running at that time; this does not show the cause)"))
+    })
+}
+
 pub fn level(v: Level) -> Text {
     match v {
         Level::Note => text!("Bilgi", "Note"),
@@ -527,31 +709,45 @@ pub fn device(h: &Hardware) -> Text {
 
 /// One line for a list: what, where and how it went on.
 pub fn line(f: &Fault) -> Text {
-    let title = about(f.class).title;
+    let title = about_found(f.class, std::iter::once(f)).title;
     let subject = match f.subject() {
         s if s.is_empty() => s,
         s => format!(": {s}"),
     };
-    let (pattern, times) = (pattern(f.pattern), f.times);
-    let ended = match f.outcome {
+    let (pattern, times) = (pattern(f.pattern), counted(&[f]));
+    let how = match f.outcome {
         Outcome::Unknown => Text::default(),
-        o => {
-            let o = outcome(o);
+        _ => {
+            let o = ended(f);
             text!(l => format!(" · {}", o.get(l)), format!(" · {}", o.get(l)))
         }
     };
     // The pattern "failed recovery" already says it.
-    let ended = if f.pattern == Pattern::FailedRecovery {
+    let how = if f.pattern == Pattern::FailedRecovery && f.gpu.is_none() {
         Text::default()
     } else {
-        ended
+        how
     };
-    let tail = |l: Lang| format!("{}{}", pattern.get(l), ended.get(l));
+    let tail = |l: Lang| format!("{}{}", pattern.get(l), how.get(l));
     text!(l =>
-        format!("{}{subject} · {} · {times} kez", title.get(l), tail(l)),
-        format!("{}{subject} · {} · {times}×", title.get(l), tail(l)))
+        format!("{}{subject} · {} · {}", title.get(l), tail(l), times.get(l)),
+        format!("{}{subject} · {} · {}", title.get(l), tail(l), times.get(l)))
 }
 
 #[cfg(test)]
 #[path = "faults_tests.rs"]
 mod tests;
+
+/// The newest event of a device ended with a failed recovery, and the start it
+/// happened in still runs. Once is enough. Whether the device works now was
+/// not measured, so nothing may call this ongoing.
+pub fn unrecovered<'a>(events: impl Iterator<Item = &'a Fault>, boots: &[Boot]) -> bool {
+    let newest = events.max_by(|a, b| a.last.total_cmp(&b.last));
+    newest.is_some_and(|f| {
+        f.outcome == Outcome::Failed
+            && !f.healed
+            && f.peak >= Level::Serious
+            && f.pattern != Pattern::Crash
+            && boots.last().is_some_and(|b| b.id == f.boot)
+    })
+}

@@ -1,0 +1,17 @@
+#: source drivers/gpu/drm/amd/amdgpu
+#: real-hardware no
+#: gpu 0000:a3:00.0 amdgpu events=2 timeouts=3 engine=3/0/0 full=0/0/0 outcome=recovered
+# Two hangs close together and one hours later: two events, three timeouts.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 2000.1 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 2000.1 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 3 2010.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1010, emitted seq=1012
+one 3 2010.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 2010.1 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 2010.1 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 3 9000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1020, emitted seq=1022
+one 3 9000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 9000.1 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 9000.1 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset

@@ -98,6 +98,8 @@ pub fn incident(problem: &str, subject: &str, state: State, last: f64) -> Incide
         remedies: vec![both("Read its own records")],
         said: None,
         open: vec![],
+        chain: vec![],
+        unrecovered: false,
         together: vec![],
         places: vec![],
         faults: vec![],

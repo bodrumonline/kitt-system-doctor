@@ -1,0 +1,13 @@
+#: source drivers/gpu/drm/i915: i915_gpu_error.c, gt/intel_reset.c
+#: real-hardware no
+#: gpu 0000:a2:00.0 i915 events=1 timeouts=2 engine=0/0/1 full=0/0/1 outcome=unknown
+#: link one/41050 likely
+# This driver writes that it resets, but not that the reset worked. Silence
+# is no failure.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 6 2000.0 kernel: i915 0000:a2:00.0: [drm] GPU HANG: ecode 12:1:85dffffb, in demo [41050]
+one 5 2000.0 kernel: i915 0000:a2:00.0: [drm] Resetting rcs0 for preemption time out
+one 5 2000.0 kernel: i915 0000:a2:00.0: [drm] demo[41050] context reset due to GPU hang
+one 6 2010.0 kernel: i915 0000:a2:00.0: [drm] GPU HANG: ecode 12:1:85dffffb, in demo [41050]
+one 5 2010.0 kernel: i915 0000:a2:00.0: [drm] GT0: Resetting chip for stopped heartbeat on rcs0
+one 2 2011.0 demo{crash=SIGABRT pid=41050}: ended by a signal

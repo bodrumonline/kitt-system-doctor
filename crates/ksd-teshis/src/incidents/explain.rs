@@ -1,15 +1,17 @@
 //! What an incident means, what may be behind it and what to try. Nothing
 //! here names a broken part: the log does not show one.
 
+use ksd_olcum::crashes::Report;
 use ksd_olcum::faults::{Class, Level};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Note, Record};
 
 use super::sort::{Area, Topic, programs};
-use super::{Context, Group, SHUTDOWN, of_group};
+use super::{Context, Group, of_group};
 use crate::faults;
 use crate::finding::Place;
 use crate::text::{Text, text};
+use ksd_olcum::faults::limits::SHUTDOWN;
 
 pub(super) struct Explained {
     pub problem: Text,
@@ -285,8 +287,8 @@ fn whole_disk(s: &str) -> String {
 }
 
 fn fault(class: Class, g: &Group, c: &Context) -> Explained {
-    let about = faults::about(class);
     let own: Vec<_> = of_group(g, c).collect();
+    let about = faults::about_found(class, own.iter().copied());
     let level = own.iter().map(|f| f.level).max().unwrap_or(Level::Warning);
     let bdf = (own.iter().rev())
         .find_map(|f| f.hardware.as_ref())
@@ -299,12 +301,11 @@ fn fault(class: Class, g: &Group, c: &Context) -> Explained {
         _ => vec![],
     };
     let harmless = !matches!(class, Class::Machine | Class::PcieError);
-    let work = matches!(
-        class,
-        Class::GpuRing | Class::GpuReset | Class::GpuPageFault | Class::GpuDriver
-    );
     Explained {
-        origin: work.then(|| at_work(g, c)).flatten(),
+        origin: match class {
+            Class::GpuPageFault => at_work(g, c),
+            _ => faults::affected(own.iter().copied()),
+        },
         minor: level == Level::Note && harmless,
         causes: about.causes,
         remedies: about.remedies,
@@ -322,7 +323,7 @@ fn fault(class: Class, g: &Group, c: &Context) -> Explained {
     }
 }
 
-/// The driver names the program whose work hung.
+/// The driver names the program whose work it was.
 fn at_work(g: &Group, c: &Context) -> Option<Text> {
     let near = |r: &&Record| r.kernel && g.hits.iter().any(|h| (r.at - h.at).abs() < 10.0);
     let mut names: Vec<&str> = Vec::new();
@@ -651,9 +652,51 @@ fn package(command: &str) -> Option<String> {
     })
 }
 
+/// Why there is no report to look into, by how many crashes.
+fn reports(g: &Group) -> Vec<Text> {
+    let count = |s: Report| {
+        (g.hits.iter())
+            .filter(|r| r.process.as_ref().is_some_and(|p| p.report == s))
+            .count()
+    };
+    let (kept, gone) = (count(Report::Kept), count(Report::Gone));
+    let (skipped, refused) = (count(Report::Skipped), count(Report::Refused));
+    let all = [
+        (
+            kept,
+            text!(l =>
+            format!("Apport raporu duruyor: {kept} çökme."),
+            format!("Apport still has the report of {kept} of the crashes.")),
+        ),
+        (
+            gone,
+            text!(l =>
+            format!("Apport raporu yazılmış, ama artık yok: {gone} çökme."),
+            format!("Apport wrote a report of {gone} of the crashes, but it is gone.")),
+        ),
+        (
+            skipped,
+            text!(l =>
+            format!("Apport rapor tutmadı, çünkü aynı programın önceki raporu duruyordu: {skipped} çökme."),
+            format!("Apport kept no report of {skipped} of the crashes, because an earlier one of the program was still there.")),
+        ),
+        (
+            refused,
+            text!(l =>
+            format!("Apport rapor tutmadı, çünkü program bir paketten gelmiyor ya da listeyle dışlanmış: {refused} çökme."),
+            format!("Apport kept no report of {refused} of the crashes, because the program belongs to no package or is excluded by a list.")),
+        ),
+    ];
+    all.into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(_, t)| t)
+        .collect()
+}
+
 fn crash(g: &Group) -> Explained {
     let name = &g.subject;
     Explained {
+        open: reports(g),
         causes: vec![text!(
             "Programın kendi hatası, uyumsuz eklentisi ya da kitaplığı",
             "A bug of the program, or an add-on or library that does not fit"

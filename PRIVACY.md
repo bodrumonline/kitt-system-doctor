@@ -1,6 +1,6 @@
 # Privacy policy
 
-[Türkçe](PRIVACY.tr.md) · applies to KITT System Doctor 0.7.0-beta.1 and later
+[Türkçe](PRIVACY.tr.md) · applies to KITT System Doctor 0.8.0-beta.1 and later
 
 KITT System Doctor collects no data. There is no telemetry, no account, no
 crash report, no update check and no advertising. The developer receives
@@ -13,7 +13,10 @@ state of systemd services, and, where they are installed, UDisks2 and UPower.
 This includes program names with their command lines, remote addresses of
 connections and events of the system log. It is shown on your screen and kept
 in memory until the window closes. Contents of your files, web pages or
-messages are not read. Serial numbers of USB devices are not read.
+messages are not read. Of the crash reporter Apport it reads the log and, from
+your own reports in `/var/crash`, only program, process number, signal and time;
+the memory, environment and command line in them are not used. Reading leaves no
+trace in these files: Apport still offers you a report you have not seen. Serial numbers of USB devices are not read.
 
 ## What it stores
 

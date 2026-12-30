@@ -101,7 +101,9 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
 - A finding about this moment must not outlive it: `State::grow_old` marks it as
   earlier once its cause is gone or it is two minutes old.
 - `Standing` separates what is going on now from events in the log; only the
-  former may change the overall state. High usage alone is not a fault.
+  former may change the overall state. The one exception is
+  `finding::UNRECOVERED`: a device whose last recovery failed in this start keeps
+  the lamp from being green. High usage alone is not a fault.
 - Keep estimate, candidate process and proven culprit apart in every text.
 - A missing measurement must lower the certainty, never count as "no load".
 - Every rule needs a case that triggers it and look-alikes that must not. Unit
@@ -120,6 +122,23 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   start, class and device, `ksd-teshis::faults` has the words. Every page and
   report uses it. A new rule needs its real message in `line_tests.rs` and must
   leave `healthy.txt` silent.
+- Hangs of graphics cards are read by `faults/gpu`, one vendor-neutral model.
+  Events, timeouts, engine resets and full resets are counted apart and per card;
+  a reset without a recorded result is neither worked nor failed. Each case in
+  `faults/cases` says whether it is `recorded` or `synthetic`; only the former may be
+  called tested in documents (`HARDWARE.md`, `DONANIM.md`).
+- Every distance in time and every count that decides something stands in
+  `faults/limits.rs`, nowhere else.
+- `faults/bonds.rs` ties crashes to hangs. `Confirmed` needs the same start,
+  process number *and* the life of the process; without its start time it is
+  `Likely`, and closeness in time alone is `Near`. No text calls a tie a cause.
+- `ksd-olcum::crashes` merges Apport, `systemd-coredump` and the kernel into one
+  crash each. Files in `/var/crash` are opened only with `O_NOATIME`, because
+  Apport takes a report that was read for seen. If that is refused, the report
+  stays closed and is counted as a `Gap`; never fall back to an ordinary read, also
+  not in scripts or while debugging.
+- `texts::unrecovered` decides for incidents and diagnosis alike what is shown as
+  not recovered. It is no `State::Ongoing`: nothing was measured now.
 - A PCI address means something only within its own start; `Match` says where
   the device is known from. Never say "no errors" while `Faults::unsorted` or an
   unreadable log is left unmentioned.

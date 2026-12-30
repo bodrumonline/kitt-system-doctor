@@ -73,8 +73,13 @@ one card: the same device, service or program and the same kind of event.
 
 - **Ongoing** is said only of what was checked just now: a service that is in
   the failed state, a file system that became read-only, or an error that wrote
-  again within the last five minutes after several times before. **Repeating**
-  happened at separate times, **past** happened once.
+  again within the last five minutes after several times before. A graphics card
+  that hangs several times within a minute is ongoing while that lasts.
+  **Repeating** happened at separate times, **past** happened once.
+- **Not recovered**, in red, is an event of a device whose last recovery failed
+  since the computer was started, with no later record that it worked. Serious
+  events that were recovered stand below it and above everything smaller, even
+  when they are over. Smart Diagnosis marks the first kind in the same way.
 - Each card has the first and last time, the count, the meaning of the codes,
   possible causes, what to do and what stays unknown. A record proves that
   something happened, not which part is broken.
@@ -82,8 +87,21 @@ one card: the same device, service or program and the same kind of event.
   drivers. The device comes from the PCI list of the start the record is from,
   because addresses can change; if that list is gone, the card says that today's
   list was used. Recovery tells a single event, a repeated error, a failed
-  recovery and a crash the kernel itself recorded apart. The same event ids
-  stand in the reports.
+  recovery and a crash the kernel itself recorded apart. For graphics cards it
+  counts events, timeouts, resets of one engine and resets of the whole card,
+  each as worked, failed or without a recorded result. The same event ids stand
+  in the reports.
+- **Chain of events** puts a hang of the graphics, the resets and the programs
+  that crashed around it in the order of time, and says how sure each tie is:
+  **confirmed** (the records name the same card, or a process that is known to
+  have run before the hang), **likely** (same process number and program, but the
+  log does not tell when the process began) or **not verified** (only close in
+  time). A tie shows which process
+  crashed. It does not prove that the graphics card was the cause.
+- **Program crashed** comes from the kernel, from `systemd-coredump` and from
+  Apport, the crash reporter of Ubuntu. One crash that several of them recorded
+  counts once. Reports of Apport are read without marking them as seen; those
+  that cannot be read this way are left closed, and the page says how many.
 - **Same time** lists other errors within five seconds. That is a hint,
   not a cause.
 - **Raw records** shows what the log has, word for word. **Kernel log** opens

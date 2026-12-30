@@ -1,0 +1,12 @@
+#: source open-gpu-kernel-modules: kernel_rc.c (form of the line), NVIDIA's list of Xid numbers
+#: real-hardware no
+#: gpu 0000:a4:00.0 nvidia events=1 timeouts=2 engine=0/0/0 full=0/0/0 outcome=unknown
+#: link one/41060 confirmed
+# 109 and 8 are work that did not end in time; 45 is the cleaning up after it
+# and no further hang. The text after the name of the program is shortened.
+# No message about a reset that worked was found in the source.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 4 2000.0 kernel: NVRM: Xid (PCI:0000:a4:00): 109, pid=41060, name=demo, Ch 00000008
+one 4 2000.1 kernel: NVRM: Xid (PCI:0000:a4:00): 45, pid=41060, name=demo, Ch 00000008 caused by previous Xid 109
+one 4 2007.0 kernel: NVRM: Xid (PCI:0000:a4:00): 8, pid=41060, name=demo, Ch 00000008
+one 2 2008.0 demo{crash=SIGABRT pid=41060 started=1900}: ended by a signal

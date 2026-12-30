@@ -1,6 +1,6 @@
 # Bilinen kısıtlamalar
 
-[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.7.0-beta.1
+[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.8.0-beta.1
 
 ## Ölçüm
 
@@ -37,7 +37,16 @@
   gerçek günlüklerden gelir. NVIDIA ve Intel ekran kartı, EDAC, AER, USB4 ve NVMe
   kuralları iletilerin bilinen yazımına göre hazırlandı, bu arızaları yaşayan bir
   bilgisayarda denenmedi. USB, Wi-Fi ya da ekran
-  kartı hatasının sürüp sürmediği yalnızca yeni kayıtlardan anlaşılır.
+  kartı hatasının sürüp sürmediği yalnızca yeni kayıtlardan anlaşılır. Neyin
+  gerçek, neyin sentetik sınandığı
+  [Desteklenen donanımlar](DONANIM.md#günlükteki-hatalar) sayfasındadır.
+- **Çöken programlar**: günlük bir sürecin ne zaman başladığını yazmaz. Bu yüzden
+  bir çökme, ekran kartının yanıtsız kalmasına şimdilik en çok "olası" diye
+  bağlanır, "kesinleşmiş" denmez. Apport günlüğünü
+  yaklaşık bir hafta tutar, daha eski çökmeler eksik olabilir. Raporları programı
+  çöken kullanıcıya aittir; başkalarınınki açılmaz, yalnızca sayılır. Kapsayıcı
+  içindeki programların adı yazılmamış olabilir. `systemd-coredump` yalnızca
+  uydurma kayıtlarla sınandı.
 - **Çöküş analizi** yalnızca diske ulaşanı görür. Donmada ya da elektrik
   kesintisinde son saniyeler çoğunlukla eksiktir; öncesinde hiç kayıt olmayan
   çöküş açıklanamaz. Çekirdeğin çöküş dökümleri (pstore) yalnızca yönetici

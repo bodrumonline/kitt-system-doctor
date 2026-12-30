@@ -394,8 +394,19 @@ fn verdict(r: &Report, asked_past: bool) -> (i32, String) {
     .into_iter()
     .flatten()
     .collect();
+    parts.extend(count(
+        s.unrecovered,
+        t(
+            "donanım olayı kurtarılamadı",
+            "event of a device was not recovered",
+        ),
+        t(
+            "donanım olayı kurtarılamadı",
+            "events of devices were not recovered",
+        ),
+    ));
     let level = match (s.serious, s.warnings) {
-        (0, 0) => i32::from(asked_past && s.past > 0),
+        (0, 0) => i32::from(s.unrecovered > 0 || asked_past && s.past > 0),
         (0, _) => 1,
         _ => 2,
     };
@@ -529,7 +540,9 @@ fn card(f: &Finding, taken: Taken, old: bool, expanded: bool) -> FindingCard {
     FindingCard {
         problem: f.problem.get(l).into(),
         // What is over is no present alarm, however serious it was.
-        severity: if old || f.standing() == Standing::Past {
+        severity: if f.standing() == Standing::Past && f.unrecovered() {
+            f.severity as i32
+        } else if old || f.standing() == Standing::Past {
             -1
         } else {
             f.severity as i32

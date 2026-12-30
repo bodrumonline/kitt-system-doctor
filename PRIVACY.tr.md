@@ -1,6 +1,6 @@
 # Mahremiyet politikası
 
-[English](PRIVACY.md) · KITT System Doctor 0.7.0-beta.1 ve sonrası için geçerlidir
+[English](PRIVACY.md) · KITT System Doctor 0.8.0-beta.1 ve sonrası için geçerlidir
 
 KITT System Doctor veri toplamaz. Telemetri, hesap, çökme bildirimi, güncelleme
 denetimi ve reklam yoktur. Geliştiriciye bilgisayarınızdan hiçbir şey gitmez.
@@ -11,8 +11,12 @@ Kendi kullanıcınızın okuyabildiklerini okur: `/proc`, `/sys`, sistem günlü
 systemd hizmetlerinin durumu, kuruluysa UDisks2 ve UPower. Program adları ve
 komut satırları, bağlantıların uzak adresleri ve günlükteki olaylar buna
 dahildir. Bunlar ekranınızda gösterilir ve pencere kapanana kadar bellekte
-tutulur. Dosyalarınızın, web sayfalarının ya da iletilerin içeriği okunmaz. USB
-aygıtlarının seri numaraları okunmaz.
+tutulur. Dosyalarınızın, web sayfalarının ya da iletilerin içeriği okunmaz.
+Çökme bildiricisi Apport'un günlüğünü okur; `/var/crash` içindeki kendi
+raporlarınızdan yalnızca programı, süreç numarasını, sinyali ve zamanı alır,
+içlerindeki bellek, ortam ve komut satırını kullanmaz. Okumak bu dosyalarda iz
+bırakmaz: Apport görmediğiniz raporu size yine sunar. USB aygıtlarının seri
+numaraları okunmaz.
 
 ## Ne saklar
 

@@ -58,6 +58,23 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 - Sensör yoksa ilgili satır nedeniyle birlikte boş kalır; `0 °C` yazılmaz (sentetik).
 - Sanal makine: pencerenin 18 sayfası QEMU/KVM üzerinde iki tam masaüstünde açıldı (Ubuntu 26.04 GNOME/Wayland, Kali 2026.4 XFCE/X11). VirtualBox ve VMware **denenmedi**.
 
+## Günlükteki hatalar
+
+Programın çekirdek günlüğünde ve çökme kayıtlarında tanıyabildikleri. Sentetik
+durumlar sürücünün kaynak kodundan ya da iletilerin bilinen yazımından hazırlandı.
+Böyle bir kaydın doğru okunduğunu gösterir; gerçek kartın onu öyle yazdığını
+**göstermez**.
+
+| Durum | Kanıt |
+|---|---|
+| AMD (`amdgpu`): zaman aşımı, motor reseti, tam reset, etkilenen program | Gerçek, ayrı ve dahili kartta |
+| AMD: başarısız tam reset, iki kartın aynı anda yanıtsız kalması | Sentetik |
+| Intel (`i915`, `xe`): yanıtsız kalma, reset, başarısız reset | Sentetik; gerçek kartla **doğrulanmadı** |
+| NVIDIA, kapalı sürücü: Xid iletileri, kartın kaybolması | Sentetik; gerçek kartla **doğrulanmadı** |
+| NVIDIA, `nouveau`: yanıtsız kalma, durdurulan program | Sentetik; gerçek kartla **doğrulanmadı** |
+| Apport'tan çöken programlar | Gerçek (Ubuntu 26.04) |
+| `systemd-coredump`tan çöken programlar | Sentetik; gerçek sistemle **doğrulanmadı** |
+
 ## Düzeltilen kusurlar
 
 - Sürücüsüz ya da bilinmeyen kart boşta kalan kart gibi görünüyordu; artık ayrı bir durum.
@@ -75,3 +92,4 @@ Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı,
 3. SATA SSD ve dönen disk (SMART, uyku).
 4. Intel Arc ya da yeni Intel dahili kart.
 5. VirtualBox ya da VMware içinde bir masaüstü.
+6. Intel ya da NVIDIA kartın gerçekten yanıtsız kaldığı bir günlük ve `systemd-coredump` kullanan bir sistem.

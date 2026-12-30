@@ -1,0 +1,68 @@
+#: source the log of one computer, 2026
+#: real-hardware yes
+#: gpu 0000:a3:00.0 amdgpu events=1 timeouts=5 engine=3/2/0 full=2/0/0 outcome=recovered
+#: link one/41007 apart
+#: link one/41008 near
+#: link one/41001 likely
+#: link one/41009 near
+#: link one/41003 likely
+#: link one/41010 near
+#: link one/41005 likely
+# A program for pictures and a browser hang the graphics of the processor five
+# times within a minute. Three times the reset of the ring is enough, twice it
+# fails and the reset of the whole chip works.
+#
+# Kept: the order, the distances and the words of the messages. Changed: every
+# process number, the address of the card, the counters and the time of the day.
+# Left out: messages without a word about the fault. The start of the kernel is
+# moved closer. The ends of the programs come from the log of the crash reporter;
+# to the kernel's lines their order is certain only from about 10 ms on.
+#
+# The desktop (41007) crashed hours earlier. Its report was written to once more
+# during the fault (`touched`), which must not date the crash.
+# 41009 and 41010 are the command `timeout` that had started 41001 and 41003.
+# No record tells when a process began, so no number is a proven link.
+one 5 1000.000 kernel: Linux version 7.0.0-56-generic
+one 6 1000.500 kernel: pci 0000:a3:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+one 2 2000.070 gnome-shell{crash=SIGABRT pid=41007 report=kept touched=36876}: ended by a signal
+one 3 36858.399 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 36858.399 kernel: amdgpu 0000:a3:00.0:  Process blender pid 41001 thread blender:cs0 pid 41002
+one 3 36858.399 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 2 36858.574 chrome{crash=SIGTRAP pid=41008 report=kept}: ended by a signal
+one 3 36858.577 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset failed
+one 6 36858.577 kernel: amdgpu 0000:a3:00.0: GPU reset begin!. Source:  1
+one 6 36858.637 kernel: amdgpu 0000:a3:00.0: MODE2 reset
+one 6 36858.645 kernel: amdgpu 0000:a3:00.0: GPU reset succeeded, trying to resume
+one 6 36858.940 kernel: amdgpu 0000:a3:00.0: GPU reset(1) succeeded!
+one 6 36858.940 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 3 36858.944 kernel: amdgpu 0000:a3:00.0: [drm] *ERROR* Failed to initialize parser -125!
+one 2 36860.672 blender{crash=SIGABRT pid=41001 report=none}: ended by a signal
+one 2 36861.950 timeout{crash=SIGABRT pid=41009 report=kept}: ended by a signal
+one 3 36883.488 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1596, emitted seq=1598
+one 3 36883.488 kernel: amdgpu 0000:a3:00.0:  Process blender pid 41003 thread blender:cs0 pid 41004
+one 3 36883.488 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 36883.626 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 36883.626 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 3 36892.446 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1655, emitted seq=1657
+one 3 36892.446 kernel: amdgpu 0000:a3:00.0:  Process blender pid 41003 thread blender:cs0 pid 41004
+one 3 36892.446 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 36892.447 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 36892.447 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 2 36900.779 blender{crash=SIGABRT pid=41003 report=none}: ended by a signal
+one 3 36901.151 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1690, emitted seq=1692
+one 3 36901.151 kernel: amdgpu 0000:a3:00.0:  Process blender pid 41003 thread blender:cs0 pid 41004
+one 3 36901.151 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 3 36901.154 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset succeeded
+one 6 36901.154 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 2 36902.032 timeout{crash=SIGABRT pid=41010 report=skipped}: ended by a signal
+one 3 36908.447 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1862, emitted seq=1864
+one 3 36908.447 kernel: amdgpu 0000:a3:00.0:  Process chrome pid 41005 thread chrome:cs0 pid 41006
+one 3 36908.447 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 2 36908.605 chrome{crash=SIGTRAP pid=41005 report=skipped}: ended by a signal
+one 3 36908.619 kernel: amdgpu 0000:a3:00.0: Ring gfx_0.0.0 reset failed
+one 6 36908.619 kernel: amdgpu 0000:a3:00.0: GPU reset begin!. Source:  1
+one 6 36908.681 kernel: amdgpu 0000:a3:00.0: MODE2 reset
+one 6 36908.689 kernel: amdgpu 0000:a3:00.0: GPU reset succeeded, trying to resume
+one 6 36908.982 kernel: amdgpu 0000:a3:00.0: GPU reset(5) succeeded!
+one 6 36908.982 kernel: amdgpu 0000:a3:00.0: [drm] device wedged, but recovered through reset
+one 3 36908.983 kernel: amdgpu 0000:a3:00.0: [drm] *ERROR* Failed to initialize parser -125!

@@ -2,6 +2,7 @@
 //! for a few seconds, [`diagnose`] applies rules to it. No model, no network
 //! service, and nothing here changes the system.
 
+pub mod chain;
 pub mod crash;
 pub mod evidence;
 pub mod faults;

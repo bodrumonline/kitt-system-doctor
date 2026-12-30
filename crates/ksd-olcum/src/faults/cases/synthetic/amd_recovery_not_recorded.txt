@@ -1,0 +1,8 @@
+#: source drivers/gpu/drm/amd/amdgpu
+#: real-hardware no
+#: gpu 0000:a3:00.0 amdgpu events=1 timeouts=1 engine=0/0/1 full=0/0/0 outcome=unknown
+# The log has no word about how the reset ended. That is neither a success nor
+# a failure.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset

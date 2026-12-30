@@ -92,6 +92,7 @@ fn errno(m: &str) -> Option<(String, Text)> {
         ),
         84 => text!("veri bozuk geldi", "the data arrived damaged"),
         95 => text!("desteklenmiyor", "not supported"),
+        125 => text!("iş iptal edildi", "the work was cancelled"),
         110 => text!(
             "süre doldu, yanıt gelmedi",
             "time ran out without an answer"
@@ -111,12 +112,20 @@ fn xid(m: &str) -> Option<(String, Text)> {
         .parse()
         .ok()?;
     let meaning = match number {
+        8 | 109 => text!(
+            "kartın işi zamanında bitmedi",
+            "work on the card did not finish in time"
+        ),
         13 => text!("grafik işleminde hata", "error in a graphics operation"),
         31 => text!(
             "kart izin verilmeyen bellek adresine erişti",
             "the card used a memory address it may not"
         ),
         43 => text!("kart işlemeyi durdurdu", "the card stopped processing"),
+        45 => text!(
+            "önceki bir hatadan sonra işler temizlendi",
+            "work was cleaned up after an earlier error"
+        ),
         48 => text!(
             "kart belleğinde düzeltilemeyen hata",
             "uncorrectable error in the card's memory"
@@ -125,7 +134,11 @@ fn xid(m: &str) -> Option<(String, Text)> {
             "kart veri yolundan düştü, artık erişilemiyor",
             "the card fell off the bus and cannot be reached"
         ),
-        119 => text!(
+        154 => text!(
+            "kart için gereken kurtarma adımı değişti",
+            "the step needed to recover the card changed"
+        ),
+        119 | 120 => text!(
             "kartın denetleyicisi zamanında yanıt vermedi",
             "the card's controller did not answer in time"
         ),

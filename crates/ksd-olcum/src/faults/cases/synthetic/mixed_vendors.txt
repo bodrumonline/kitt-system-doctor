@@ -1,0 +1,14 @@
+#: source the drivers of the three makers, as in the other cases
+#: real-hardware no
+#: gpu 0000:a3:00.0 amdgpu events=1 timeouts=1 engine=0/0/1 full=0/0/0 outcome=unknown
+#: gpu 0000:a2:00.0 xe events=1 timeouts=1 engine=0/0/0 full=1/0/0 outcome=recovered
+#: gpu 0000:a4:00.0 nvidia events=1 timeouts=0 engine=0/0/0 full=0/0/0 outcome=failed
+# Three cards within a second: one without an answer, one that recovered and
+# one that is gone. None may borrow the end of another.
+one 5 1000.0 kernel: Linux version 7.0.0
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002
+one 3 2000.0 kernel: amdgpu 0000:a3:00.0: Starting gfx_0.0.0 ring reset
+one 5 2000.1 kernel: xe 0000:a2:00.0: [drm] Tile0: GT0: Timedout job: seqno=1000, lrc_seqno=1000, guc_id=12, flags=0x0 in demo [41040]
+one 6 2000.2 kernel: xe 0000:a2:00.0: [drm] Tile0: GT0: reset started
+one 4 2000.3 kernel: NVRM: Xid (PCI:0000:a4:00): 79, GPU has fallen off the bus.
+one 6 2000.4 kernel: xe 0000:a2:00.0: [drm] Tile0: GT0: reset done

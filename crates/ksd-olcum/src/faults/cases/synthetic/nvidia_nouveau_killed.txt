@@ -1,0 +1,7 @@
+#: source drivers/gpu/drm/nouveau 7.0: "%s: job timeout, channel %d killed!"
+#: real-hardware no
+#: gpu 0000:a5:00.0 nouveau events=1 timeouts=1 engine=0/0/0 full=0/0/0 outcome=unknown
+#: link one/41070 confirmed
+one 5 1000.0 kernel: Linux version 7.0.0
+one 4 2000.0 kernel: nouveau 0000:a5:00.0: demo[41070]: job timeout, channel 5 killed!
+one 2 2001.0 demo{crash=SIGABRT pid=41070 started=1900}: ended by a signal

@@ -40,6 +40,7 @@ fn state(records: Vec<Entry>) -> State {
             ),
             log: None,
             kernel: None,
+            gaps: vec![],
         }),
         ..State::default()
     }
@@ -121,4 +122,77 @@ fn an_unreadable_log_is_not_a_clean_one() {
     s.data.as_mut().unwrap().log = Some(Why::PermissionDenied);
     assert_ne!(note(&s, 0), quiet);
     assert_eq!(overall(&s).0, -1);
+}
+
+fn graphics(at: f64, text: &str) -> Entry {
+    Entry {
+        at,
+        up: at,
+        priority: 3,
+        kernel: true,
+        program: "kernel".into(),
+        text: format!("amdgpu 0000:a3:00.0: {text}"),
+        ..Entry::default()
+    }
+}
+
+#[test]
+fn a_grave_event_that_is_over_is_marked_but_raises_no_alarm() {
+    let s = state(vec![
+        graphics(
+            1000.0,
+            "ring gfx_0.0.0 timeout, signaled seq=1, emitted seq=2",
+        ),
+        graphics(1000.1, "Ring gfx_0.0.0 reset succeeded"),
+        failed(2000.0, "sync.service"),
+        failed(9000.0, "sync.service"),
+    ]);
+    let all = s.visible();
+    assert!(all[0].grave() && !all[1].grave());
+    assert_eq!((severity(all[0]), severity(all[1])), (1, 1));
+    assert_ne!(heading(all[0]), heading(all[1]));
+    let said = brief(all[0]);
+    let want = t("1 olay, 1 zaman aşımı", "1 event, 1 timeout");
+    assert!(said.contains(want), "{said}");
+    assert_eq!(overall(&s).0, -1);
+}
+
+#[test]
+fn a_failed_recovery_is_neither_hidden_nor_told_as_going_on() {
+    // Only of a start that is known can be said that it still runs.
+    let s = state(
+        [
+            graphics(
+                1000.0,
+                "ring gfx_0.0.0 timeout, signaled seq=1, emitted seq=2",
+            ),
+            graphics(1001.0, "GPU reset(1) failed"),
+            failed(9000.0, "sync.service"),
+        ]
+        .map(|r| Entry {
+            boot: "one".into(),
+            ..r
+        })
+        .to_vec(),
+    );
+    let all = s.visible();
+    assert!(all[0].unrecovered);
+    assert_eq!(severity(all[0]), 2);
+    let label = card(all[0]).severity_text;
+    assert!(label.ends_with("Kurtarılamadı") || label.ends_with("Not recovered"));
+    let (level, headline, _) = overall(&s);
+    assert_eq!(level, 1);
+    assert!(headline.starts_with("1 "), "{headline}");
+}
+
+#[test]
+fn crashes_that_may_be_missing_are_told() {
+    let mut s = state(vec![failed(9000.0, "sync.service")]);
+    assert_eq!(note(&s, 1), "");
+    s.data.as_mut().unwrap().gaps = vec![Gap::LogClosed, Gap::Unnamed(2)];
+    let said = note(&s, 1);
+    assert!(said.contains("Apport") && said.contains('2'), "{said}");
+    // An empty page is no good news while crashes cannot be read.
+    let empty = note(&s, 0);
+    assert!(empty.contains("Apport") && empty.len() > said.len());
 }

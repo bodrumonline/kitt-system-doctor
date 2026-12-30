@@ -1,10 +1,12 @@
 //! "The mouse stopped" or "everything froze": was the system still working?
 
+use ksd_olcum::faults::{Fault, Outcome};
 use ksd_olcum::input::is_wireless_name;
 use ksd_olcum::journal::{Event, Kind};
 
 use super::hardware::unclean_ends;
 use crate::evidence::{Evidence, Symptom};
+use crate::faults as texts;
 use crate::finding::{Certainty, Finding, Report, Severity};
 use crate::text::{Text, duration, text};
 
@@ -46,11 +48,17 @@ pub fn check(e: &Evidence, r: &mut Report) {
             *w,
         )),
     }
-    if e.events.is_ok() {
+    // From the same model as every page. A card that did not answer keeps the
+    // picture still; whether the system stopped is another question.
+    let hangs = match &e.faults {
+        Ok(f) => f.hangs(from, to),
+        Err(_) => vec![],
+    };
+    if e.events.is_ok() && (hangs.is_empty() || stopped || cut_off) {
         evidence.push(match (stopped, cut_off) {
             (true, _) => text!(
-                "Çekirdek bu aralıkta kilitlenme ya da ekran kartı hatası bildirdi.",
-                "The kernel reported a lockup or graphics fault in this period."
+                "Çekirdek bu aralıkta kilitlenme bildirdi.",
+                "The kernel reported a lockup in this period."
             ),
             (false, true) => text!(
                 "Sistem bu aralıkta kapanış kaydı olmadan yeniden başladı.",
@@ -65,11 +73,24 @@ pub fn check(e: &Evidence, r: &mut Report) {
             ),
         });
     }
+    for f in &hangs {
+        let (what, times, ended) = (f.subject(), texts::counted(&[*f]), texts::ended(f));
+        evidence.push(text!(l =>
+            format!("Ekran kartı ({what}) yanıt vermedi: {} · {}.", times.get(l), ended.get(l)),
+            format!("The graphics card ({what}) did not answer: {} · {}.", times.get(l), ended.get(l))));
+    }
+    let hung = !hangs.is_empty();
     let system_worked = alive && !stopped && !cut_off && e.events.is_ok();
 
     if e.symptom == Symptom::Freeze {
-        r.findings
-            .push(freeze(system_worked, stopped, cut_off, evidence, open));
+        r.findings.push(freeze(
+            system_worked,
+            stopped,
+            cut_off,
+            &hangs,
+            evidence,
+            open,
+        ));
         return;
     }
 
@@ -151,6 +172,18 @@ pub fn check(e: &Evidence, r: &mut Report) {
             ),
             Certainty::Strong,
         )
+    } else if hung && left.is_none() {
+        (
+            text!(
+                "İmleç durduğunda ekran kartı da yanıt vermiyordu",
+                "When the pointer stopped, the graphics card did not answer either"
+            ),
+            text!(
+                "Kart yanıt vermezken görüntü yenilenmez ve imleç durmuş görünür. Farenin de durup durmadığı bu kayıtlardan anlaşılmaz.",
+                "While the card does not answer, the picture stands still and the pointer seems to stop. These records do not show whether the mouse stopped as well."
+            ),
+            Certainty::Likely,
+        )
     } else if left.is_some() {
         (
             text!(
@@ -193,11 +226,11 @@ pub fn check(e: &Evidence, r: &mut Report) {
         places: vec![],
         severity: Severity::Warning,
         problem,
-        responsible: if stopped || cut_off { None } else { named.map(Into::into) },
+        responsible: if stopped || cut_off || hung && left.is_none() { None } else { named.map(Into::into) },
         cause,
         certainty,
         evidence,
-        impact: if system_worked || left.is_some() {
+        impact: if left.is_some() || system_worked && !hung {
             text!("Yalnız fare etkilenir; açık programlar ve veriler güvende, yeniden başlatma gerekmez.", "Only the mouse is affected; open programs and data are safe and no restart is needed.")
         } else {
             text!("İmleç hareket etmez.", "The pointer does not move.")
@@ -253,6 +286,7 @@ fn freeze(
     worked: bool,
     stopped: bool,
     cut_off: bool,
+    hangs: &[&Fault],
     evidence: Vec<Text>,
     mut open: Vec<Text>,
 ) -> Finding {
@@ -273,6 +307,26 @@ fn freeze(
                 "There is no shutdown record; a freeze, a power cut or the power button are all possible."
             ),
             Certainty::Unknown,
+        )
+    } else if !hangs.is_empty() {
+        let cause = if worked {
+            text!(
+                "Sistem o sırada kayıt yazmayı sürdürmüş; kart yanıt vermediği için görüntü donmuş olabilir. Çekirdek sistemin durduğunu yazmadı.",
+                "The system went on writing records meanwhile; the picture may have frozen because the card did not answer. The kernel did not record a stop of the system."
+            )
+        } else {
+            text!(
+                "Kart yanıt vermediği için görüntü donmuş olabilir. Sistemin kendisinin durup durmadığı bu kayıtlardan anlaşılmaz.",
+                "The picture may have frozen because the card did not answer. These records do not show whether the system itself stopped."
+            )
+        };
+        (
+            text!(
+                "Ekran kartı bir süre yanıt vermemiş",
+                "The graphics card did not answer for a while"
+            ),
+            cause,
+            Certainty::Likely,
         )
     } else if worked {
         (
@@ -303,7 +357,7 @@ fn freeze(
     Finding {
         id: "freeze",
         places: vec![],
-        severity: if stopped {
+        severity: if stopped || hangs.iter().any(|f| f.outcome == Outcome::Failed) {
             Severity::Serious
         } else {
             Severity::Warning

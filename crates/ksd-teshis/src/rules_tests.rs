@@ -1427,3 +1427,6 @@ fn unknown_errors_and_an_unreadable_log_are_not_called_fine() {
     assert!(says(&r.unmeasured, "Donanım ve sürücü olayları"));
     assert!(!r.fine.iter().any(|t| t.en.contains("kernel log")));
 }
+
+#[path = "gpu_tests.rs"]
+mod gpu_tests;

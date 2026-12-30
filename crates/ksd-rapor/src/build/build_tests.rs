@@ -497,3 +497,74 @@ fn messages_of_the_black_box_are_scrubbed_like_all_others() {
         assert!(!text.contains(s), "{s}");
     }
 }
+
+#[test]
+fn a_grave_event_that_is_over_is_listed_before_lesser_ones_that_repeat() {
+    use crate::fixture::incident;
+    use ksd_teshis::incidents::State;
+    let mut r = raw();
+    let mut card = incident("The card hung", "card", State::Past, NOW - 9000.0);
+    card.weight = 2;
+    r.incidents = vec![
+        incident("A lesser one", "a.service", State::Past, NOW - 50.0),
+        incident("One again and again", "b.service", State::Repeating, NOW),
+        card,
+        incident("One that goes on", "c.service", State::Ongoing, NOW),
+    ];
+    let choice = Choice {
+        kind: Kind::Errors,
+        areas: vec![],
+        lang: Lang::En,
+        anonymous: true,
+    };
+    let d = build(&r, &choice);
+    let lines = |b: &Block| match b {
+        Block::Lines {
+            id: "list", lines, ..
+        } => Some(lines.clone()),
+        _ => None,
+    };
+    let summary = section(&d, "summary").unwrap();
+    let list = summary.blocks.iter().find_map(lines).unwrap();
+    let at = |s: &str| list.iter().position(|l| l.contains(s)).unwrap();
+    let order = [
+        at("goes on"),
+        at("card hung"),
+        at("again and again"),
+        at("lesser one"),
+    ];
+    assert!(order.is_sorted(), "{list:#?}");
+}
+
+#[test]
+fn an_event_that_diagnosis_and_log_both_tell_of_counts_once() {
+    use crate::fixture::incident;
+    use ksd_teshis::incidents::State;
+    use ksd_teshis::text::Text;
+    let mut r = raw();
+    let mut told = r.report.as_ref().unwrap().findings[0].clone();
+    told.id = "kernel-record";
+    told.problem = Text::name("The card hung: 0000:a3:00.0");
+    let mut alone = told.clone();
+    alone.problem = Text::name("Only the diagnosis knows this");
+    r.report.as_mut().unwrap().findings = vec![told, alone];
+    r.incidents = vec![incident(
+        "The card hung",
+        "0000:a3:00.0",
+        State::Past,
+        NOW - 9000.0,
+    )];
+    let choice = Choice {
+        kind: Kind::Errors,
+        areas: vec![],
+        lang: Lang::En,
+        anonymous: true,
+    };
+    let d = build(&r, &choice);
+    let summary = format!("{:?}", section(&d, "summary").unwrap());
+    assert_eq!(summary.matches("The card hung: 0000:a3:00.0").count(), 1);
+    assert_eq!(summary.matches("Only the diagnosis knows this").count(), 1);
+    // The report itself keeps both, each with its own evidence.
+    let errors = format!("{:?}", section(&d, "errors").unwrap());
+    assert!(errors.matches("The card hung: 0000:a3:00.0").count() >= 2);
+}

@@ -65,12 +65,12 @@ Kalan kısım bir "görev yöneticisi" olurdu, "neden yavaş" sorusunu yanıtlay
 ## İlk DEB paketi
 
 ```sh
-packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.7.0-beta.1_amd64.deb
-sudo apt install ./target/deb/kitt-system-doctor_0.7.0-beta.1_amd64.deb
+packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.8.0-beta.1_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.8.0-beta.1_amd64.deb
 sudo apt remove kitt-system-doctor
 ```
 
-6,2 MB; kurulu 24 MB. Betik ağ kullanmaz. Paket imzasızdır ve yayımlanmamıştır.
+8,9 MB; kurulu 34 MB. Betik ağ kullanmaz. Paket imzasızdır.
 
 Betiğin kendi denetimleri (geçmezse paket çıkmaz):
 

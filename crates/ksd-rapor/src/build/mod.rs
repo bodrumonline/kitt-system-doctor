@@ -311,6 +311,14 @@ impl Build<'_> {
     }
 
     fn summary(&self, items: &[Item], present: bool, log: bool) -> Section {
+        // Diagnosis and log may both tell of one event; here it counts once.
+        let logged = |i: &Item| i.key.starts_with("log|") && !i.minor;
+        let twice = |i: &Item| {
+            i.when == When::Past
+                && !logged(i)
+                && items.iter().any(|x| logged(x) && x.title == i.title)
+        };
+        let items: Vec<&Item> = items.iter().filter(|i| !twice(i)).collect();
         let count = |w: When| (items.iter()).filter(|i| i.when == w && !i.minor).count();
         let known = |on: bool, w: When| {
             if on {

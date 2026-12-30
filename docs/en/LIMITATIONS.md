@@ -1,6 +1,6 @@
 # Known limits
 
-[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.7.0-beta.1
+[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.8.0-beta.1
 
 ## Measurement
 
@@ -38,6 +38,15 @@
   Intel graphics, EDAC, AER, USB4 and NVMe were written from the known wording of
   the messages and never tried on a computer with these faults. Whether a USB,
   Wi-Fi or graphics error goes on can be told only from new records.
+  [Supported hardware](HARDWARE.md#errors-in-the-log) lists what is real and
+  what is imitated.
+- **Crashed programs**: the log does not tell when a process began. A crash is
+  therefore tied to a hang of the graphics as "likely" at most for now, never as
+  confirmed. Apport keeps its log for
+  about a week, so older crashes may be missing. Its reports belong to the user
+  whose program crashed; those of others are not opened, only counted. Programs
+  in containers may be recorded without a name. `systemd-coredump` was tried only
+  with invented records.
 - **Crash analysis** sees only what reached the disk. In a freeze or a power cut
   the last seconds are usually missing, and a crash without any record before it
   stays unexplained. Crash dumps of the kernel (pstore) can be read only with

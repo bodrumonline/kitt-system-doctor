@@ -5,24 +5,24 @@
 //! A record proves that something happened. It does not prove which part is
 //! broken, and faults close in time need not be cause and effect.
 
+mod bonds;
+pub mod gpu;
+pub mod limits;
 pub mod line;
 pub mod pci;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 
+use crate::crashes::Gap;
 use crate::journal::{self, Kind};
 use crate::records::{Log, Record};
+pub use bonds::{Bond, Link};
+use limits::{OFTEN, RELATED, TOGETHER};
 
-/// Records closer together than this are one occurrence.
-const TOGETHER: f64 = 60.0;
-/// Faults this close are named together.
-const RELATED: f64 = 120.0;
 /// Raw records kept for one fault: the first and the newest ones.
 const RAW: usize = 100;
 const SET_BACK: f64 = 30.0;
-/// From so many occurrences within one start a small fault counts for more.
-const OFTEN: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Class {
@@ -112,12 +112,10 @@ impl Class {
         }
     }
 
-    /// Something stood still for a moment at least.
+    /// The kernel itself says that the system, or work in it, stood still. A
+    /// card that did not answer is no such record: the system may have gone on.
     pub fn stops(self) -> bool {
-        matches!(
-            self,
-            Class::Panic | Class::Lockup | Class::GpuReset | Class::GpuRing | Class::GpuDriver
-        )
+        matches!(self, Class::Panic | Class::Lockup)
     }
 
     pub fn graphics(self) -> bool {
@@ -202,7 +200,10 @@ pub struct Fault {
     pub id: String,
     pub boot: String,
     pub class: Class,
+    /// How much it matters, after how often it came and how it ended.
     pub level: Level,
+    /// How grave the event was by itself, whatever became of it.
+    pub peak: Level,
     pub pattern: Pattern,
     pub outcome: Outcome,
     pub certainty: Certainty,
@@ -225,6 +226,14 @@ pub struct Fault {
     pub moments: Vec<Moment>,
     /// Ids of other faults of the same start at the same time.
     pub related: Vec<String>,
+    /// Of a hang or reset of a graphics card: what was counted, and by what
+    /// means it ended.
+    pub gpu: Option<gpu::Course>,
+    /// The hang this reset answers. Pages show the two as one event.
+    pub part_of: Option<String>,
+    /// After the last recovery that failed, a later one worked. For graphics
+    /// `outcome` tells it already.
+    pub healed: bool,
 }
 
 /// One occurrence of a fault: its records close together.
@@ -290,7 +299,14 @@ pub struct Faults {
     /// Errors of disks, file systems, memory, heat and USB. They have rules of
     /// their own, but belong to what happened in a start.
     pub other: Vec<(Kind, Loose)>,
+    /// Crashes of programs beside hangs of the graphics, oldest first.
+    pub links: Vec<Link>,
+    /// What is missing among the crashes.
+    pub gaps: Vec<Gap>,
     known: HashMap<(String, String), Hardware>,
+    /// Records that belong to another fault than their words alone tell, by
+    /// `key`, with the id of that fault.
+    moved: HashMap<u64, String>,
 }
 
 impl Faults {
@@ -302,6 +318,27 @@ impl Faults {
             None => bdf,
         };
         subject(l.class, device, l.driver, l.part)
+    }
+
+    /// Kind of fault and subject a record of the kernel belongs to.
+    pub fn place(&self, r: &Record) -> Option<(Class, String)> {
+        let moved = (!self.moved.is_empty() && line::graphics(&r.text))
+            .then(|| self.moved.get(&key(r)))
+            .flatten();
+        if let Some(f) = moved.and_then(|id| self.all.iter().find(|f| f.id == *id)) {
+            return Some((f.class, f.subject()));
+        }
+        let l = line::line(&r.text)?;
+        Some((l.class, self.subject(&r.boot, &l)))
+    }
+
+    /// Hangs of a graphics card between two moments, each device once.
+    pub fn hangs(&self, from: f64, to: f64) -> Vec<&Fault> {
+        let within = |m: &Moment| m.at <= to && m.at + (m.up.1 - m.up.0) >= from;
+        (self.all.iter())
+            .filter(|f| f.gpu.as_ref().is_some_and(|g| g.events > 0))
+            .filter(|f| f.moments.iter().any(within))
+            .collect()
     }
 
     /// Those that make a difference; the rest are notes.
@@ -429,8 +466,11 @@ pub fn find(log: &Log) -> Faults {
 
 pub fn find_on(log: &Log, host: &Host) -> Faults {
     let mut boots = boots(log, &host.boot);
+    let twice = repeats(&log.records);
+    let (all, moved) = group(&log.records, &boots, &twice);
     let mut out = Faults {
-        all: group(&log.records, &boots),
+        all,
+        moved,
         ..Faults::default()
     };
     // The start of a long run lies before the period; its devices do not.
@@ -452,8 +492,10 @@ pub fn find_on(log: &Log, host: &Host) -> Faults {
         Some(((f.boot.clone(), h.bdf.clone()), h))
     });
     out.known = known.collect();
-    out.unsorted = unsorted(&log.records);
+    out.unsorted = unsorted(&log.records, &twice, &out.moved);
     out.other = other(&log.records);
+    out.links = bonds::find(&log.records, &out.all, &boots);
+    out.gaps.clone_from(&log.gaps);
     out.boots = boots;
     out
 }
@@ -557,16 +599,127 @@ fn boots(log: &Log, current: &str) -> Vec<Boot> {
 type Key<'a> = (&'a str, Class, &'a str, &'a str);
 
 struct Hit<'a> {
+    record: usize,
     at: f64,
     up: f64,
     text: &'a str,
     line: line::Line<'a>,
 }
 
-fn group(records: &[Record], boots: &[Boot]) -> Vec<Fault> {
+/// Records that are in the log a second time: the journal can hold one twice,
+/// and the black box writes down what the journal has as well. Its times are
+/// rounded to a thousandth. Copies stand next to each other, as every log is
+/// in the order of its times.
+pub fn repeats(records: &[Record]) -> HashSet<usize> {
+    let close = |a: f64, b: f64| (a - b).abs() < 0.001;
+    let mut out = HashSet::new();
+    for (i, r) in records.iter().enumerate().filter(|(_, r)| r.kernel) {
+        let same =
+            |b: &Record| b.kernel && close(b.up, r.up) && b.text == r.text && b.boot == r.boot;
+        let mut near = (records[..i].iter().rev()).take_while(|b| close(b.at, r.at));
+        if near.any(same) {
+            out.insert(i);
+        }
+    }
+    out
+}
+
+/// Tells a record from all others.
+fn key(r: &Record) -> u64 {
+    let start = fnv(0xcbf2_9ce4_8422_2325, r.boot.as_bytes());
+    fnv(fnv(start, &r.up.to_bits().to_le_bytes()), r.text.as_bytes())
+}
+
+/// The events of one card, with its address and driver.
+struct Card<'a> {
+    bdf: &'a str,
+    driver: &'a str,
+    events: Vec<gpu::Event>,
+}
+
+fn cards<'a>(records: &'a [Record], boots: &'a [Boot], twice: &HashSet<usize>) -> Vec<Card<'a>> {
+    type Marks<'a> = (&'a str, Vec<gpu::Mark<'a>>);
+    let mut all: BTreeMap<(&str, String), Marks> = BTreeMap::new();
+    for (i, r) in records.iter().enumerate() {
+        if !r.kernel || twice.contains(&i) {
+            continue;
+        }
+        // Most records are not about graphics at all.
+        if !line::graphics(&r.text) {
+            continue;
+        }
+        let (mut bdf, driver) = line::source(&r.text);
+        let Some(sign) = gpu::read(driver, &r.text) else {
+            continue;
+        };
+        if bdf.is_empty() {
+            bdf = only_card(boots, &r.boot, driver).unwrap_or("");
+        }
+        // Cards without an address are kept apart by their driver.
+        let place = if bdf.is_empty() {
+            driver.into()
+        } else {
+            whole(bdf)
+        };
+        let marks = all.entry((&r.boot, place)).or_insert((bdf, vec![]));
+        marks.1.push(gpu::Mark {
+            record: i,
+            up: r.up,
+            sign,
+        });
+    }
+    (all.into_values())
+        .map(|(bdf, mut marks)| {
+            marks.sort_by(|a, b| a.up.total_cmp(&b.up));
+            Card {
+                bdf,
+                driver: line::source(&records[marks[0].record].text).1,
+                events: gpu::events(&marks),
+            }
+        })
+        .collect()
+}
+
+/// Older kernels name no device with a hang. Which one it was is certain only
+/// where that start had a single card of the maker.
+fn only_card<'a>(boots: &'a [Boot], boot: &str, driver: &str) -> Option<&'a str> {
+    let vendor = gpu::vendor(driver)?;
+    let devices = &boots.iter().find(|b| b.id == boot)?.devices;
+    let mut own = (devices.iter()).filter(|(_, d)| d.vendor == vendor && d.class >> 8 == 3);
+    let (bdf, _) = own.next()?;
+    own.next().is_none().then_some(bdf.as_str())
+}
+
+/// The faults, and the records that belong to another one than their words
+/// alone tell.
+fn group(
+    records: &[Record],
+    boots: &[Boot],
+    twice: &HashSet<usize>,
+) -> (Vec<Fault>, HashMap<u64, String>) {
+    let cards = cards(records, boots, twice);
+    let follows: HashMap<usize, line::Line> = (cards.iter())
+        .flat_map(|c| c.events.iter().map(move |e| (c, e)))
+        .flat_map(|(c, e)| e.follows.iter().map(move |f| (c, f)))
+        .map(|(c, &(i, class))| {
+            let own = line::line(&records[i].text);
+            let l = line::Line {
+                class,
+                level: own.map_or(Level::Warning, |l| l.level),
+                step: own.map_or(Step::Detail, |l| l.step),
+                bdf: c.bdf,
+                driver: c.driver,
+                part: "",
+            };
+            (i, l)
+        })
+        .collect();
     let mut groups: BTreeMap<Key, Vec<Hit>> = BTreeMap::new();
-    for r in records.iter().filter(|r| r.kernel) {
-        let Some(l) = line::line(&r.text) else {
+    for (i, r) in records.iter().enumerate() {
+        if !r.kernel || twice.contains(&i) {
+            continue;
+        }
+        let Some(l) = follows.get(&i).copied().or_else(|| line::line(&r.text)) else {
             continue;
         };
         // Without an address the part has to tell them apart.
@@ -575,6 +728,7 @@ fn group(records: &[Record], boots: &[Boot]) -> Vec<Fault> {
             (a, _) => a,
         };
         let hit = Hit {
+            record: i,
             at: r.at,
             up: r.up,
             text: &r.text,
@@ -586,13 +740,81 @@ fn group(records: &[Record], boots: &[Boot]) -> Vec<Fault> {
             .push(hit);
     }
     let mut out: Vec<Fault> = groups.iter().map(|(k, hits)| fault(k, hits)).collect();
+    let events: Vec<&gpu::Event> = cards.iter().flat_map(|c| &c.events).collect();
+    let holds: Vec<HashSet<usize>> = (groups.values())
+        .map(|hits| hits.iter().map(|h| h.record).collect())
+        .collect();
+    tell(&mut out, &events, &holds, records);
+    let mut moved = HashMap::new();
+    for (f, own) in out.iter().zip(&holds) {
+        let id = f.part_of.as_ref().unwrap_or(&f.id);
+        for i in own {
+            if f.part_of.is_some() || follows.contains_key(i) {
+                moved.insert(key(&records[*i]), id.clone());
+            }
+        }
+    }
     for (i, b) in boots.iter().enumerate() {
         out.extend(ending(b, boots.get(i + 1)));
     }
+    whole_event(&mut out);
     out.sort_by(|a, b| a.first.total_cmp(&b.first));
-    settle(&mut out);
     relate(&mut out);
-    out
+    (out, moved)
+}
+
+/// Gives the faults of the graphics what the events of their card tell.
+fn tell(all: &mut [Fault], events: &[&gpu::Event], holds: &[HashSet<usize>], records: &[Record]) {
+    let ids: Vec<String> = all.iter().map(|f| f.id.clone()).collect();
+    for (f, own) in all.iter_mut().zip(holds) {
+        if !matches!(f.class, Class::GpuReset | Class::GpuRing | Class::GpuDriver) {
+            continue;
+        }
+        let mine: Vec<&gpu::Event> = (events.iter().copied())
+            .filter(|e| e.records.iter().any(|i| own.contains(i)))
+            .collect();
+        if mine.is_empty() {
+            continue;
+        }
+        let reset = f.class == Class::GpuReset;
+        let mut course = gpu::Course::new(mine.iter().copied(), |i| records[i].at);
+        if reset {
+            (course.events, course.timeouts) = (0, 0);
+            course.engine = gpu::Resets::default();
+            // A reset alone is an event; one that answers a hang is part of it.
+            let answers = |e: &&gpu::Event| {
+                let hang = e.hang?;
+                holds.iter().position(|h| h.contains(&hang))
+            };
+            let hangs: Option<Vec<usize>> = mine.iter().map(answers).collect();
+            f.part_of = hangs.map(|h| ids[h[0]].clone());
+            // Told with the hang.
+            if f.part_of.is_some() {
+                course.acts.clear();
+            }
+        }
+        f.gpu = Some(course);
+        let ended = |e: &gpu::Event| match reset {
+            true => e.chip,
+            false => e.tells.then_some(e.outcome),
+        };
+        for m in &mut f.moments {
+            let same = |e: &&&gpu::Event| e.up.0 <= m.up.1 && m.up.0 <= e.up.1;
+            let Some(e) = mine.iter().rev().find(same) else {
+                continue;
+            };
+            if let Some(o) = ended(e) {
+                m.outcome = o;
+                if !reset {
+                    m.text.clone_from(&records[e.told].text);
+                }
+            }
+        }
+        if let Some(o) = mine.iter().rev().find_map(|e| ended(e)) {
+            f.outcome = o;
+        }
+        judge(f);
+    }
 }
 
 fn fault(key: &Key, hits: &[Hit]) -> Fault {
@@ -604,6 +826,11 @@ fn fault(key: &Key, hits: &[Hit]) -> Fault {
         }
     }
     let outcome = outcome(hits.iter().map(|h| h.line.step));
+    let failed = hits.iter().rposition(|h| h.line.step == Step::Failed);
+    // An error the link corrected by itself is no word about the recovery.
+    let healed = failed.is_some_and(|i| {
+        (hits[i..].iter()).any(|h| h.line.step == Step::Recovered && h.line.level > Level::Note)
+    });
     let together: Vec<&[Hit]> = hits.chunk_by(|a, b| b.up - a.up <= TOGETHER).collect();
     let times = together.len();
     let mut moments: Vec<Moment> = together.iter().map(|h| moment(h)).collect();
@@ -620,8 +847,9 @@ fn fault(key: &Key, hits: &[Hit]) -> Fault {
         id: id(&[boot, class.id(), place, driver]),
         boot: boot.to_string(),
         class,
+        level: Level::Note,
         // Details alone leave open how bad it was.
-        level: (hits.iter().filter(|h| h.line.step != Step::Detail))
+        peak: (hits.iter().filter(|h| h.line.step != Step::Detail))
             .map(|h| h.line.level)
             .max()
             .unwrap_or(Level::Warning),
@@ -652,6 +880,9 @@ fn fault(key: &Key, hits: &[Hit]) -> Fault {
         raw,
         moments,
         related: vec![],
+        gpu: None,
+        part_of: None,
+        healed,
     };
     judge(&mut f);
     f
@@ -686,6 +917,7 @@ fn judge(f: &mut Fault) {
     } else {
         Pattern::Once
     };
+    f.level = f.peak;
     // Every start writes some notes; only often within one it means more.
     // How long a job of the kernel took never becomes a fault by itself.
     if f.times >= OFTEN
@@ -698,7 +930,9 @@ fn judge(f: &mut Fault) {
             Level::Serious
         };
     }
-    if f.outcome == Outcome::Recovered && f.level == Level::Serious && f.times < OFTEN {
+    // Many timeouts at once, or a reset that failed first, stay grave.
+    let rough = (f.gpu.as_ref()).is_some_and(|g| g.timeouts >= OFTEN || g.rough());
+    if f.outcome == Outcome::Recovered && f.level == Level::Serious && f.times < OFTEN && !rough {
         f.level = Level::Warning;
     }
 }
@@ -718,32 +952,13 @@ fn outcome(steps: impl Iterator<Item = Step>) -> Outcome {
     out
 }
 
-/// A reset of the whole card answers the ring that hung before it.
-fn settle(all: &mut [Fault]) {
-    let resets: Vec<(String, Option<Hardware>, f64, Outcome)> = (all.iter())
-        .filter(|f| f.class == Class::GpuReset)
-        .map(|f| (f.boot.clone(), f.hardware.clone(), f.up.1, f.outcome))
-        .collect();
-    for f in all.iter_mut() {
-        if f.class != Class::GpuRing || f.outcome != Outcome::Unknown {
-            continue;
-        }
-        let answer = resets.iter().find(|(boot, hw, at, _)| {
-            *boot == f.boot && *hw == f.hardware && (0.0..=RELATED).contains(&(at - f.up.1))
-        });
-        if let Some((.., outcome)) = answer {
-            f.outcome = *outcome;
-            judge(f);
-        }
-    }
-}
-
 fn ending(b: &Boot, next: Option<&Boot>) -> Vec<Fault> {
     let base = |class: Class, level, pattern, certainty, text: String| Fault {
         id: id(&[&b.id, class.id(), "", ""]),
         boot: b.id.clone(),
         class,
         level,
+        peak: level,
         pattern,
         outcome: Outcome::Unknown,
         certainty,
@@ -764,6 +979,9 @@ fn ending(b: &Boot, next: Option<&Boot>) -> Vec<Fault> {
         }],
         raw: vec![(b.last, text)],
         related: vec![],
+        gpu: None,
+        part_of: None,
+        healed: false,
     };
     let mut out = Vec::new();
     if b.ended == End::Unclean {
@@ -798,14 +1016,37 @@ fn ending(b: &Boot, next: Option<&Boot>) -> Vec<Fault> {
     out
 }
 
+/// A hang holds the records of the resets that answer it as well, so that
+/// every page counts the same ones.
+fn whole_event(all: &mut [Fault]) {
+    let parts: Vec<Fault> = (all.iter().filter(|f| f.part_of.is_some()).cloned()).collect();
+    for p in parts {
+        let Some(f) = all.iter_mut().find(|f| Some(&f.id) == p.part_of.as_ref()) else {
+            continue;
+        };
+        f.records += p.records;
+        f.first = f.first.min(p.first);
+        f.last = f.last.max(p.last);
+        f.up = (f.up.0.min(p.up.0), f.up.1.max(p.up.1));
+        f.raw.extend(p.raw);
+        f.raw.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if f.raw.len() > RAW {
+            f.raw.drain(RAW / 2..f.raw.len() - RAW / 2);
+        }
+    }
+}
+
 fn relate(all: &mut [Fault]) {
+    // A part of an event is no other event.
     let spans: Vec<(String, String, f64, f64)> = (all.iter())
+        .filter(|f| f.part_of.is_none())
         .map(|f| (f.id.clone(), f.boot.clone(), f.up.0, f.up.1))
         .collect();
     for f in all.iter_mut() {
         f.related = (spans.iter())
             .filter(|(id, boot, first, last)| {
                 *id != f.id
+                    && f.part_of.as_ref() != Some(id)
                     && *boot == f.boot
                     && *first - f.up.1 <= RELATED
                     && f.up.0 - *last <= RELATED
@@ -844,9 +1085,17 @@ fn name(all: &mut [Fault], boots: &[Boot], host: &Host) {
     }
 }
 
-fn unsorted(records: &[Record]) -> Vec<Loose> {
-    (records.iter())
-        .filter(|r| r.kernel && r.priority <= 3)
+fn unsorted(
+    records: &[Record],
+    twice: &HashSet<usize>,
+    moved: &HashMap<u64, String>,
+) -> Vec<Loose> {
+    (records.iter().enumerate())
+        .filter(|(i, _)| !twice.contains(i))
+        .map(|(_, r)| r)
+        // A driver may write its error numbers as a mere warning.
+        .filter(|r| r.kernel && (r.priority <= 3 || gpu::unknown_code(&r.text)))
+        .filter(|r| moved.is_empty() || !moved.contains_key(&key(r)))
         .filter(|r| line::line(&r.text).is_none() && journal::kernel(&r.text).is_none())
         .filter(|r| !continued(&r.text) && !explained(&r.text))
         .map(loose)
@@ -896,12 +1145,16 @@ fn explained(m: &str) -> bool {
     m.contains("oom-kill:") || m.contains(" segfault at ") || m.contains("Process ")
 }
 
+fn fnv(mut h: u64, bytes: &[u8]) -> u64 {
+    for b in bytes {
+        h = (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
 /// FNV-1a: short, and the same on every computer.
 fn id(parts: &[&str]) -> String {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in parts.join("\n").bytes() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
+    let h = fnv(0xcbf2_9ce4_8422_2325, parts.join("\n").as_bytes());
     format!("event-{h:016x}")
 }
 
@@ -938,3 +1191,7 @@ pub fn from_case(text: &str) -> Log {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "gpu_tests.rs"]
+mod gpu_tests;

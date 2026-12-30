@@ -64,6 +64,23 @@ NVIDIA or Intel card.
   QEMU/KVM (Ubuntu 26.04 with GNOME on Wayland, Kali 2026.4 with XFCE on X11).
   VirtualBox and VMware were **not tried**.
 
+## Errors in the log
+
+What the program can recognise in the kernel log and in crash records. An
+imitated case was written from the source code or the known wording of the
+driver. It shows that such a record is read correctly, **not** that a real card
+writes it that way.
+
+| Case | Evidence |
+|---|---|
+| AMD (`amdgpu`): timeout, engine reset, full reset, affected program | Real, on a separate and a built-in card |
+| AMD: failed full reset, two cards hanging at once | Imitated |
+| Intel (`i915`, `xe`): hang, reset, failed reset | Imitated; on a real card **not verified** |
+| NVIDIA, proprietary driver: Xid messages, card lost | Imitated; on a real card **not verified** |
+| NVIDIA, `nouveau`: hang, stopped program | Imitated; on a real card **not verified** |
+| Crashed programs from Apport | Real (Ubuntu 26.04) |
+| Crashed programs from `systemd-coredump` | Imitated; on a real system **not verified** |
+
 ## Help wanted
 
 Reports from these machines are worth the most:
@@ -72,6 +89,8 @@ Reports from these machines are worth the most:
 2. a laptop with two graphics cards (battery, sleeping card, closing the lid);
 3. SATA SSD and spinning disk (SMART, sleep);
 4. Intel Arc or recent built-in Intel graphics;
-5. a desktop inside VirtualBox or VMware.
+5. a desktop inside VirtualBox or VMware;
+6. a hang of an Intel or NVIDIA card, or a crash recorded by `systemd-coredump`:
+   the anonymous report of the System Errors page is enough.
 
 How to report: [Contributing](../../CONTRIBUTING.md).
