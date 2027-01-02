@@ -179,7 +179,7 @@ fn make(l: Lang, o: &Order) -> Result<Doc, String> {
     };
     let raw = gather::gather(plan, &Progress::default()).map_err(|stop| {
         match stop {
-            Stop::Cancelled => t("İptal edildi.", "Cancelled."),
+            Stop::Cancelled => t("Vazgeçildi.", "Cancelled."),
             Stop::Slept => t(
                 "Bilgisayar ölçüm sırasında uyudu; rapor oluşturulmadı.",
                 "The computer slept during the measurement; no report was made.",

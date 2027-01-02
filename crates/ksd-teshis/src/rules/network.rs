@@ -223,7 +223,7 @@ fn no_route() -> Finding {
         severity: Severity::Serious,
         problem: text!(
             "Bu bilgisayarın internete çıkış yolu yok",
-            "This machine has no route to the internet"
+            "This computer has no route to the internet"
         ),
         responsible: None,
         cause: text!(
@@ -308,7 +308,7 @@ fn queue(e: &Evidence) -> Option<Finding> {
         evidence.push(if at_gateway {
             text!(l =>
                 format!("Ağ geçidi de {} sonra yanıt veriyor: kuyruk bu bilgisayar ile ağ geçidi arasında.", ms(l, g)),
-                format!("The gateway answers after {} too: the queue is between this machine and the gateway.", ms(l, g)))
+                format!("The gateway answers after {} too: the queue is between this computer and the gateway.", ms(l, g)))
         } else {
             text!(l =>
                 format!("Ağ geçidi {} içinde yanıt veriyor: kuyruk ağ geçidinden sonra, internet hattında.", ms(l, g)),
@@ -399,7 +399,7 @@ fn limit_remedies(e: &Evidence, load: &Load) -> Vec<Text> {
             let t = u.details.triggered_by.join(", ");
             out.push(text!(l =>
                 format!("Zamanlayıcıyı ({t}) kullanılmayan bir saate alın."),
-                format!("Move its timer ({t}) to a time the machine is not in use.")));
+                format!("Move its timer ({t}) to a time the computer is not in use.")));
         }
     } else if load.main.is_some() {
         out.push(text!("Aktarımı duraklatın.", "Pause the transfer."));
@@ -431,7 +431,7 @@ fn not_ours(e: &Evidence, d: &Delay, gateway: Option<f64>, mut evidence: Vec<Tex
     if let Some((rx, tx)) = own {
         evidence.push(text!(l =>
             format!("Bu bilgisayarın trafiği az: alınan {}, gönderilen {}.", mbit(l, rx), mbit(l, tx)),
-            format!("This machine moves little: {} in, {} out.", mbit(l, rx), mbit(l, tx))));
+            format!("This computer moves little: {} in, {} out.", mbit(l, rx), mbit(l, tx))));
     }
     if let Some(g) = gateway {
         evidence.push(text!(l =>
@@ -456,7 +456,7 @@ fn not_ours(e: &Evidence, d: &Delay, gateway: Option<f64>, mut evidence: Vec<Tex
         problem: if own.is_some() {
             text!(
                 "İnternet gecikmesi yüksek, ama bu bilgisayar hattı doldurmuyor",
-                "Internet latency is high, but this machine does not fill the line"
+                "Internet latency is high, but this computer does not fill the line"
             )
         } else {
             text!("İnternet gecikmesi yüksek", "Internet latency is high")
@@ -465,7 +465,7 @@ fn not_ours(e: &Evidence, d: &Delay, gateway: Option<f64>, mut evidence: Vec<Tex
         cause: if own.is_none() {
             text!(
                 "Hattın trafiği ölçülemedi; yükün bu bilgisayardan gelip gelmediği söylenemez.",
-                "The traffic on the line could not be measured, so it is unknown whether this machine causes the load."
+                "The traffic on the line could not be measured, so it is unknown whether this computer causes the load."
             )
         } else if provider_ok {
             text!(

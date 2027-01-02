@@ -1,0 +1,112 @@
+#: source the log of one computer, 2026 and 2027
+#: real-hardware yes
+#: finds note 3 Usb KeyBoard :: An input device describes its functions wrongly (HID)
+#: finds note 2 0000:a4:00.0 :: An NVMe disk describes itself incompletely
+#: finds note 2 0000:ac:00.0 :: An NVMe disk describes itself incompletely
+#: finds note 2 0000:a7:00.0 :: The display controller did not answer in time
+#: finds note 2 0000:a7:00.0 :: Warning about a screen connection
+#: finds note 2 nvme :: Driver warnings
+#: finds note 1 hid_parser_main :: Driver warnings
+#: harmless 0000:a4:00.0
+#: harmless 0000:ac:00.0
+#: harmless 0000:a7:00.0
+#: not Usb KeyBoard :: ecover
+# At both starts the same lines come: a keyboard with a broken second function,
+# two disks that describe themselves incompletely and two messages about the
+# screen. The keyboard, the disks and the screen work. In the first start the
+# keyboard lost its connection after 19 hours and came back with the same lines.
+# The numbers of the disks are exchanged between the starts.
+#
+# Kept: the order, the distances, the words and the models. Changed: the addresses
+# on the PCI bus and the time of the day; the second start is moved closer. Left
+# out: all other devices, lines that say nothing new and repeated ones of the card
+# without a screen. Added: the line that the first start ended in order.
+one 5 1000.000 kernel: Linux version 7.0.0-56-generic
+one 6 1000.006 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1000.007 kernel: pci 0000:a4:00.0: [1cc1:1602] type 00 class 0x010802 PCIe Endpoint
+one 6 1000.012 kernel: pci 0000:ac:00.0: [1987:5018] type 00 class 0x010802 PCIe Endpoint
+one 6 1000.016 kernel: pci 0000:a7:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1000.259 kernel: nvme nvme0: pci function 0000:ac:00.0
+one 6 1000.259 kernel: nvme nvme1: pci function 0000:a4:00.0
+one 4 1000.262 kernel: nvme nvme1: bad crto:0 cap:8202020ff0103ff
+one 4 1000.266 kernel: nvme nvme0: missing or invalid SUBNQN field.
+one 6 1000.273 kernel: nvme nvme0: 16/0/0 default/read/poll queues
+one 6 1000.329 kernel: nvme nvme1: 16/0/0 default/read/poll queues
+one 6 1001.903 kernel: usb 1-3.3: New USB device found, idVendor=1c4f, idProduct=0202, bcdDevice= 3.21
+one 6 1001.903 kernel: usb 1-3.3: Product: Usb KeyBoard
+one 6 1001.904 kernel: usb 1-3.3: Manufacturer: Usb KeyBoard
+one 6 1002.682 kernel: hid-generic 0003:1C4F:0202.0002: input,hidraw1: USB HID v1.11 Keyboard [Usb KeyBoard Usb KeyBoard] on usb-0000:ad:00.0-3.3/input0
+one 4 1002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 4 1002.684 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+one 3 1002.684 kernel: hid-generic 0003:1C4F:0202.0003: unbalanced collection at end of report description
+one 3 1002.684 kernel: hid-generic 0003:1C4F:0202.0003: probe with driver hid-generic failed with error -22
+one 4 1007.129 kernel: nvme nvme0: using unchecked data buffer
+one 4 1007.234 kernel: block nvme1n1: No UUID available providing old NGUID
+one 6 1008.018 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+one 6 1008.026 kernel: amdgpu 0000:a3:00.0: [drm] Cannot find any crtc or sizes
+one 6 1008.181 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a7:00.0 on minor 2
+one 4 1008.182 kernel: amdgpu 0000:a7:00.0: [drm] Failed to setup vendor infoframe on connector HDMI-A-2: -22
+one 6 1008.183 kernel: amdgpu 0000:a7:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+one 4 1008.437 kernel: amdgpu 0000:a7:00.0: [drm] REG_WAIT timeout 1us * 100000 tries - optc31_disable_crtc line:145
+one 6 70473.443 kernel: usb 1-3.3: USB disconnect, device number 6
+one 6 70474.013 kernel: usb 1-3.3: New USB device found, idVendor=1c4f, idProduct=0202, bcdDevice= 3.21
+one 6 70474.013 kernel: usb 1-3.3: Product: Usb KeyBoard
+one 6 70474.014 kernel: usb 1-3.3: Manufacturer: Usb KeyBoard
+one 6 70474.133 kernel: hid-generic 0003:1C4F:0202.0007: input,hidraw1: USB HID v1.11 Keyboard [Usb KeyBoard Usb KeyBoard] on usb-0000:ad:00.0-3.3/input0
+one 4 70474.168 kernel: hid_parser_main: 54 callbacks suppressed
+one 4 70474.168 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.169 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.170 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.171 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.172 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.173 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.173 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.174 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.175 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 4 70474.176 kernel: hid-generic 0003:1C4F:0202.0008: unknown main item tag 0x0
+one 3 70474.176 kernel: hid-generic 0003:1C4F:0202.0008: unbalanced collection at end of report description
+one 3 70474.177 kernel: hid-generic 0003:1C4F:0202.0008: probe with driver hid-generic failed with error -22
+one 6 75000.000 systemd-shutdown: Syncing filesystems and block devices.
+two 5 80000.000 kernel: Linux version 7.0.0-56-generic
+two 6 80000.006 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+two 6 80000.007 kernel: pci 0000:a4:00.0: [1cc1:1602] type 00 class 0x010802 PCIe Endpoint
+two 6 80000.012 kernel: pci 0000:ac:00.0: [1987:5018] type 00 class 0x010802 PCIe Endpoint
+two 6 80000.016 kernel: pci 0000:a7:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+two 6 80000.243 kernel: nvme nvme0: pci function 0000:a4:00.0
+two 6 80000.243 kernel: nvme nvme1: pci function 0000:ac:00.0
+two 4 80000.246 kernel: nvme nvme0: bad crto:0 cap:8202020ff0103ff
+two 4 80000.252 kernel: nvme nvme1: missing or invalid SUBNQN field.
+two 6 80000.258 kernel: nvme nvme1: 16/0/0 default/read/poll queues
+two 6 80000.303 kernel: nvme nvme0: 16/0/0 default/read/poll queues
+two 6 80001.933 kernel: usb 1-3.3: New USB device found, idVendor=1c4f, idProduct=0202, bcdDevice= 3.21
+two 6 80001.933 kernel: usb 1-3.3: Product: Usb KeyBoard
+two 6 80001.934 kernel: usb 1-3.3: Manufacturer: Usb KeyBoard
+two 6 80002.681 kernel: hid-generic 0003:1C4F:0202.0002: input,hidraw1: USB HID v1.11 Keyboard [Usb KeyBoard Usb KeyBoard] on usb-0000:ad:00.0-3.3/input0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.682 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 4 80002.683 kernel: hid-generic 0003:1C4F:0202.0003: unknown main item tag 0x0
+two 3 80002.683 kernel: hid-generic 0003:1C4F:0202.0003: unbalanced collection at end of report description
+two 3 80002.683 kernel: hid-generic 0003:1C4F:0202.0003: probe with driver hid-generic failed with error -22
+two 4 80007.221 kernel: nvme nvme0: using unchecked data buffer
+two 4 80007.307 kernel: block nvme0n1: No UUID available providing old NGUID
+two 6 80008.118 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+two 6 80008.126 kernel: amdgpu 0000:a3:00.0: [drm] Cannot find any crtc or sizes
+two 6 80008.276 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a7:00.0 on minor 2
+two 4 80008.278 kernel: amdgpu 0000:a7:00.0: [drm] Failed to setup vendor infoframe on connector HDMI-A-2: -22
+two 6 80008.279 kernel: amdgpu 0000:a7:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+two 4 80008.535 kernel: amdgpu 0000:a7:00.0: [drm] REG_WAIT timeout 1us * 100000 tries - optc31_disable_crtc line:145

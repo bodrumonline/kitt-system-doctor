@@ -12,7 +12,7 @@
 | System | Package | State |
 |---|---|---|
 | Ubuntu 26.04 | DEB | installed, used and removed in a clean virtual machine |
-| Kali 2026.4 (based on Debian testing) | DEB | same, with an X11 desktop (XFCE) |
+| Kali Linux (rolling, based on Debian testing) | DEB | same, with an X11 desktop (XFCE), and on a real computer, started from a USB stick |
 | Ubuntu 24.04 | DEB | started with the libraries of 24.04, not installed on it |
 | Ubuntu 22.04, Debian 12 and 13, Linux Mint 22, Pop!_OS | DEB | should work by its requirements, **not tried** |
 | Fedora, openSUSE, Arch | none yet | build from source, **not tried** |
@@ -20,12 +20,12 @@
 ## Debian, Ubuntu and related systems
 
 Download the package and its `.sha256` file from the
-[release page](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.8.0-beta.2)
+[release page](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.9.0-beta.1)
 into the same folder. The package is not signed.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
+sha256sum -c kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.9.0-beta.1_amd64.deb
 ```
 
 The `./` matters: it tells `apt` to take the file. Then open **KITT System
@@ -86,7 +86,9 @@ target/release/ksd-cli    # command line
 
 `packaging/kullanici/kur.sh` adds this build to the applications menu of your
 user, `kur.sh kaldir` removes it. If you later install the package, remove this
-entry first: it takes precedence.
+entry first: it takes precedence. While the package is installed, `kur.sh` adds
+no entry. If you removed it afterwards, log out and in once: the GNOME menu can
+keep the old entry in memory for the whole session.
 
 To make the package yourself: `packaging/deb/build.sh`. It needs `dpkg-deb`,
 `cc` and Noto Sans (`fonts-noto-core`), works without network access once the

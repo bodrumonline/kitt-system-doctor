@@ -16,6 +16,12 @@
 //! | [`RECENT`] | 1800 s | The time a slow run is counted over |
 //! | [`SAME_CRASH`] | 10 s | Two sources that tell of one process mean one crash |
 //! | [`SAME_NAME`] | 2 s | The same where the kernel names a thread, not the process |
+//! | [`LAST_WORDS`] | 10 s | What a process wrote so shortly before it crashed tells of the crash |
+//! | [`AFTERMATH`] | 30 s | After the program that draws the screen crashed: what ends now can have ended with it |
+//! | [`SETUP`] | 120 s | Since the start of the kernel: devices are still being set up |
+//! | [`PLUGGED`] | 10 s | The same after a device was plugged in |
+//! | [`SAME_INSTANT`] | 0.5 µs | Equal words of the kernel at one time are one record that is there twice |
+//! | [`ROUNDED`] | 0.5 ms | The same between the log and the black box, which rounds its times |
 //!
 //! A recovery that failed needs none of these: one is enough to be seen.
 
@@ -38,6 +44,19 @@ pub const FRESH: f64 = 300.0;
 pub const RECENT: f64 = 1800.0;
 pub const SAME_CRASH: f64 = 10.0;
 pub const SAME_NAME: f64 = 2.0;
+/// The record of a crash can be older than the last line of the process, which
+/// passes through a pipe.
+pub const LAST_WORDS: f64 = 10.0;
+
+/// Writing the memory of a compositor takes seconds, and only then does its
+/// connection close. Being within this time is never a tie by itself.
+pub const AFTERMATH: f64 = 30.0;
+pub const SETUP: f64 = 120.0;
+pub const PLUGGED: f64 = 10.0;
+/// The journal writes its times to the microsecond. The kernel can repeat itself
+/// within a quarter of a millisecond, but no two records come at one time.
+pub const SAME_INSTANT: f64 = 0.000_000_5;
+pub const ROUNDED: f64 = 0.000_5;
 
 /// A burst that has not ended: at least [`BURST`] strokes, none further than
 /// [`TOGETHER`] from the next, the last one less than [`QUIET`] ago. `times`

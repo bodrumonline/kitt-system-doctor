@@ -12,19 +12,19 @@
 | Sistem | Paket | Durum |
 |---|---|---|
 | Ubuntu 26.04 | DEB | temiz bir sanal makinede kuruldu, kullanıldı, kaldırıldı |
-| Kali 2026.4 (Debian testing tabanlı) | DEB | aynı, X11 masaüstüyle (XFCE) |
+| Kali Linux (rolling, Debian testing tabanlı) | DEB | aynı, X11 masaüstüyle (XFCE); ayrıca USB bellekten açılan gerçek bir bilgisayarda |
 | Ubuntu 24.04 | DEB | 24.04'ün kitaplıklarıyla açıldı, üzerine kurulmadı |
 | Ubuntu 22.04, Debian 12 ve 13, Linux Mint 22, Pop!_OS | DEB | gereksinimlerine göre çalışmalı, **denenmedi** |
 | Fedora, openSUSE, Arch | henüz yok | kaynaktan derleyin, **denenmedi** |
 
 ## Debian, Ubuntu ve akrabaları
 
-Paketi ve `.sha256` dosyasını [sürüm sayfasından](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.8.0-beta.2)
+Paketi ve `.sha256` dosyasını [sürüm sayfasından](https://github.com/bodrumonline/kitt-system-doctor/releases/tag/v0.9.0-beta.1)
 aynı klasöre indirin. Paket imzasızdır.
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
+sha256sum -c kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.9.0-beta.1_amd64.deb
 ```
 
 `./` önemlidir: `apt`'ye dosyayı kurmasını söyler. Sonra uygulamalar menüsünden
@@ -84,7 +84,9 @@ target/release/ksd-cli    # komut satırı
 
 `packaging/kullanici/kur.sh` bu derlemeyi yalnızca sizin uygulamalar menünüze
 ekler, `kur.sh kaldir` çıkarır. Sonradan paketi kurarsanız önce bu kaydı
-kaldırın: paketinkinin önüne geçer.
+kaldırın: paketinkinin önüne geçer. Paket kuruluyken `kur.sh` kayıt eklemez. Kaydı
+sonradan kaldırdıysanız oturumu bir kez kapatıp açın: GNOME menüsü eski kaydı
+oturum boyunca bellekte tutabilir.
 
 Paketi kendiniz üretmek için: `packaging/deb/build.sh`. `dpkg-deb`, `cc` ve Noto
 Sans (`fonts-noto-core`) ister, crate'ler indirildikten sonra

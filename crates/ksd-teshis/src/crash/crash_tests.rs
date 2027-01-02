@@ -58,7 +58,7 @@ fn faults_are_given_to_the_right_graphics() {
         let s = session(&a, boot);
         s.gear
             .iter()
-            .find(|g| g.hardware.bdf == bdf)
+            .find(|g| g.hardware.address == bdf)
             .unwrap()
             .clone()
     };
@@ -77,7 +77,11 @@ fn faults_are_given_to_the_right_graphics() {
     // At another address it says nothing about what hangs on it.
     assert!(gear("three", "0000:0e:00.0").below.is_empty());
     let one = session(&a, "one");
-    assert!(one.gear.iter().all(|g| g.hardware.bdf != "0000:03:00.0"));
+    assert!(
+        one.gear
+            .iter()
+            .all(|g| g.hardware.address != "0000:03:00.0")
+    );
 }
 
 #[test]
@@ -298,4 +302,26 @@ fn a_disk_error_before_the_end_is_in_the_time_line() {
     assert!(says("heat or USB: 3"));
     assert!(!says("no record of a known fault"));
     assert!(one.suspects.is_empty(), "shown, not accused");
+}
+
+#[test]
+fn a_device_that_was_not_set_up_is_no_failed_recovery_before_a_crash() {
+    let log = "one 5 1000.0 kernel: Linux version 7\n\
+        one 3 3900.0 kernel: hid-generic 0003:045E:0745.0002: probe with driver hid-generic failed with error -22\n\
+        one 4 3950.0 kernel: demo 0000:a9:00.0: PM: failed to resume: error -5\n\
+        one 6 4100.0 demo: last line\n\
+        two 5 5000.0 kernel: Linux version 7\n";
+    let a = analyse(input(log));
+    let of = |title: &str| {
+        let all = &session(&a, "one").suspects;
+        let hit = all.iter().find(|s| s.title.en.contains(title));
+        hit.unwrap_or_else(|| panic!("{title}: {all:?}"))
+    };
+    let (input, device) = (of("(HID)"), of("power"));
+    for s in [input, device] {
+        assert!(has(&s.reasons, "A step of the driver or the kernel failed"));
+        assert!(!has(&s.reasons, "recover"));
+    }
+    assert_eq!(input.certainty, Certainty::Unknown);
+    assert_eq!(device.certainty, Certainty::Likely);
 }

@@ -278,7 +278,7 @@ impl Finding {
         let all = |t: &[Text]| t.iter().map(|t| t.get(l).to_string()).collect::<Vec<_>>();
         let nobody = text!(
             "Bu bilgisayarda belirlenmiş bir sorumlu yok",
-            "None identified on this machine"
+            "None identified on this computer"
         );
         let unproven = text!(
             "Ölçülemedi. Aşağıdakiler yalnızca aday; hiçbiri doğrulanmadı.",

@@ -1,7 +1,6 @@
 //! What an incident means, what may be behind it and what to try. Nothing
 //! here names a broken part: the log does not show one.
 
-use ksd_olcum::crashes::Report;
 use ksd_olcum::faults::{Class, Level};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Note, Record};
@@ -10,6 +9,7 @@ use super::sort::{Area, Topic, programs};
 use super::{Context, Group, of_group};
 use crate::faults;
 use crate::finding::Place;
+use crate::remedy::{self, Remedy};
 use crate::text::{Text, text};
 use ksd_olcum::faults::limits::SHUTDOWN;
 
@@ -20,15 +20,19 @@ pub(super) struct Explained {
     pub meaning: Text,
     pub weight: u8,
     pub minor: bool,
+    pub proven: Vec<Text>,
+    pub likely: Vec<Text>,
     pub causes: Vec<Text>,
-    pub remedies: Vec<Text>,
+    pub remedies: Vec<Remedy>,
+    /// Of a warning of a driver: whether it did any harm, and how that is known.
+    pub harm: Vec<Text>,
     /// The last error it wrote itself.
     pub said: Option<Text>,
     pub open: Vec<Text>,
     pub places: Vec<Place>,
 }
 
-fn base(weight: u8, problem: Text, meaning: Text) -> Explained {
+pub(super) fn base(weight: u8, problem: Text, meaning: Text) -> Explained {
     Explained {
         problem,
         subject: String::new(),
@@ -36,8 +40,11 @@ fn base(weight: u8, problem: Text, meaning: Text) -> Explained {
         meaning,
         weight,
         minor: false,
+        proven: vec![],
+        likely: vec![],
         causes: vec![],
         remedies: vec![],
+        harm: vec![],
         said: None,
         open: vec![],
         places: vec![],
@@ -63,7 +70,7 @@ pub(super) fn explain(g: &Group, c: &Context) -> Explained {
         Topic::Unit => unit(g, c),
         Topic::Dependent => dependent(g),
         Topic::Temporary => temporary(g, c),
-        Topic::Crash => crash(g),
+        Topic::Crash(_) => super::crash::explain(g, c),
         Topic::Notice(area) => notice(*area, &g.subject),
         Topic::Program => program(g),
     };
@@ -87,15 +94,12 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 text!("Güç tasarrufu ya da sürücü", "Power saving or the driver"),
             ],
             remedies: vec![
-                text!("Önce yedek alın.", "Back up first."),
-                text!(
-                    "Disk sayfasında SMART değerlerine bakın.",
-                    "Look at the SMART values on the disk's page."
-                ),
-                text!(
+                remedy::backup(),
+                remedy::smart(),
+                remedy::swap(text!(
                     "SATA ya da USB ise kabloyu ve yuvayı değiştirip gözleyin.",
                     "For SATA or USB, change the cable and socket and watch."
-                ),
+                )),
             ],
             places: vec![Place::Disk(whole_disk(s))],
             ..base(
@@ -120,10 +124,20 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 ),
             ],
             remedies: vec![
-                text!("Önce yedek alın.", "Back up first."),
-                text!(
-                    "Disk bağlı değilken dosya sistemini denetleyin (ext4 için fsck; btrfs için btrfs scrub).",
-                    "Check the file system while it is not mounted (fsck for ext4; btrfs scrub for btrfs)."
+                remedy::backup(),
+                Remedy::lasting(
+                    text!(
+                        "Disk bağlı değilken dosya sistemini denetleyin (ext4 için fsck; btrfs için btrfs scrub).",
+                        "Check the file system while it is not mounted (fsck for ext4; btrfs scrub for btrfs)."
+                    ),
+                    text!(
+                        "Dosya sisteminin bozuk kayıtları.",
+                        "The damaged records of the file system."
+                    ),
+                    text!(
+                        "Yok; bu yüzden önce yedek alın.",
+                        "There is none, so back up first."
+                    ),
                 ),
             ],
             places: vec![Place::Disk(whole_disk(s))],
@@ -148,13 +162,27 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 ),
             ],
             remedies: vec![
-                text!(
+                Remedy::free(text!(
                     "Bellek sayfasında en çok kullananlara bakın.",
                     "See the top users on the memory page."
-                ),
-                text!(
-                    "Büyük işleri aynı anda çalıştırmayın ya da takas alanını büyütün.",
-                    "Do not run large jobs together, or enlarge swap."
+                )),
+                Remedy::free(text!(
+                    "Büyük işleri aynı anda çalıştırmayın.",
+                    "Do not run large jobs together."
+                )),
+                Remedy::undoable(
+                    text!(
+                        "Gerekirse takas alanını büyütün.",
+                        "Enlarge swap if needed."
+                    ),
+                    text!(
+                        "Diskte takas için ayrılan yer.",
+                        "The space on the disk set aside for swap."
+                    ),
+                    text!(
+                        "Takas alanını eski boyutuna getirin.",
+                        "Set swap back to its former size."
+                    ),
                 ),
             ],
             open: vec![text!(
@@ -182,10 +210,10 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 ),
                 text!("Uzun ve ağır yük", "Long and heavy load"),
             ],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "Fanları ve hava akışını kontrol edin.",
                 "Check the fans and the airflow."
-            )],
+            ))],
             places: vec![Place::Cpu],
             ..base(
                 1,
@@ -208,14 +236,14 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                 ),
             ],
             remedies: vec![
-                text!(
+                remedy::swap(text!(
                     "Aygıtı başka kabloyla ve doğrudan bilgisayara takarak deneyin.",
                     "Try another cable and a socket directly on the computer."
-                ),
-                text!(
+                )),
+                remedy::swap(text!(
                     "Aynı yuvada başka bir aygıt deneyin.",
                     "Try another device at the same socket."
-                ),
+                )),
             ],
             places: vec![Place::Usb],
             ..base(
@@ -242,10 +270,10 @@ fn kernel(kind: &Kind, g: &Group, c: &Context) -> Explained {
                     "Sleep or a change to another access point"
                 ),
             ],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "Ağ sayfasında sinyale bakın; modemi yaklaştırarak karşılaştırın.",
                 "See the signal on the network page; compare closer to the router."
-            )],
+            ))],
             places: vec![Place::Network(s.to_string())],
             ..base(
                 0,
@@ -291,24 +319,40 @@ fn fault(class: Class, g: &Group, c: &Context) -> Explained {
     let about = faults::about_found(class, own.iter().copied());
     let level = own.iter().map(|f| f.level).max().unwrap_or(Level::Warning);
     let bdf = (own.iter().rev())
-        .find_map(|f| f.hardware.as_ref())
-        .map(|h| h.bdf.clone());
+        .filter_map(|f| f.hardware.as_ref())
+        .find(|h| h.pci())
+        .map(|h| h.address.clone());
+    let disk = own.iter().rev().find_map(|f| f.parts.first());
     let places = match (class, bdf) {
         (c, Some(bdf)) if c.graphics() => vec![Place::Gpu(bdf)],
         (Class::Machine, _) => vec![Place::Cpu],
         (Class::MemoryError, _) => vec![Place::Memory],
-        (Class::Nvme, _) if !g.subject.is_empty() => vec![Place::Disk(whole_disk(&g.subject))],
+        (Class::Nvme | Class::NvmeIdentity, _) => (disk.map(|d| Place::Disk(whole_disk(d))))
+            .into_iter()
+            .collect(),
+        (Class::UsbSetup | Class::Hid, _) => vec![Place::Usb],
         _ => vec![],
     };
-    let harmless = !matches!(class, Class::Machine | Class::PcieError);
+    // What was weighed and is in doubt must not be put away as unimportant.
+    let harmless = faults::harmless(&own);
+    let quiet = match class {
+        Class::Machine | Class::PcieError => false,
+        Class::Hid | Class::UsbSetup => harmless,
+        _ => true,
+    };
     Explained {
         origin: match class {
             Class::GpuPageFault => at_work(g, c),
             _ => faults::affected(own.iter().copied()),
         },
-        minor: level == Level::Note && harmless,
+        minor: level == Level::Note && quiet,
         causes: about.causes,
-        remedies: about.remedies,
+        remedies: if harmless {
+            vec![Remedy::nothing()]
+        } else {
+            about.remedies
+        },
+        harm: faults::harm(&own),
         open: vec![which_part()],
         places,
         ..base(
@@ -371,10 +415,10 @@ fn memory_limit(name: &str) -> Explained {
             "Sınır bu iş için düşük ya da programın belleği sürekli büyüyor",
             "The limit is low for this work, or the program's memory keeps growing"
         )],
-        remedies: vec![text!(
+        remedies: vec![Remedy::free(text!(
             "Hizmetin ya da kapsayıcının bellek sınırını ve programın kullanımını karşılaştırın.",
             "Compare the memory limit of the service or container with what the program uses."
-        )],
+        ))],
         places: vec![Place::Memory],
         ..base(
             1,
@@ -445,7 +489,7 @@ fn denied(g: &Group, c: &Context) -> bool {
         })
 }
 
-fn why_failed(g: &Group, c: &Context) -> (Vec<Text>, Vec<Text>) {
+fn why_failed(g: &Group, c: &Context) -> (Vec<Text>, Vec<Remedy>) {
     let mut causes = vec![];
     let mut remedies = vec![];
     if denied(g, c) {
@@ -453,10 +497,10 @@ fn why_failed(g: &Group, c: &Context) -> (Vec<Text>, Vec<Text>) {
             "AppArmor aynı anda bu programın bir isteğini reddetti; kayıtta yazıyor",
             "AppArmor refused a request of this program at the same moment; the log says so"
         ));
-        remedies.push(text!(
+        remedies.push(Remedy::free(text!(
             "Programın yalıtımı gerekli mi, bakın. Güvenlik kuralını topluca kapatmayın.",
             "See whether the program needs its isolation. Do not turn the security rule off as a whole."
-        ));
+        )));
     }
     match (result(g), status(g)) {
         (_, Some(203)) => causes.push(text!(
@@ -472,10 +516,11 @@ fn why_failed(g: &Group, c: &Context) -> (Vec<Text>, Vec<Text>) {
                 "Beklediği ağ, disk ya da başka bir hizmet yanıt vermiyor",
                 "The network, a disk or another service it waits for does not answer"
             ));
-            remedies.push(text!(
-                "Beklediği şeyi denetleyin; iş gerçekten uzunsa süre sınırını artırın.",
-                "Check what it waits for; if the work really takes long, raise its time limit."
-            ));
+            remedies.push(Remedy::free(text!(
+                "Hizmetin beklediği ağın, diskin ya da öbür hizmetin çalıştığını denetleyin.",
+                "Check that the network, disk or other service it waits for works."
+            )));
+            remedies.push(Remedy::undoable(text!("İş gerçekten uzunsa süre sınırını artırın (systemctl edit, TimeoutStartSec).","If the work really takes long, raise its time limit (systemctl edit, TimeoutStartSec)."), text!("Yalnızca bu hizmetin süre sınırı.","Only the time limit of this service."), text!("systemctl revert ile eski ayara dönün.","Go back with systemctl revert.")));
         }
         ("oom-kill", _) => causes.push(text!(
             "Bellek ya da hizmetin bellek sınırı yetmedi",
@@ -503,10 +548,10 @@ fn unit(g: &Group, c: &Context) -> Explained {
     let (causes, mut remedies) = why_failed(g, c);
     remedies.insert(
         0,
-        text!(
+        Remedy::free(text!(
             "Hizmetin ayrıntılarını açın; kendi kayıtları nedeni çoğunlukla söyler.",
             "Open the details of the service; its own records mostly tell why."
-        ),
+        )),
     );
     let closing = at_shutdown(g, c);
     let meaning = if closing {
@@ -554,10 +599,10 @@ fn dependent(g: &Group) -> Explained {
             "Gereken birim başarısız oldu ya da kurulu ama ayarlanmamış olduğu için atlandı",
             "The unit they need failed, or was skipped because it is installed but not set up"
         )],
-        remedies: vec![text!(
+        remedies: vec![Remedy::free(text!(
             "Bunları kullanmıyorsanız bir şey yapmanız gerekmez. Kullanıyorsanız gereken birimin kaydına bakın.",
             "Nothing needs doing if you do not use them. If you do, look at the record of the unit they need."
-        )],
+        ))],
         minor: !matters,
         ..base(
             u8::from(matters),
@@ -652,76 +697,6 @@ fn package(command: &str) -> Option<String> {
     })
 }
 
-/// Why there is no report to look into, by how many crashes.
-fn reports(g: &Group) -> Vec<Text> {
-    let count = |s: Report| {
-        (g.hits.iter())
-            .filter(|r| r.process.as_ref().is_some_and(|p| p.report == s))
-            .count()
-    };
-    let (kept, gone) = (count(Report::Kept), count(Report::Gone));
-    let (skipped, refused) = (count(Report::Skipped), count(Report::Refused));
-    let all = [
-        (
-            kept,
-            text!(l =>
-            format!("Apport raporu duruyor: {kept} çökme."),
-            format!("Apport still has the report of {kept} of the crashes.")),
-        ),
-        (
-            gone,
-            text!(l =>
-            format!("Apport raporu yazılmış, ama artık yok: {gone} çökme."),
-            format!("Apport wrote a report of {gone} of the crashes, but it is gone.")),
-        ),
-        (
-            skipped,
-            text!(l =>
-            format!("Apport rapor tutmadı, çünkü aynı programın önceki raporu duruyordu: {skipped} çökme."),
-            format!("Apport kept no report of {skipped} of the crashes, because an earlier one of the program was still there.")),
-        ),
-        (
-            refused,
-            text!(l =>
-            format!("Apport rapor tutmadı, çünkü program bir paketten gelmiyor ya da listeyle dışlanmış: {refused} çökme."),
-            format!("Apport kept no report of {refused} of the crashes, because the program belongs to no package or is excluded by a list.")),
-        ),
-    ];
-    all.into_iter()
-        .filter(|(n, _)| *n > 0)
-        .map(|(_, t)| t)
-        .collect()
-}
-
-fn crash(g: &Group) -> Explained {
-    let name = &g.subject;
-    Explained {
-        open: reports(g),
-        causes: vec![text!(
-            "Programın kendi hatası, uyumsuz eklentisi ya da kitaplığı",
-            "A bug of the program, or an add-on or library that does not fit"
-        )],
-        remedies: vec![
-            text!(
-                "Programı güncelleyin; eklentileri kapatıp deneyin.",
-                "Update the program; try without its add-ons."
-            ),
-            text!(
-                "Değişik programlar rastgele çöküyorsa bellek testi yapın.",
-                "If various programs crash at random, run a memory test."
-            ),
-        ],
-        ..base(
-            1,
-            text!(l => format!("Program çöktü: {name}"), format!("Program crashed: {name}")),
-            text!(
-                "Program beklenmedik biçimde sonlandı.",
-                "The program ended unexpectedly."
-            ),
-        )
-    }
-}
-
 fn notice(area: Area, name: &str) -> Explained {
     let problem = if name.is_empty() {
         text!("Çekirdeğin diğer uyarıları", "Other warnings of the kernel")
@@ -730,10 +705,10 @@ fn notice(area: Area, name: &str) -> Explained {
     };
     Explained {
         minor: true,
-        remedies: vec![text!(
+        remedies: vec![Remedy::free(text!(
             "Bu aygıtta gerçekten bir sorun yaşıyorsanız ham kayıtlara bakın; yoksa bir şey yapmanız gerekmez.",
             "Look at the raw records if you do have trouble with this device; otherwise nothing needs doing."
-        )],
+        ))],
         places: if area == Area::Usb {
             vec![Place::Usb]
         } else {
@@ -789,15 +764,15 @@ fn program(g: &Group) -> Explained {
                 ),
             );
         }
-        e.remedies = vec![text!(
+        e.remedies = vec![Remedy::free(text!(
             "Saat doğruysa önemsizdir. Denetlemek için: timedatectl",
             "Harmless while the clock is right. To check: timedatectl"
-        )];
+        ))];
     } else {
-        e.remedies = vec![text!(
+        e.remedies = vec![Remedy::free(text!(
             "Program düzgün çalışıyorsa bir şey yapmanız gerekmez.",
             "Nothing needs doing while the program works as it should."
-        )];
+        ))];
     }
     e
 }

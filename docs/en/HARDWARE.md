@@ -12,7 +12,9 @@ Three levels of evidence are kept apart:
 
 Test machine: AMD desktop processor, separate and built-in AMD graphics, two
 NVMe disks, Wi-Fi, USB devices. It has no battery, SATA disk, spinning disk,
-NVIDIA or Intel card.
+NVIDIA or Intel card. It ran Ubuntu 26.04 and, for 0.9.0-beta.1, also Kali Linux
+(XFCE on X11, kernel 7.2.15): graphics card, NVMe disks, PCI and USB devices and
+temperatures agreed with what the kernel reports.
 
 ## Graphics cards
 
@@ -78,6 +80,13 @@ writes it that way.
 | Intel (`i915`, `xe`): hang, reset, failed reset | Imitated; on a real card **not verified** |
 | NVIDIA, proprietary driver: Xid messages, card lost | Imitated; on a real card **not verified** |
 | NVIDIA, `nouveau`: hang, stopped program | Imitated; on a real card **not verified** |
+| USB keyboard that describes itself wrongly (HID) | Real, one keyboard; other devices imitated |
+| USB device that does not answer during setup | Real, one device; other devices imitated |
+| NVMe disk that describes itself incompletely | Real, two disks; other makers imitated |
+| Several cards: which gives the picture, which has the error | Real (AMD + AMD); Intel + NVIDIA imitated |
+| Crash of the desktop that ends the session | Real with GNOME on Wayland; KDE, sway and Xorg imitated |
+| Crash of the desktop while the session goes on | Imitated (KDE, Xfce, Cinnamon, Hyprland, Xwayland) |
+| Programs that stop themselves (`int3`, invalid instruction) | Real with Chrome; Electron imitated |
 | Crashed programs from Apport | Real (Ubuntu 26.04) |
 | Crashed programs from `systemd-coredump` | Imitated; on a real system **not verified** |
 

@@ -92,10 +92,11 @@ fn fault(class: Class, subject: &str, hits: &[&Fault], all: &Faults) -> Finding 
     let newest: Vec<&&Fault> = hits.iter().rev().take(3).collect();
     for f in &newest {
         let (pattern, ended) = (texts::pattern(f.pattern), texts::ended(f));
-        let (when, times, records) = (clock(f.first), texts::counted(&[*f]), f.records);
+        let (when, times) = (clock(f.first), texts::counted(&[*f]));
+        let records = texts::number(f.records, "kayıt", "record");
         evidence.push(text!(l =>
-            format!("{when} · {} · {}, {records} kayıt · {}", pattern.get(l), times.get(l), ended.get(l)),
-            format!("{when} · {} · {}, {records} records · {}", pattern.get(l), times.get(l), ended.get(l))));
+            format!("{when} · {} · {}, {} · {}", pattern.get(l), times.get(l), records.get(l), ended.get(l)),
+            format!("{when} · {} · {}, {} · {}", pattern.get(l), times.get(l), records.get(l), ended.get(l))));
         evidence.extend(texts::resets(&[**f]));
     }
     if let Some(h) = newest.first().and_then(|f| f.hardware.as_ref()) {
@@ -155,7 +156,7 @@ fn fault(class: Class, subject: &str, hits: &[&Fault], all: &Faults) -> Finding 
         evidence,
         impact: about.meaning,
         open,
-        remedies: about.remedies,
+        remedies: crate::remedy::texts(&about.remedies),
     }
 }
 
@@ -350,6 +351,6 @@ fn unclean(ends: &[&Fault], all: &Faults) -> Finding {
             "Elektrik kesintisi, güç tuşu, donma ve ani çökme günlükte aynı görünür. Bitişten önceki olaylar neden olduğunu kanıtlamaz.",
             "A power cut, the power button, a freeze and a sudden crash look the same in the journal. Events before the end do not prove that they caused it."
         )],
-        remedies: about.remedies,
+        remedies: crate::remedy::texts(&about.remedies),
     }
 }

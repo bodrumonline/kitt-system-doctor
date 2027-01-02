@@ -40,16 +40,16 @@ fn the_same_number_of_another_maker_is_another_device() {
         class: 0,
     };
     let ids = [id(0x1002, 0x13c0), id(0x1b21, 0x2421), id(0x1002, 0x0001)];
-    let names = names_in(DB, &ids);
+    let keys: Vec<_> = ids.iter().map(|i| (i.vendor, i.device)).collect();
+    let names = called(&ids, &names::in_ids(DB, &keys));
     assert_eq!(names[&ids[0]], "AMD/ATI Granite Ridge [Radeon Graphics]");
     assert_eq!(names[&ids[1]], "ASMedia ASM4242 PCIe Switch Upstream Port");
     assert_eq!(names.get(&ids[2]), None);
 }
 
 #[test]
-fn a_short_first_word_is_not_the_whole_maker() {
-    assert_eq!(short("Red Hat, Inc."), "Red Hat");
-    assert_eq!(short("ASMedia Technology Inc."), "ASMedia");
-    assert_eq!(short("NVIDIA Corporation"), "NVIDIA");
-    assert_eq!(short("Advanced Micro Devices, Inc. [AMD/ATI]"), "AMD/ATI");
+fn a_counter_the_kernel_does_not_keep_is_not_zero() {
+    assert_eq!(counted("Undefined 0\nTOTAL_ERR_NONFATAL 3\n"), Some(3));
+    assert_eq!(counted(""), None);
+    assert_eq!(errors("../../../etc"), None);
 }

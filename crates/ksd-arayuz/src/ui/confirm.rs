@@ -652,7 +652,7 @@ fn unit_outlook(r: &Request, d: &Detail, active: &[String]) -> Outlook {
             if let Some(m) = memory_high {
                 out.push(effect(1, format!("{} {}. {}", t("Bellek sınırı", "Memory limit"), format_bytes(m), t("Sınıra gelince kapatılmaz; yavaşlatılır ve verisi takasa taşınabilir.", "At the limit it is not ended but slowed down, and its data may move to swap."))));
             }
-            out.push(effect(0, t("Bilgisayar yeniden başlayınca sınır kalkar.", "The limit is gone after the next restart of the machine.")));
+            out.push(effect(0, t("Bilgisayar yeniden başlayınca sınır kalkar.", "The limit is gone after the next restart of the computer.")));
         }
         Action::Unlimit => out.push(effect(0, t("İşlemci ve bellek sınırı bu açılış boyunca kalkar; hizmetin kendi dosyasındaki sınır da bu süre için geçersiz olur.", "The processor and memory limits are lifted until the next boot, including those from the unit's own file."))),
     }

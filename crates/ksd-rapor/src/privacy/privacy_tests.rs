@@ -307,3 +307,54 @@ fn strange_text_does_no_harm() {
     let long = "x".repeat(200_000);
     assert_eq!(anon(&long).len(), long.len());
 }
+
+/// Every place in which words of programs and devices reach an error.
+#[test]
+fn what_crashes_and_devices_say_is_cleaned_everywhere() {
+    use crate::build::{Choice, build};
+    use crate::doc::Kind;
+    use crate::write::{Format, write};
+    use ksd_teshis::incidents::State;
+    use ksd_teshis::remedy::Remedy;
+    use ksd_teshis::text::{Lang, Text};
+
+    let secret = |n: usize| {
+        let t = format!("field {n}: /home/me/notes of alice on atlas-box, password=hunter2");
+        Text {
+            tr: t.clone(),
+            en: t,
+        }
+    };
+    let mut raw = crate::fixture::raw();
+    let mut i = crate::fixture::incident("Crashed", "viewer", State::Past, 1e9);
+    i.subject = "viewer of alice".into();
+    i.sign = "assertion|/home/me/notes|alice".into();
+    i.proven = vec![secret(1)];
+    i.likely = vec![secret(2)];
+    i.causes = vec![secret(3)];
+    i.open = vec![secret(4)];
+    i.harm = vec![secret(5)];
+    i.gravity = vec![secret(6)];
+    i.cards = vec![secret(7)];
+    i.chain = vec![secret(8)];
+    i.remedies = vec![Remedy::undoable(secret(9), secret(10), secret(11))];
+    raw.incidents = vec![i];
+    for lang in [Lang::Tr, Lang::En] {
+        let choice = Choice {
+            kind: Kind::Full,
+            areas: vec![],
+            lang,
+            anonymous: true,
+        };
+        let doc = build(&raw, &choice);
+        for f in [Format::Markdown, Format::Text, Format::Json] {
+            let text = String::from_utf8(write(&doc, f)).unwrap();
+            for n in 1..=11 {
+                assert!(text.contains(&format!("field {n}")), "{f:?} {n}");
+            }
+            for private in ["/home/me", "alice", "atlas-box", "hunter2"] {
+                assert!(!text.contains(private), "{f:?}: {private}");
+            }
+        }
+    }
+}

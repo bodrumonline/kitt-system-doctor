@@ -3,9 +3,12 @@
 
 use ksd_olcum::crashes::Gap;
 use ksd_olcum::faults::gpu::{self, Means, Resets};
-use ksd_olcum::faults::{Boot, Certainty, Class, Fault, Hardware, Level, Match, Outcome, Pattern};
+use ksd_olcum::faults::{
+    Boot, Bus, Certainty, Class, Fault, Hardware, Harm, Level, Match, Outcome, Pattern,
+};
 use ksd_olcum::schedule::local_time;
 
+use crate::remedy::{self, Remedy, bios, memory_test, overclock, update};
 use crate::text::{Lang, Text, text};
 
 pub struct About {
@@ -13,28 +16,8 @@ pub struct About {
     pub meaning: Text,
     /// What can cause it; none of them is proven by the record.
     pub causes: Vec<Text>,
-    pub remedies: Vec<Text>,
-}
-
-fn update() -> Text {
-    text!(
-        "Çekirdek, sürücü ve firmware güncellemelerini yükleyin.",
-        "Install updates of the kernel, driver and firmware."
-    )
-}
-
-fn bios() -> Text {
-    text!(
-        "Anakart üreticisinin sayfasında daha yeni bir BIOS olup olmadığına bakın.",
-        "See whether the maker of the mainboard offers a newer BIOS."
-    )
-}
-
-fn overclock() -> Text {
-    text!(
-        "Hız aşırtma ve bellek profili (EXPO/XMP) açıksa kapatıp gözleyin.",
-        "Turn off overclocking and memory profiles (EXPO/XMP) and watch."
-    )
+    /// The safest first.
+    pub remedies: Vec<Remedy>,
 }
 
 fn driver() -> Text {
@@ -68,10 +51,10 @@ fn about_gpu(title: Text, meaning: Text) -> About {
             hardware(),
         ],
         remedies: vec![
-            text!(
+            Remedy::free(text!(
                 "Aynı programla yineleniyor mu, bakın.",
                 "See whether it repeats with the same program."
-            ),
+            )),
             update(),
         ],
     }
@@ -95,15 +78,23 @@ fn about_pcie(title: Text, meaning: Text) -> About {
         ],
         remedies: vec![
             bios(),
-            text!(
+            remedy::swap(text!(
                 "Aygıta bağlı bir şey varsa çıkarıp gözleyin.",
                 "If something is connected to the device, unplug it and watch."
-            ),
+            )),
         ],
     }
 }
 
 pub fn about(class: Class) -> About {
+    let about = words(class);
+    About {
+        remedies: remedy::ordered(about.remedies),
+        ..about
+    }
+}
+
+fn words(class: Class) -> About {
     match class {
         Class::Panic => About {
             title: text!(
@@ -119,7 +110,7 @@ pub fn about(class: Class) -> About {
                 text!("Bellek hatası", "A memory error"),
                 hardware(),
             ],
-            remedies: vec![update(), text!("Bellek testi yapın.", "Run a memory test.")],
+            remedies: vec![update(), memory_test()],
         },
         Class::Oops => About {
             title: text!("Çekirdekte iç hata", "Internal error of the kernel"),
@@ -129,7 +120,10 @@ pub fn about(class: Class) -> About {
             ),
             causes: vec![driver(), text!("Bellek hatası", "A memory error")],
             remedies: vec![
-                text!("Bilgisayarı yeniden başlatın.", "Restart the computer."),
+                Remedy::free(text!(
+                    "Bilgisayarı yeniden başlatın.",
+                    "Restart the computer."
+                )),
                 update(),
             ],
         },
@@ -146,10 +140,10 @@ pub fn about(class: Class) -> About {
                 "Elektrik kesintisi, güç tuşu, donma ya da ani çökme; günlükte hepsi aynı görünür",
                 "A power cut, the power button, a freeze or a sudden crash; all look the same in the log"
             )],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "O anda ne yaptığınızı ve ekranda ne olduğunu not edin; tekrarında karşılaştırın.",
                 "Note what you were doing and what the screen showed, and compare if it happens again."
-            )],
+            ))],
         },
         Class::Lockup => About {
             title: text!(
@@ -169,10 +163,10 @@ pub fn about(class: Class) -> About {
                 text!("Bellek darlığı", "Shortage of memory"),
             ],
             remedies: vec![
-                text!(
+                Remedy::free(text!(
                     "Aynı andaki disk ve PCIe olaylarına bakın.",
                     "Look for disk and PCIe events at the same time."
-                ),
+                )),
                 update(),
             ],
         },
@@ -192,10 +186,7 @@ pub fn about(class: Class) -> About {
                 ),
                 hardware(),
             ],
-            remedies: vec![
-                overclock(),
-                text!("Bellek testi yapın.", "Run a memory test."),
-            ],
+            remedies: vec![overclock(), memory_test()],
         },
         Class::MemoryError => About {
             title: text!("Bellek hatası bildirimi", "Memory error reported"),
@@ -210,10 +201,7 @@ pub fn about(class: Class) -> About {
                 ),
                 text!("Bellek hızı ve gerilimi", "Speed and voltage of the memory"),
             ],
-            remedies: vec![
-                text!("Bellek testi yapın.", "Run a memory test."),
-                overclock(),
-            ],
+            remedies: vec![memory_test(), overclock()],
         },
         Class::PcieResume => About {
             title: text!(
@@ -277,10 +265,10 @@ pub fn about(class: Class) -> About {
                 power(),
             ],
             remedies: vec![
-                text!(
+                Remedy::free(text!(
                     "Aynı andaki PCIe olaylarına bakın.",
                     "Look for PCIe events at the same time."
-                ),
+                )),
                 update(),
                 bios(),
             ],
@@ -350,10 +338,10 @@ pub fn about(class: Class) -> About {
                 text!("Kablo, çevirici ya da ekran", "Cable, adapter or screen"),
                 driver(),
             ],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "Görüntüde sorun yoksa bir şey yapmanız gerekmez; varsa başka kablo ve çıkış deneyin.",
                 "Nothing needs doing while the picture is fine; otherwise try another cable and port."
-            )],
+            ))],
         },
         Class::Usb4 => about_pcie(
             text!(
@@ -376,12 +364,75 @@ pub fn about(class: Class) -> About {
                 text!("Disk firmware'i", "Firmware of the disk"),
                 hardware(),
             ],
-            remedies: vec![
-                text!("Önce yedek alın.", "Back up first."),
+            remedies: vec![remedy::backup(), remedy::smart()],
+        },
+        Class::NvmeIdentity => About {
+            title: text!(
+                "NVMe diski kendini eksik tanıttı",
+                "An NVMe disk describes itself incompletely"
+            ),
+            meaning: text!(
+                "Disk, kimlik bilgilerinden birini boş ya da standarda uymayan biçimde verdi. Çekirdek bunun yerine başka bir bilgi kullanır.",
+                "The disk left one of its identity fields empty or filled it in a way the standard does not allow. The kernel uses another one instead."
+            ),
+            causes: vec![text!("Disk firmware'i", "Firmware of the disk")],
+            remedies: vec![remedy::smart()],
+        },
+        Class::UsbSetup => About {
+            title: text!(
+                "USB aygıtıyla iletişim kurulamadı",
+                "No communication with a USB device"
+            ),
+            meaning: text!(
+                "Bir aygıt takıldı, ama bilgisayarın ilk sorularına düzgün yanıt vermedi.",
+                "A device was plugged in but did not answer the computer's first questions properly."
+            ),
+            causes: vec![
                 text!(
-                    "Disk sayfasında SMART değerlerine bakın.",
-                    "Look at the SMART values on the disk's page."
+                    "Kablo, çoklayıcı ya da yetersiz güç",
+                    "Cable, hub or too little power"
                 ),
+                text!(
+                    "Aygıtın kendisi ya da yuva",
+                    "The device itself or the socket"
+                ),
+            ],
+            remedies: vec![
+                remedy::swap(text!(
+                    "Aygıtı başka kabloyla ve doğrudan bilgisayara takarak deneyin.",
+                    "Try another cable and a socket directly on the computer."
+                )),
+                remedy::swap(text!(
+                    "Aynı yuvada başka bir aygıt deneyin.",
+                    "Try another device at the same socket."
+                )),
+            ],
+        },
+        Class::Hid => About {
+            title: text!(
+                "Giriş aygıtı işlevlerini hatalı tanıttı (HID)",
+                "An input device describes its functions wrongly (HID)"
+            ),
+            meaning: text!(
+                "Klavye, fare ya da benzeri bir aygıt, hangi tuş ve işlevleri olduğunu anlatan tanımı hatalı gönderdi. Çekirdek o bölümü kullanmayabilir.",
+                "A keyboard, mouse or similar device sent a faulty description of its keys and functions. The kernel may leave that part unused."
+            ),
+            causes: vec![
+                text!("Aygıtın kendi yazılımı", "The software inside the device"),
+                text!(
+                    "Kablo ya da çoklayıcıdaki aktarım hatası",
+                    "A transfer error of the cable or hub"
+                ),
+            ],
+            remedies: vec![
+                Remedy::free(text!(
+                    "Aygıtın bütün tuşlarını deneyin; hepsi çalışıyorsa bir şey yapmanız gerekmez.",
+                    "Try every key of the device; if all work, nothing needs doing."
+                )),
+                remedy::swap(text!(
+                    "Çalışmayan tuş varsa aygıtı doğrudan bilgisayardaki başka bir yuvaya takıp deneyin.",
+                    "If a key does not work, try the device at another socket directly on the computer."
+                )),
             ],
         },
         Class::RuntimePm => About {
@@ -421,10 +472,10 @@ pub fn about(class: Class) -> About {
                 text!("Yavaş yanıt veren aygıt", "A device that answers slowly"),
                 driver(),
             ],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "Aynı andaki PCIe ve ekran kartı olaylarına bakın.",
                 "Look for PCIe and graphics events at the same time."
-            )],
+            ))],
         },
         Class::Journal => About {
             title: text!(
@@ -439,10 +490,10 @@ pub fn about(class: Class) -> About {
                 "Kapanışın sonunda kesilen güç",
                 "Power that went away at the end of the shutdown"
             )],
-            remedies: vec![text!(
+            remedies: vec![Remedy::free(text!(
                 "Bir kez olduysa bir şey yapmanız gerekmez.",
                 "Nothing needs doing if it happened once."
-            )],
+            ))],
         },
     }
 }
@@ -475,7 +526,7 @@ pub fn counted(all: &[&Fault]) -> Text {
     let timeouts: usize = gpu().map(|g| g.timeouts).sum();
     if events == 0 {
         let n: usize = all.iter().map(|f| f.times).sum();
-        return text!(l => format!("{n} kez"), format!("{n} {}", plural(n, "time")));
+        return number(n, "kez", "time");
     }
     if timeouts == 0 {
         return text!(l => format!("{events} olay"), format!("{events} {}", plural(events, "event")));
@@ -489,6 +540,11 @@ pub fn counted(all: &[&Fault]) -> Text {
 pub fn events(all: &[&Fault]) -> usize {
     let gpu = all.iter().filter_map(|f| f.gpu.as_ref());
     gpu.map(|g| g.events).sum()
+}
+
+/// A number with its word; English needs another form for more than one.
+pub fn number(n: usize, tr: &str, en: &str) -> Text {
+    text!(l => format!("{n} {tr}"), format!("{n} {}", plural(n, en)))
 }
 
 fn plural(n: usize, word: &str) -> String {
@@ -537,6 +593,12 @@ pub fn last_ended(all: &[&Fault]) -> Option<Text> {
         return Some(how);
     }
     Some(text!(l => format!("Son olay: {}", how.get(l)), format!("The last event: {}", how.get(l))))
+}
+
+/// Whether the log tells of an attempt to recover the device. Only then may a
+/// heading speak of one.
+pub fn recovering(f: &Fault) -> bool {
+    hung(f) || matches!(f.outcome, Outcome::Recovered | Outcome::Failed)
 }
 
 /// How it ended, and by what means where the log tells.
@@ -656,6 +718,10 @@ pub fn outcome(v: Outcome) -> Text {
         ),
         Outcome::Recovered => text!("Kurtarıldı", "Recovered"),
         Outcome::Failed => text!("Kurtarma başarısız", "Recovery failed"),
+        Outcome::Undone => text!(
+            "Sürücünün ya da çekirdeğin bir adımı başarısız oldu",
+            "A step of the driver or the kernel failed"
+        ),
     }
 }
 
@@ -693,18 +759,109 @@ pub fn matched(v: Match) -> Text {
     }
 }
 
-/// "AMD/ATI Granite Ridge · 0000:73:00.0 · 1002:13c0 (…)"
+/// "NAME · 0000:a3:00.0 · 1234:abcd · … (…)"
 pub fn device(h: &Hardware) -> Text {
     let how = matched(h.matched);
-    let id = (h.id).map_or(String::new(), |i| {
-        format!(" · {:04x}:{:04x}", i.vendor, i.device)
-    });
-    let name = match h.name.as_str() {
-        "" => String::new(),
-        n => format!("{n} · "),
+    let id = h.id.map(|i| format!("{:04x}:{:04x}", i.vendor, i.device));
+    let all = |l: Lang| {
+        let address = match (h.bus, h.address.as_str()) {
+            (_, "") => String::new(),
+            (Bus::Usb, port) if l == Lang::Tr => format!("USB yuvası {port}"),
+            (Bus::Usb, port) => format!("USB port {port}"),
+            (_, bdf) => bdf.to_string(),
+        };
+        let board = h.board.map(|(v, d)| match l {
+            Lang::Tr => format!("kart {v:04x}:{d:04x}"),
+            Lang::En => format!("board {v:04x}:{d:04x}"),
+        });
+        let known = [
+            h.name.clone(),
+            address,
+            id.clone().unwrap_or_default(),
+            board.unwrap_or_default(),
+        ];
+        let known: Vec<String> = known.into_iter().filter(|s| !s.is_empty()).collect();
+        format!("{} ({})", known.join(" · "), how.get(l))
     };
-    let bdf = &h.bdf;
-    text!(l => format!("{name}{bdf}{id} ({})", how.get(l)), format!("{name}{bdf}{id} ({})", how.get(l)))
+    text!(l => all(l), all(l))
+}
+
+/// What was looked at to tell a harmless warning from a fault, and what came
+/// out. Never more than the records of those starts show.
+pub fn harm(all: &[&Fault]) -> Vec<Text> {
+    let weighed: Vec<Harm> = all.iter().filter_map(|f| f.harm).collect();
+    if weighed.is_empty() {
+        return vec![];
+    }
+    let every = |ok: fn(&Harm) -> bool| weighed.iter().all(ok);
+    let mut out = vec![if harmless(all) {
+        text!(
+            "Zararsız: bakılan ölçütlerin hiçbiri bir etki göstermiyor.",
+            "Harmless: none of the signs that were looked at shows an effect."
+        )
+    } else {
+        text!(
+            "Zararsız olduğu söylenemez: ölçütlerin en az biri karşılanmıyor ya da bilinmiyor.",
+            "Cannot be called harmless: at least one of the signs is not met or not known."
+        )
+    }];
+    out.push(if every(|h| h.worked) {
+        text!(
+            "Aygıt aynı açılışta kuruldu; bunu kendi kaydı gösteriyor.",
+            "The device was set up in the same start; its own record shows it."
+        )
+    } else {
+        text!(
+            "Aygıtın aynı açılışta çalışmaya başladığını gösteren kayıt yok ya da her seferinde yok.",
+            "No record shows that the device took up its work in the same start, or not every time."
+        )
+    });
+    if weighed.iter().any(|h| h.partly) {
+        out.push(text!(
+            "Aygıtın bir bölümü sürücüsüz kaldı; ek tuş ya da işlevleri çalışmıyor olabilir.",
+            "One part of the device was left without a driver; extra keys or functions may not work."
+        ));
+    }
+    if !all.iter().all(|f| f.class == Class::UsbSetup) {
+        out.push(if every(|h| h.at_setup) {
+            text!(
+                "Yalnızca aygıt kurulurken yazıldı.",
+                "It was written only while the device was being set up."
+            )
+        } else {
+            text!(
+                "Aygıt kurulduktan sonra da yazıldı.",
+                "It was written after the device had been set up as well."
+            )
+        });
+    }
+    out.push(if weighed.iter().any(|h| h.trouble) {
+        text!(
+            "Hemen ardından aynı aygıtta başka bir hata kaydı var; neden olduğu kanıtlanmadı.",
+            "Another error of the same device was recorded right after it; that it was the cause is not proven."
+        )
+    } else {
+        text!(
+            "Ardından aynı aygıtta sıfırlama, zaman aşımı ya da kopma kaydı yok.",
+            "No reset, timeout or loss of the same device was recorded after it."
+        )
+    });
+    match weighed.iter().filter_map(|h| h.counter).max() {
+        Some(0) => out.push(text!(
+            "Çekirdeğin bu aygıt için tuttuğu PCIe hata sayacı bu açılışta sıfır.",
+            "The kernel's counter of PCIe errors of this device is zero in this start."
+        )),
+        Some(n) => out.push(text!(l =>
+            format!("Çekirdek bu açılışta aygıtın bağlantısında düzeltilemeyen {n} PCIe hatası saydı."),
+            format!("The kernel counted {n} uncorrected PCIe errors on the link of the device in this start."))),
+        None => {}
+    }
+    out
+}
+
+/// Every one of them was weighed and nothing speaks against any.
+pub fn harmless(all: &[&Fault]) -> bool {
+    !all.is_empty() && all.iter().all(|f| f.harm.is_some_and(|h| h.none()))
 }
 
 /// One line for a list: what, where and how it went on.

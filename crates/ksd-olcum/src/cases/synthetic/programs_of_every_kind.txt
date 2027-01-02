@@ -1,0 +1,30 @@
+#: source messages of the kernel, glibc, Rust, C++ and Qt; order invented
+#: real-hardware no
+#: finds warning 2 code :: Program stopped itself
+#: finds warning 2 demo :: Program crashed
+#: finds warning 1 demo :: Program crashed
+#: finds warning 1 other :: Program crashed
+#: finds warning 1 tool :: Program crashed
+#: finds warning 1 server :: Program crashed
+#: proven code :: code, offset 201234
+#: proven demo :: size > 0
+#: proven other :: index out of bounds
+#: proven tool :: std::out_of_range
+#: not code :: segmentation
+# A program on Electron stops itself twice at one place. The same check of `demo`
+# fails in two builds, on another line; a second check is another matter.
+one 5 1000.0 kernel: Linux version 7
+one 6 2000.0 kernel: traps: code[41001] trap int3 ip:560000001234 sp:7ffd00001000 error:0 in code[201234,560000000000+400000]
+one 6 2500.0 kernel: traps: code[41002] trap int3 ip:570000001234 sp:7ffd00001000 error:0 in code[201234,570000000000+400000]
+one 6 3000.0 demo{pid=41003 uid=1000}: demo: ../src/list.c:88: list_take: Assertion `size > 0' failed.
+one 2 3000.1 demo{crash=SIGABRT pid=41003}: demo: SIGABRT
+one 6 4000.0 demo{pid=41004 uid=1000}: demo: ../src/list.c:93: list_take: Assertion `size > 0' failed.
+one 2 4000.1 demo{crash=SIGABRT pid=41004}: demo: SIGABRT
+one 6 5000.0 demo{pid=41005 uid=1000}: demo: ../src/menu.c:12: menu_open: Assertion `menu != NULL' failed.
+one 2 5000.1 demo{crash=SIGABRT pid=41005}: demo: SIGABRT
+one 6 6000.0 other{pid=41006 uid=1000}: thread 'main' panicked at src/main.rs:10:5:
+one 6 6000.0 other{pid=41006 uid=1000}: index out of bounds: the len is 3 but the index is 7
+one 2 6000.1 other{crash=SIGABRT pid=41006}: other: SIGABRT
+one 6 7000.0 tool{pid=41007 uid=1000}: terminate called after throwing an instance of 'std::out_of_range'
+one 2 7000.1 tool{crash=SIGABRT pid=41007}: tool: SIGABRT
+one 6 8000.0 kernel: traps: server[41008] general protection fault ip:560000005678 sp:7ffd00001000 error:0 in server[205678,560000000000+400000]

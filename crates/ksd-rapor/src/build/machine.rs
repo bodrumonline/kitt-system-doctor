@@ -282,7 +282,7 @@ impl Build<'_> {
                 columns: vec![
                     self.column("disk", "Disk", "Disk"),
                     self.column("state", "Durum", "State"),
-                    self.number("life_used_percent", "Harcanan ömür", "Life used"),
+                    self.number("life_used_percent", "Kullanılan ömür", "Life used"),
                     self.number(
                         "damaged",
                         "Veri hatası / bozuk sektör",

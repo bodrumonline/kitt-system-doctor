@@ -14,8 +14,8 @@ account, no telemetry. See the [release policy](docs/YAYIN-POLITIKASI.md).
 
 ![A backup fills the upload line: the start page names the service, its timer, the measured delay and the remedy](img/overview-en.png)
 
-> **Public beta, version 0.8.0-beta.2.** Developed and tested on one AMD
-> machine and in two virtual machines. Please read the
+> **Public beta, version 0.9.0-beta.1.** Developed and tested on one AMD
+> machine, with Ubuntu and Kali Linux, and in virtual machines. Please read the
 > [known limits](docs/en/LIMITATIONS.md).
 
 ## What it does
@@ -64,18 +64,18 @@ Turkish and English.
 
 ## Install on Debian, Ubuntu, Linux Mint, Pop!_OS
 
-Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb)
-and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256)
+Download [the package](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.9.0-beta.1/kitt-system-doctor_0.9.0-beta.1_amd64.deb)
+and [its SHA-256 sum](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.9.0-beta.1/kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256)
 into the same folder, then:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
+sha256sum -c kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.9.0-beta.1_amd64.deb
 ```
 
-Remove it with `sudo apt remove kitt-system-doctor`. It was installed and used
-on Ubuntu 26.04 and Kali 2026.4; which other systems should work, and what to do
-if something fails, is in [Install and remove](docs/en/INSTALL.md).
+Remove it with `sudo apt remove kitt-system-doctor`. It was installed, used
+and removed on Ubuntu 26.04 and Kali Linux; which other systems should work, and
+what to do if something fails, is in [Install and remove](docs/en/INSTALL.md).
 
 ## Pictures
 
@@ -139,7 +139,8 @@ nothing itself.
   above such values are an estimate or a minimum, and marked as such.
 - Developed and tested on one AMD machine. NVIDIA and Intel cards, laptop
   batteries and SATA disks were tested with imitated system files only or not at
-  all. The [hardware list](docs/en/HARDWARE.md) keeps this apart.
+  all. Crashes of KDE, Sway, Hyprland and X11 were tried with made-up records.
+  The [hardware list](docs/en/HARDWARE.md) keeps this apart.
 - What belongs to other users (disk and graphics use of their processes, their
   Cron jobs) cannot be read without administrator rights.
 - Containers in their own network namespace are not visible.

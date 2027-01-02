@@ -1,4 +1,5 @@
 use super::*;
+use ksd_olcum::crashes::{Process, Sign, sign};
 
 const NOW: f64 = 1_000_000.0;
 
@@ -573,4 +574,127 @@ fn the_field_case_is_shown_with_device_and_recovery() {
     assert_eq!((g.len(), g[0].times), (1, 5), "one chip at two addresses");
     let ends = of(Class::UncleanEnd);
     assert_eq!((ends.len(), ends[0].times), (1, 2));
+}
+
+fn crashed(ago: f64, program: &str, pid: u32, signal: &str, sign: Option<Sign>) -> Record {
+    Record {
+        at: NOW - ago,
+        boot: "b1".into(),
+        priority: 2,
+        program: program.into(),
+        note: Some(Note::Crashed(signal.into())),
+        process: Some(Process {
+            pid,
+            sign,
+            ..Process::default()
+        }),
+        text: format!("{program} (PID {pid}): {signal}"),
+        ..Record::default()
+    }
+}
+
+fn assertion(line: u32, expression: &str) -> Option<Sign> {
+    sign::said(&[&format!(
+        "demo:ERROR:../src/x.c:{line}:f: assertion failed: ({expression})"
+    )])
+}
+
+#[test]
+fn crashes_with_one_signature_are_one_incident_and_others_stay_apart() {
+    let all = of(vec![
+        crashed(90_000.0, "demo", 41001, "SIGABRT", assertion(365, "a == b")),
+        // A newer version has moved the line.
+        crashed(9000.0, "demo", 41002, "SIGABRT", assertion(371, "a == b")),
+        crashed(8000.0, "demo", 41003, "SIGABRT", assertion(365, "a > b")),
+        crashed(7000.0, "demo", 41004, "SIGABRT", None),
+        crashed(6000.0, "other", 41005, "SIGABRT", assertion(365, "a == b")),
+    ]);
+    assert_eq!(all.len(), 4);
+    let twice = all.iter().find(|i| i.times == 2).unwrap();
+    assert_eq!(twice.sign, "assertion|f|a == b");
+    assert!(twice.proven[0].en.contains("a == b (f, x.c:371)"));
+    let silent = all.iter().find(|i| i.sign.is_empty()).unwrap();
+    assert!(silent.proven.is_empty());
+    assert!(silent.open.iter().any(|o| o.en.contains("No record tells")));
+}
+
+#[test]
+fn a_program_that_stops_itself_did_not_touch_foreign_memory() {
+    let trap = |ago, pid: u32, what: &str, at: &str| {
+        kernel(
+            ago,
+            &format!(
+                "traps: chrome[{pid}] trap {what} ip:55556f073c2a sp:7fff error:0 in chrome[{at},555565ddf000+e7fa000]"
+            ),
+        )
+    };
+    let all = of(vec![
+        trap(9000.0, 41001, "int3", "c6cac2a"),
+        trap(5000.0, 41002, "int3", "c6cac2a"),
+        trap(1000.0, 41003, "invalid opcode", "5863793"),
+    ]);
+    assert_eq!(all.len(), 2);
+    let stopped = all.iter().find(|i| i.times == 2).unwrap();
+    assert_eq!(stopped.problem.en, "Program stopped itself: chrome");
+    for i in &all {
+        assert!(!i.meaning.tr.contains("segfault") && !i.meaning.en.contains("segfault"));
+    }
+    let fell = only(vec![kernel(
+        10.0,
+        "demo[41001]: segfault at 0 ip 0000000000401234 sp 00007ffd error 4 in demo[1234,400000+2000]",
+    )]);
+    assert!(fell.meaning.en.contains("segfault"));
+}
+
+#[test]
+fn a_harmless_line_of_every_start_is_one_note_that_says_nothing_needs_doing() {
+    let mut text = String::new();
+    for (boot, at) in [("b1", 0.0), ("b2", 10_000.0), ("b3", 20_000.0)] {
+        text += &format!("{boot} 5 {at} kernel: Linux version 7\n");
+        for (up, p, m) in [
+            (1.0, 6, "nvme nvme0: pci function 0000:a1:00.0"),
+            (1.1, 4, "nvme nvme0: missing or invalid SUBNQN field."),
+            (1.2, 6, "nvme nvme0: 16/0/0 default/read/poll queues"),
+        ] {
+            text += &format!("{boot} {p} {} kernel: {m}\n", at + up);
+        }
+    }
+    let log = ksd_olcum::faults::from_case(&text);
+    let faults = ksd_olcum::faults::find_on(&log, &ksd_olcum::faults::Host::none());
+    let mut all = find(&log, &faults, &[], &Present::default(), 30_000.0);
+    all.retain(|i| i.area == Area::Disk);
+    assert_eq!(all.len(), 1);
+    let i = &all[0];
+    assert_eq!((i.weight, i.times, i.area), (0, 3, Area::Disk));
+    assert!(i.basis.en.contains("3 of the 3 starts"));
+    assert!(i.harm[0].en.starts_with("Harmless"));
+    assert_eq!(i.remedies, [crate::remedy::Remedy::nothing()]);
+    // What came three times is not called a single event; a lone one is.
+    let outcome = |i: &Incident, l, label| {
+        let parts = i.parts(l);
+        parts.into_iter().find(|(k, _)| *k == label).unwrap().1
+    };
+    let first: String = text.lines().take(4).map(|l| format!("{l}\n")).collect();
+    let log = ksd_olcum::faults::from_case(&first);
+    let faults = ksd_olcum::faults::find_on(&log, &ksd_olcum::faults::Host::none());
+    let lone = find(&log, &faults, &[], &Present::default(), 9_000.0);
+    let lone = lone.iter().find(|i| i.area == Area::Disk).unwrap();
+    for (l, label, single) in [
+        (Lang::Tr, "Sonuç", "Tekil olay"),
+        (Lang::En, "Outcome", "Single event"),
+    ] {
+        assert!(!outcome(i, l, label)[0].contains(single));
+        assert!(outcome(lone, l, label)[0].starts_with(single));
+    }
+    // Without a record that the disk was ready, nobody may call it harmless.
+    let silent: String = text
+        .lines()
+        .filter(|l| !l.contains("queues"))
+        .fold(String::new(), |a, l| a + l + "\n");
+    let log = ksd_olcum::faults::from_case(&silent);
+    let faults = ksd_olcum::faults::find_on(&log, &ksd_olcum::faults::Host::none());
+    let mut all = find(&log, &faults, &[], &Present::default(), 30_000.0);
+    all.retain(|i| i.area == Area::Disk);
+    assert!(all[0].harm[0].en.starts_with("Cannot be called harmless"));
+    assert!(!all[0].remedies.contains(&crate::remedy::Remedy::nothing()));
 }

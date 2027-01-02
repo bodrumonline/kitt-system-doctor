@@ -1,0 +1,12 @@
+#: source messages of the kernel and systemd; order invented
+#: real-hardware no
+#: finds warning 1 Hyprland :: Program crashed
+#: finds warning 1 demo-sync.service :: Service failed
+#: unknown Hyprland :: No record shows that the session ended
+#: not Hyprland :: demo-sync.service
+# The program that draws the screen crashes, but nothing tells that the session
+# ended. A service that failed 10 seconds later is near in time and nothing else.
+one 5 1000.0 kernel: Linux version 7
+one 6 3000.0 kernel: Hyprland[41001]: segfault at 10 ip 0000560000001234 sp 00007ffd00001000 error 4 in Hyprland[201234,560000000000+400000] likely on CPU 3 (core 3, socket 0)
+one 2 3000.1 Hyprland{crash=SIGSEGV pid=41001}: Hyprland: SIGSEGV
+one 4 3010.0 systemd{failed=exit-code uid=1000 unit=demo-sync.service}: demo-sync.service: Failed with result 'exit-code'.

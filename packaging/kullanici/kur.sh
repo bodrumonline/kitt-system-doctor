@@ -12,6 +12,12 @@ if [ "${1:-}" = kaldir ]; then
     rm -f "$entry" "$icon"
     exit
 fi
+# A personal entry hides the one from the package, so the menu would keep
+# opening this build after every package upgrade.
+if [ -e "${KSD_PAKET_KAYDI:-/usr/share/applications/kitt-system-doctor.desktop}" ]; then
+    echo "DURDU: paket kurulu; menü kaydını o sağlar. Kişisel kayıt onu gizler." >&2
+    exit 1
+fi
 [ -x "$ksd" ] || { echo "Önce derleyin: cargo build --release --locked" >&2; exit 1; }
 mkdir -p "${entry%/*}" "${icon%/*}"
 cp "$here/kitt-system-doctor.svg" "$icon"

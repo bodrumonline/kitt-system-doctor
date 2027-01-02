@@ -23,7 +23,7 @@ glibc sürümleri dağıtımların bilinen değerleridir; yayından önce her bi
 | Dağıtım | glibc | Paket | Durum |
 |---|---|---|---|
 | Ubuntu 26.04 | 2.43 | DEB | **Gerçek:** temiz bir sanal makinede `apt` ile kuruldu, GNOME menüsünden açıldı, 15 sayfası gezildi, kaldırıldı |
-| Kali 2026.4 (Debian testing tabanlı) | 2.43 | DEB | **Gerçek:** aynı sınama, XFCE ve X11 ile |
+| Kali 2026.4 (Debian testing tabanlı) | 2.43 | DEB | **Gerçek:** aynı sınama, XFCE ve X11 ile; 0.9.0-beta.1 ayrıca gerçek bir bilgisayarda, kalıcı USB bellekten (7.2.15 çekirdeği) kuruldu, güncellendi, kaldırıldı |
 | Ubuntu 24.04 | 2.39 | DEB | **Kısmen gerçek:** pencere ve komut satırı 24.04'ün kendi kitaplıklarıyla çalıştırıldı (çekirdek 26.04'ünki) |
 | Linux Mint 22, Pop!_OS 24.04 | 2.39 | DEB | 24.04 tabanı; masaüstleri (Cinnamon, COSMIC) **denenmedi** |
 | Ubuntu 22.04, Pop!_OS 22.04 | 2.35 | DEB | Simge denetimi geçti, **çalıştırılmadı** |
@@ -65,12 +65,12 @@ Kalan kısım bir "görev yöneticisi" olurdu, "neden yavaş" sorusunu yanıtlay
 ## İlk DEB paketi
 
 ```sh
-packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.8.0-beta.2_amd64.deb
-sudo apt install ./target/deb/kitt-system-doctor_0.8.0-beta.2_amd64.deb
+packaging/deb/build.sh            # çıktı: target/deb/kitt-system-doctor_0.9.0-beta.1_amd64.deb
+sudo apt install ./target/deb/kitt-system-doctor_0.9.0-beta.1_amd64.deb
 sudo apt remove kitt-system-doctor
 ```
 
-8,9 MB; kurulu 34 MB. Betik ağ kullanmaz. Paket imzasızdır.
+9,1 MB; kurulu 34 MB. Betik ağ kullanmaz. Paket imzasızdır.
 
 Betiğin kendi denetimleri (geçmezse paket çıkmaz):
 

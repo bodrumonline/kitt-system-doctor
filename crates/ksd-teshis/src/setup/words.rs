@@ -30,7 +30,7 @@ pub fn label(k: Key) -> Text {
             "RAM'in firmware'e göre azami hızı",
             "Highest speed of memory as the firmware has it"
         ),
-        Key::MemoryModules => text!("RAM modülleri", "Memory modules"),
+        Key::MemoryModules => text!("Bellek modülleri", "Memory modules"),
         Key::Driver => text!("Sürücü", "Driver"),
         Key::DriverOptions => text!("Sürücü seçenekleri", "Driver options"),
         Key::Vbios => Text::name("VBIOS"),

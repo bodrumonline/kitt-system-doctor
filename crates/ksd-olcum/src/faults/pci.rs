@@ -4,9 +4,15 @@
 use std::collections::HashMap;
 use std::fs;
 
-use super::line;
+use super::{line, names};
 
-const IDS: [&str; 2] = ["/usr/share/misc/pci.ids", "/usr/share/hwdata/pci.ids"];
+const LISTS: names::Lists = names::Lists {
+    ids: &["/usr/share/misc/pci.ids", "/usr/share/hwdata/pci.ids"],
+    hwdb: &[
+        "/usr/lib/udev/hwdb.d/20-pci-vendor-model.hwdb",
+        "/lib/udev/hwdb.d/20-pci-vendor-model.hwdb",
+    ],
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Id {
@@ -18,7 +24,7 @@ pub struct Id {
 
 pub type Inventory = HashMap<String, Id>;
 
-/// `pci 0000:03:00.0: [1002:73bf] type 00 class 0x030000 …`
+/// `pci 0000:a3:00.0: [1234:abcd] type 00 class 0x030000 …`
 pub fn from_log(m: &str) -> Option<(&str, Id)> {
     let rest = m.strip_prefix("pci ")?;
     let (bdf, rest) = rest.split_once(": [")?;
@@ -55,53 +61,48 @@ pub fn now() -> Inventory {
         .collect()
 }
 
-/// Names from the list every distribution ships; one pass for all.
+/// Names from the lists every distribution ships.
 pub fn names(ids: &[Id]) -> HashMap<Id, String> {
-    if ids.is_empty() {
-        return HashMap::new();
-    }
-    IDS.iter()
-        .find_map(|p| fs::read(p).ok())
-        .map(|db| names_in(&String::from_utf8_lossy(&db), ids))
-        .unwrap_or_default()
+    let keys: Vec<names::Key> = ids.iter().map(|i| (i.vendor, i.device)).collect();
+    called(ids, &names::find(&LISTS, &keys))
 }
 
-/// Vendors start at column 0, their devices are indented by one tab.
-fn names_in(db: &str, ids: &[Id]) -> HashMap<Id, String> {
-    let mut out = HashMap::new();
-    let mut vendor: Option<(u16, &str)> = None;
-    let entry = |l: &str| u16::from_str_radix(l.get(..4)?, 16).ok();
-    for l in db.lines() {
-        // Classes follow behind the devices.
-        if l.starts_with("C ") {
-            break;
-        }
-        if let Some(l) = l.strip_prefix('\t') {
-            let Some((v, maker)) = vendor.filter(|_| !l.starts_with('\t')) else {
-                continue;
-            };
-            let Some(d) = entry(l) else { continue };
-            for id in ids.iter().filter(|i| (i.vendor, i.device) == (v, d)) {
-                let name = l[4..].trim();
-                out.insert(*id, format!("{} {name}", short(maker)));
-            }
-        } else if let Some(v) = entry(l) {
-            vendor = (ids.iter().any(|i| i.vendor == v)).then(|| (v, l[4..].trim()));
-        }
-    }
-    out
+/// A maker alone is no name of a device.
+fn called(ids: &[Id], found: &HashMap<names::Key, names::Name>) -> HashMap<Id, String> {
+    let name = |i: &Id| {
+        let (maker, model) = found.get(&(i.vendor, i.device))?;
+        (!model.is_empty()).then(|| format!("{} {model}", names::short(maker)))
+    };
+    ids.iter().filter_map(|i| Some((*i, name(i)?))).collect()
 }
 
-/// `Advanced Micro Devices, Inc. [AMD/ATI]` is `AMD/ATI`, `Red Hat, Inc.` is
-/// not `Red`.
-fn short(maker: &str) -> &str {
-    match maker.rsplit_once('[').and_then(|(_, r)| r.split_once(']')) {
-        Some((name, _)) => name,
-        None => match maker.split([' ', ',']).next() {
-            Some(first) if first.len() > 3 => first,
-            _ => maker.split(',').next().unwrap_or(maker),
-        },
-    }
+/// Maker and number of the board a device sits on, as the kernel read them
+/// when it found the device.
+pub fn board(bdf: &str) -> Option<(u16, u16)> {
+    let hex = |f: &str| {
+        let s = fs::read_to_string(format!("/sys/bus/pci/devices/{bdf}/{f}")).ok()?;
+        u16::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok()
+    };
+    line::bdf(bdf)?;
+    let board = (hex("subsystem_vendor")?, hex("subsystem_device")?);
+    (board != (0, 0)).then_some(board)
+}
+
+/// Errors of the link since the start that were not corrected, as the kernel
+/// counted them. `None` where it counts none.
+pub fn errors(bdf: &str) -> Option<u64> {
+    line::bdf(bdf)?;
+    let total = |kind: &str| {
+        let f = format!("/sys/bus/pci/devices/{bdf}/aer_dev_{kind}");
+        counted(&fs::read_to_string(f).ok()?)
+    };
+    Some(total("nonfatal")? + total("fatal")?)
+}
+
+/// The last line, `TOTAL_ERR_FATAL 0`.
+fn counted(text: &str) -> Option<u64> {
+    let line = text.lines().find(|l| l.starts_with("TOTAL_ERR"))?;
+    line.split_whitespace().nth(1)?.parse().ok()
 }
 
 #[cfg(test)]

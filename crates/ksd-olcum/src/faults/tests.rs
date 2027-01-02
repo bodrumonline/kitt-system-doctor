@@ -28,7 +28,7 @@ fn the_switch_that_did_not_wake_is_a_failed_recovery() {
     assert_eq!(p.outcome, Outcome::Failed);
     assert_eq!((p.records, p.times), (7, 1));
     let h = p.hardware.as_ref().unwrap();
-    assert_eq!(h.bdf, "0000:0f:00.0");
+    assert_eq!(h.address, "0000:0f:00.0");
     assert_eq!(h.id.unwrap().device, 0x2421);
     assert_eq!(h.matched, Match::Exact);
 }
@@ -39,7 +39,7 @@ fn the_fences_belong_to_the_graphics_of_the_processor() {
     let g = one(&f, "one", Class::GpuFence);
     let h = g.hardware.as_ref().unwrap();
     assert_eq!(
-        (h.bdf.as_str(), h.id.unwrap().device),
+        (h.address.as_str(), h.id.unwrap().device),
         ("0000:73:00.0", 0x13c0)
     );
     assert_eq!(g.parts, ["comp_1.1.1", "sdma0", "comp_1.0.1"]);
@@ -47,7 +47,10 @@ fn the_fences_belong_to_the_graphics_of_the_processor() {
     assert_eq!(g.level, Level::Serious);
     // The card in the slot had no fault in this start.
     let card = |x: &&Fault| {
-        x.boot == "one" && x.hardware.as_ref().is_some_and(|h| h.bdf == "0000:03:00.0")
+        x.boot == "one"
+            && x.hardware
+                .as_ref()
+                .is_some_and(|h| h.address == "0000:03:00.0")
     };
     assert_eq!(f.all.iter().filter(card).count(), 0);
 }
@@ -59,7 +62,7 @@ fn an_address_means_what_it_meant_in_its_own_start() {
     let h = g.hardware.as_ref().unwrap();
     // In the first start this address was the USB4 controller.
     assert_eq!(
-        (h.bdf.as_str(), h.id.unwrap().device),
+        (h.address.as_str(), h.id.unwrap().device),
         ("0000:72:00.0", 0x13c0)
     );
     assert_eq!((g.level, g.pattern), (Level::Warning, Pattern::Repeated));
@@ -293,7 +296,7 @@ fn a_ring_that_was_reset_once_and_then_hung_again_did_not_recover() {
     let p = one(&f, "three", Class::PcieResume);
     let h = p.hardware.as_ref().unwrap();
     assert_eq!(
-        (h.bdf.as_str(), h.id.unwrap().device),
+        (h.address.as_str(), h.id.unwrap().device),
         ("0000:0e:00.0", 0x2421)
     );
     assert_eq!(p.outcome, Outcome::Failed);

@@ -1,0 +1,76 @@
+#: source the log of one computer, 2027
+#: real-hardware yes
+#: finds warning 1 0000:a3:00.0 :: Invalid memory access on the graphics card
+#: finds note 1 amdgpu :: Driver warnings
+#: counts 1 14 14 0000:a3:00.0
+#: counts 1 44 44 amdgpu
+# A program reads memory it has no right to through the copy engine of the card.
+# In five milliseconds the kernel writes the same page fault ten times and the
+# same state of the fault four times, each with its own details. Equal lines are
+# 0.26 to 1.25 ms apart: each tells of another page, and none is a copy. Counting
+# equal lines within a millisecond once made 4 records of these 14.
+#
+# Kept: the order, the distances to the microsecond and the words. Changed: the
+# address on the PCI bus, the program, its number, the addresses in memory and the
+# time of the day. Added: the start and the name of the card.
+one 5 1000.000000 kernel: Linux version 7.0.0-56-generic
+one 6 1000.006000 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1008.018000 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+one 3 30480.844084 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.844338 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.844452 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000000000 from client 0x1b (UTCL2)
+one 3 30480.844559 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 30480.844661 kernel: amdgpu 0000:a3:00.0:          Faulty UTCL2 client ID: SDMA0 (0xd)
+one 3 30480.844769 kernel: amdgpu 0000:a3:00.0:          MORE_FAULTS: 0x1
+one 3 30480.844879 kernel: amdgpu 0000:a3:00.0:          WALKER_ERROR: 0x0
+one 3 30480.845039 kernel: amdgpu 0000:a3:00.0:          PERMISSION_FAULTS: 0x3
+one 3 30480.845151 kernel: amdgpu 0000:a3:00.0:          MAPPING_ERROR: 0x0
+one 3 30480.845243 kernel: amdgpu 0000:a3:00.0:          RW: 0x0
+one 3 30480.845334 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.845421 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.845510 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000001000 from client 0x1b (UTCL2)
+one 3 30480.845600 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 30480.845692 kernel: amdgpu 0000:a3:00.0:          Faulty UTCL2 client ID: SDMA0 (0xd)
+one 3 30480.845776 kernel: amdgpu 0000:a3:00.0:          MORE_FAULTS: 0x1
+one 3 30480.845863 kernel: amdgpu 0000:a3:00.0:          WALKER_ERROR: 0x0
+one 3 30480.845952 kernel: amdgpu 0000:a3:00.0:          PERMISSION_FAULTS: 0x3
+one 3 30480.846035 kernel: amdgpu 0000:a3:00.0:          MAPPING_ERROR: 0x0
+one 3 30480.846123 kernel: amdgpu 0000:a3:00.0:          RW: 0x0
+one 3 30480.846212 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.846298 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.846383 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000002000 from client 0x1b (UTCL2)
+one 3 30480.846471 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 30480.846560 kernel: amdgpu 0000:a3:00.0:          Faulty UTCL2 client ID: SDMA0 (0xd)
+one 3 30480.846644 kernel: amdgpu 0000:a3:00.0:          MORE_FAULTS: 0x1
+one 3 30480.846730 kernel: amdgpu 0000:a3:00.0:          WALKER_ERROR: 0x0
+one 3 30480.846815 kernel: amdgpu 0000:a3:00.0:          PERMISSION_FAULTS: 0x3
+one 3 30480.846899 kernel: amdgpu 0000:a3:00.0:          MAPPING_ERROR: 0x0
+one 3 30480.846990 kernel: amdgpu 0000:a3:00.0:          RW: 0x0
+one 3 30480.847074 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.847159 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.847248 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000003000 from client 0x1b (UTCL2)
+one 3 30480.847336 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 30480.847425 kernel: amdgpu 0000:a3:00.0:          Faulty UTCL2 client ID: SDMA0 (0xd)
+one 3 30480.847509 kernel: amdgpu 0000:a3:00.0:          MORE_FAULTS: 0x1
+one 3 30480.847595 kernel: amdgpu 0000:a3:00.0:          WALKER_ERROR: 0x0
+one 3 30480.847677 kernel: amdgpu 0000:a3:00.0:          PERMISSION_FAULTS: 0x3
+one 3 30480.847764 kernel: amdgpu 0000:a3:00.0:          MAPPING_ERROR: 0x0
+one 3 30480.847850 kernel: amdgpu 0000:a3:00.0:          RW: 0x0
+one 3 30480.847933 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.848024 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.848108 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000004000 from client 0x1b (UTCL2)
+one 3 30480.848196 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.848283 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.848369 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000005000 from client 0x1b (UTCL2)
+one 3 30480.848453 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.848537 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.848623 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000006000 from client 0x1b (UTCL2)
+one 3 30480.848710 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.848798 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.848885 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000007000 from client 0x1b (UTCL2)
+one 3 30480.848976 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.849064 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.849150 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000011000 from client 0x1b (UTCL2)
+one 3 30480.849238 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 30480.849324 kernel: amdgpu 0000:a3:00.0:  Process demo pid 41739 thread demo pid 41739
+one 3 30480.849410 kernel: amdgpu 0000:a3:00.0:   in page starting at address 0x00007f0000008000 from client 0x1b (UTCL2)

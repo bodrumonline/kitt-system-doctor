@@ -417,7 +417,7 @@ fn the_chain_tells_every_step_and_what_ties_it() {
     let has = |want: &str| tr.iter().filter(|s| s.contains(want)).count();
     assert_eq!(has("Zaman aşımı"), 5);
     assert_eq!(has("motor reseti başarısız → tam reset başarılı"), 2);
-    assert_eq!(has("Olası: aynı süreç numarası"), 3);
+    assert_eq!(has("Muhtemel: aynı süreç numarası"), 3);
     assert_eq!(has("Doğrulanamadı: yalnızca zamanca yakın"), 3);
     assert_eq!(has("Kesinleşmiş: aynı süreç"), 0);
     assert_eq!(has("gnome-shell"), 0);
@@ -500,8 +500,9 @@ fn a_crash_tells_what_became_of_its_report() {
     set(Report::Skipped);
     let all = later(&log);
     let i = all.iter().find(|i| i.subject == "blender").unwrap();
-    assert_eq!((i.times, i.open.len()), (2, 2));
+    assert_eq!((i.times, i.open.len()), (2, 3));
     assert!(i.open[0].en.contains("an earlier one") && i.open[1].en.contains("no package"));
+    assert!(i.open[2].en.contains("No record tells where"));
 }
 
 #[test]

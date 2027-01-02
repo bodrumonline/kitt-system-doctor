@@ -172,3 +172,16 @@ fn the_journal_is_not_asked_for_private_parts_of_a_crash() {
     }
     assert!(!FIELDS.contains("COREDUMP_CMDLINE") && !FIELDS.contains("COREDUMP_ENVIRON"));
 }
+
+#[test]
+fn a_program_the_kernel_only_remarks_on_is_not_dropped() {
+    for m in [
+        "traps: chrome[41001] trap int3 ip:55556f073c2a sp:7fff39de00d0 error:0 in chrome[c6cac2a,555565ddf000+e7fa000]",
+        "traps: chrome[41001] trap invalid opcode ip:58a1abdd4793 sp:7ffdee7acfe0 error:0 in chrome[5863793,58a1a99a7000+e7fa000]",
+        "traps: demo[41001] general protection fault ip:7f0000001234 sp:7ffd0000 error:0",
+        "in chrome[c6cac2a,651f85746000+e7fa000]",
+    ] {
+        assert!(known(m), "{m}");
+    }
+    assert!(!known("perf: interrupt took too long"));
+}

@@ -443,7 +443,7 @@ fn meaning(near: &Latency, far: &Latency) -> Group {
         .row(
             t(
                 "Bilgisayar ile yönlendirici arası",
-                "This machine to router",
+                "This computer to router",
             ),
             ms(near.median_ms),
         )

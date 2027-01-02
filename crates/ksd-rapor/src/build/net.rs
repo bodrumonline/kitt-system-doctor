@@ -206,7 +206,7 @@ impl Build<'_> {
                 .into(),
             short: 15,
             columns: vec![
-                self.column("who", "Süreç veya hizmet", "Process or service"),
+                self.column("who", "Süreç ya da hizmet", "Process or service"),
                 self.number("received_bytes_per_second", "Alınan", "Received"),
                 self.number("sent_bytes_per_second", "Gönderilen", "Sent"),
                 self.column("note", "Not", "Note"),
@@ -267,7 +267,7 @@ impl Build<'_> {
             };
             facts.push(Fact {
                 key: format!("dns_{}", i + 1),
-                label: format!("{} {}", self.t("DNS sunucusu", "Name server"), i + 1),
+                label: format!("{} {}", self.t("Ad sunucusu", "Name server"), i + 1),
                 value,
             });
         }
@@ -329,7 +329,7 @@ impl Build<'_> {
                 self.number("received_bytes_per_second", "Alınan", "Received"),
                 self.number("sent_bytes_per_second", "Gönderilen", "Sent"),
                 self.number("round_trip_ms", "Gidiş-dönüş", "Round trip"),
-                self.number("resent_bytes_per_second", "Yinelenen", "Sent again"),
+                self.number("resent_bytes_per_second", "Yeniden gönderilen", "Sent again"),
             ],
             rows,
         })

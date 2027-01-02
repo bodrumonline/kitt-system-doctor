@@ -71,7 +71,7 @@ fn slow_receiver(e: &Evidence, s: &BySource) -> Option<Finding> {
         )],
         remedies: vec![text!(
             "Bu bilgisayarda yapılacak bir ayar yok; sunucu tarafına bakılmalı.",
-            "Nothing to change on this machine; look at the server."
+            "Nothing to change on this computer; look at the server."
         )],
     })
 }
@@ -177,7 +177,7 @@ fn slow_download(e: &Evidence, s: &BySource) -> Option<Finding> {
         ),
         cause: text!(
             "Yavaşlık bu bilgisayarda ya da internet hattınızda değil; karşı sunucuda veya ona giden rotada.",
-            "The limit is not on this machine or your internet line but at the server or on the route to it."
+            "The limit is not on this computer or your internet line but at the server or on the route to it."
         ),
         certainty,
         evidence,
@@ -211,7 +211,7 @@ fn local_program(who: &Who, waiting: u32, looks: u32) -> Finding {
         responsible: Some(who.clone()),
         cause: text!(
             "Veri bu bilgisayara ulaşıyor ama program onu daha yavaş okuyor.",
-            "The data reaches this machine but the program reads it more slowly."
+            "The data reaches this computer but the program reads it more slowly."
         ),
         certainty: Certainty::Strong,
         evidence: vec![text!(l =>

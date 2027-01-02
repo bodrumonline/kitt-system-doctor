@@ -3,11 +3,15 @@ use std::io::Read;
 use flate2::read::{DeflateDecoder, ZlibDecoder};
 
 use super::*;
+use crate::build::{Choice, build};
 use crate::doc::Kind;
 use crate::fixture;
 use crate::fixture::{doc, text as preview};
 use crate::schema_check::valid;
 use ksd_cozum::json::{Value, parse};
+use ksd_olcum::faults;
+use ksd_olcum::records::Present;
+use ksd_teshis::incidents;
 
 fn full() -> Doc {
     doc(Kind::Full, Lang::En, true)
@@ -299,4 +303,179 @@ fn the_request_for_a_plan_has_all_an_assistant_needs() {
         ..fixture::doc(Kind::Full, Lang::En, true)
     };
     assert_eq!(for_repair(&nothing), None);
+}
+
+/// The three degrees of certainty with what the fixture says under each.
+const CLAIMS: [(&str, &str, &str); 3] = [
+    ("proven", "Proven", "The program wrote that a check failed"),
+    (
+        "likely",
+        "Likely cause or effect",
+        "The card could not be opened before",
+    ),
+    ("causes", "Unverified possibility", "A wrong setting"),
+];
+
+/// The heading of certainty that stands last before a text.
+fn heading_before(whole: &str, said: &str) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for (at, _) in whole.match_indices(said) {
+        let last = CLAIMS
+            .iter()
+            .filter_map(|(key, title, _)| Some((whole[..at].rfind(title)?, *key)))
+            .max();
+        out.push(last.map_or("none", |(_, key)| key));
+    }
+    out
+}
+
+/// The words of a PDF in the order they are drawn.
+fn pdf_text(b: &[u8]) -> String {
+    let mut streams = Vec::new();
+    let mut at = 0;
+    while let Some(i) = b[at..].windows(7).position(|w| w == b"stream\n") {
+        at += i + 7;
+        let mut out = Vec::new();
+        if ZlibDecoder::new(&b[at..]).read_to_end(&mut out).is_ok()
+            && let Ok(text) = String::from_utf8(out)
+        {
+            streams.push(text);
+        }
+    }
+    let maps: Vec<std::collections::HashMap<&str, char>> = (streams.iter())
+        .filter(|s| s.contains("beginbfchar"))
+        .map(|s| {
+            let pairs = s.lines().filter_map(|l| {
+                let (g, c) = l.strip_prefix('<')?.strip_suffix('>')?.split_once("><")?;
+                let c = u32::from_str_radix(c, 16).ok()?;
+                Some((g, char::from_u32(c)?))
+            });
+            pairs.collect()
+        })
+        .collect();
+    assert_eq!(maps.len(), 2);
+    let mut out = String::new();
+    for l in streams.iter().flat_map(|s| s.lines()) {
+        let Some((head, hex)) = l.strip_suffix("> Tj ET").and_then(|l| l.split_once("Td <")) else {
+            continue;
+        };
+        let map = &maps[usize::from(head.contains("/F2 "))];
+        let glyphs = (0..hex.len() / 4).map(|i| &hex[4 * i..4 * i + 4]);
+        out.extend(glyphs.filter_map(|g| map.get(g)));
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn what_is_proven_likely_and_unverified_stays_apart_in_every_format() {
+    let d = full();
+    for f in [Format::Markdown, Format::Text] {
+        let whole = String::from_utf8(write(&d, f)).unwrap();
+        for (key, _, said) in CLAIMS {
+            let found = heading_before(&whole, said);
+            assert!(
+                !found.is_empty() && found.iter().all(|k| *k == key),
+                "{f:?} {key}: {found:?}"
+            );
+        }
+    }
+    let whole = pdf_text(&write(&d, Format::Pdf));
+    for (key, _, said) in CLAIMS {
+        let found = heading_before(&whole, said);
+        assert!(
+            !found.is_empty() && found.iter().all(|k| *k == key),
+            "PDF {key}: {found:?}"
+        );
+    }
+
+    let v = parse(&String::from_utf8(write(&d, Format::Json)).unwrap()).unwrap();
+    let sections = v.get("sections").list().iter();
+    let blocks = sections.flat_map(|s| s.get("blocks").list());
+    let mut seen = 0;
+    for i in blocks.flat_map(|b| b.get("findings").list()) {
+        for (at, _, _) in CLAIMS {
+            for l in i.get("details").get(at).list() {
+                if let Some((key, ..)) = CLAIMS.iter().find(|(.., said)| *said == l.text()) {
+                    assert_eq!(*key, at);
+                    seen += 1;
+                }
+            }
+        }
+    }
+    assert!(seen >= CLAIMS.len(), "{seen}");
+
+    let mut seen = 0;
+    for (name, xml) in unzip(&write(&d, Format::Xlsx)) {
+        // Column and text of every cell of a sheet.
+        let cells: Vec<(String, &str)> = (xml.split("<c r=\"").skip(1))
+            .map(|c| {
+                let column = c.chars().take_while(char::is_ascii_uppercase).collect();
+                (column, c.split("</c>").next().unwrap_or(""))
+            })
+            .collect();
+        for (_, title, said) in CLAIMS {
+            for (column, _) in cells.iter().filter(|(_, t)| t.contains(said)) {
+                let claim = |t: &str| CLAIMS.iter().any(|(_, title, _)| t.contains(title));
+                let head = cells.iter().find(|(c, t)| c == column && claim(t));
+                assert!(
+                    head.is_some_and(|(_, t)| t.contains(title)),
+                    "{name} {column} {title}"
+                );
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen >= CLAIMS.len(), "{seen}");
+}
+
+#[test]
+fn no_format_tells_of_a_recovery_nobody_tried() {
+    const CLAIMED: [[&str; 2]; 2] = [
+        ["Kurtarma başarısız", "Başarısız kurtarma"],
+        ["Recovery failed", "Failed recovery"],
+    ];
+    let log = ksd_olcum::crashes::case::read(concat!(
+        include_str!("../../../ksd-olcum/src/cases/recorded/devices_described_oddly.txt"),
+        "three 5 90000.0 kernel: Linux version 7\n",
+        "three 3 92000.0 kernel: usb 3-1: device descriptor read/64, error -71\n",
+        "three 3 92001.0 kernel: usb usb3-port1: unable to enumerate USB device\n",
+        "three 4 92002.0 kernel: demo 0000:a9:00.0: PM: failed to suspend: error -5\n",
+    ));
+    let mut raw = fixture::raw();
+    // These hold a recovery that did fail.
+    (raw.report, raw.crash) = (None, None);
+    raw.faults = faults::find_on(&log, &faults::Host::none());
+    raw.incidents = incidents::find(&log, &raw.faults, &[], &Present::default(), 95_000.0);
+    for (lang, claimed) in [Lang::Tr, Lang::En].into_iter().zip(CLAIMED) {
+        let said = match lang {
+            Lang::Tr => "Sürücünün ya da çekirdeğin bir adımı başarısız oldu",
+            Lang::En => "A step of the driver or the kernel failed",
+        };
+        for kind in [Kind::Errors, Kind::Hardware, Kind::Full] {
+            let choice = Choice {
+                kind,
+                areas: vec![],
+                lang,
+                anonymous: true,
+            };
+            let d = build(&raw, &choice);
+            for f in Format::ALL {
+                let b = write(&d, f);
+                let text = match f {
+                    Format::Pdf => pdf_text(&b),
+                    Format::Xlsx => unzip(&b).into_iter().map(|(_, t)| t).collect(),
+                    _ => String::from_utf8(b).unwrap(),
+                };
+                let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert!(text.contains("Usb KeyBoard"), "{f:?} {kind:?}");
+                for c in claimed {
+                    assert!(!text.contains(c), "{f:?} {kind:?}: {c}");
+                }
+                if matches!(f, Format::Json | Format::Xlsx) {
+                    assert!(text.contains(said), "{f:?} {kind:?}");
+                }
+            }
+        }
+    }
 }

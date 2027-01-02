@@ -201,7 +201,7 @@ impl Linux {
                 Ok(d) => {
                     let time = d.median_ms.map_or("—".into(), |v| ms(l, v));
                     let v = format!("{}: {time} ({}/{})", d.address, d.answered, d.sent);
-                    Say::new(format!("DNS sunucusu {v}"), format!("Name server {v}"))
+                    Say::new(format!("Ad sunucusu {v}"), format!("Name server {v}"))
                 }
                 Err(w) => {
                     let (a, b) = missing(*w);

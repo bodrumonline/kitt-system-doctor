@@ -6,18 +6,26 @@
 //! broken, and faults close in time need not be cause and effect.
 
 mod bonds;
+mod cards;
 pub mod gpu;
+pub mod harm;
 pub mod limits;
 pub mod line;
+mod names;
+pub mod nodes;
 pub mod pci;
+mod remark;
+pub mod usb;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 
 use crate::crashes::Gap;
 use crate::journal::{self, Kind};
-use crate::records::{Log, Record};
+use crate::records::{self, Log, Record};
 pub use bonds::{Bond, Link};
+pub use cards::Adapter;
+pub use harm::Harm;
 use limits::{OFTEN, RELATED, TOGETHER};
 
 /// Raw records kept for one fault: the first and the newest ones.
@@ -48,6 +56,12 @@ pub enum Class {
     DisplayLink,
     Usb4,
     Nvme,
+    /// An NVMe disk describes itself incompletely.
+    NvmeIdentity,
+    /// A USB device did not answer while it was being set up.
+    UsbSetup,
+    /// An input device describes its functions wrongly.
+    Hid,
     RuntimePm,
     Acpi,
     /// A job inside the kernel that kept a processor busy for too long.
@@ -57,7 +71,7 @@ pub enum Class {
 }
 
 impl Class {
-    pub const ALL: [Class; 23] = [
+    pub const ALL: [Class; 26] = [
         Class::Panic,
         Class::Oops,
         Class::UncleanEnd,
@@ -77,6 +91,9 @@ impl Class {
         Class::DisplayLink,
         Class::Usb4,
         Class::Nvme,
+        Class::NvmeIdentity,
+        Class::UsbSetup,
+        Class::Hid,
         Class::RuntimePm,
         Class::Acpi,
         Class::Worker,
@@ -105,6 +122,9 @@ impl Class {
             Class::DisplayLink => "display_link",
             Class::Usb4 => "usb4",
             Class::Nvme => "nvme",
+            Class::NvmeIdentity => "nvme_identity",
+            Class::UsbSetup => "usb_setup",
+            Class::Hid => "hid_description",
             Class::RuntimePm => "runtime_pm",
             Class::Acpi => "acpi",
             Class::Worker => "kernel_worker",
@@ -120,6 +140,14 @@ impl Class {
 
     pub fn graphics(self) -> bool {
         (Class::GpuReset..=Class::DisplayLink).contains(&self)
+    }
+
+    /// Records of these name a part, and the start tells which device it was.
+    fn by_part(self) -> bool {
+        matches!(
+            self,
+            Class::Nvme | Class::NvmeIdentity | Class::UsbSetup | Class::Hid
+        )
     }
 }
 
@@ -141,6 +169,9 @@ pub enum Step {
     Waiting,
     Recovered,
     Failed,
+    /// A step of the driver or the kernel failed. Nothing says that anyone
+    /// tried to recover the device.
+    Undone,
 }
 
 /// How the fault ended, as far as the log tells.
@@ -152,6 +183,8 @@ pub enum Outcome {
     Waiting,
     Recovered,
     Failed,
+    /// See [`Step::Undone`].
+    Undone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,11 +216,26 @@ pub enum Match {
     Unknown,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bus {
+    Pci,
+    Usb,
+    /// An input device without a cable, known by its maker and model alone.
+    Air,
+}
+
+/// One device, whatever it hangs on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hardware {
-    pub bdf: String,
+    pub bus: Bus,
+    /// `0000:a3:00.0` on PCI, the port `1-3.3` on USB. Empty when several
+    /// ports held the same model.
+    pub address: String,
+    /// Maker and model; the class of the device only on PCI.
     pub id: Option<pci::Id>,
-    /// Empty when the list of names does not have it.
+    /// Maker and number of the board, where the device is still there.
+    pub board: Option<(u16, u16)>,
+    /// Empty when the lists of names do not have it.
     pub name: String,
     pub matched: Match,
     /// The computer has several of this very model.
@@ -234,6 +282,8 @@ pub struct Fault {
     /// After the last recovery that failed, a later one worked. For graphics
     /// `outcome` tells it already.
     pub healed: bool,
+    /// Of a warning whose words alone do not tell: what was looked at.
+    pub harm: Option<Harm>,
 }
 
 /// One occurrence of a fault: its records close together.
@@ -276,6 +326,54 @@ pub struct Boot {
     /// The next start found the log not closed.
     pub damaged: bool,
     pub devices: pci::Inventory,
+    pub usb: usb::Inventory,
+    pub nodes: nodes::Nodes,
+    /// When input devices were set up, by maker and model.
+    pub inputs: Vec<(f64, (u16, u16))>,
+    /// Its graphics cards; only where something is told about them.
+    pub cards: Vec<Adapter>,
+}
+
+impl Boot {
+    /// What a program of this start meant by `/dev/dri/cardN`.
+    pub fn card(&self, node: u32) -> Option<&Adapter> {
+        self.cards.iter().find(|c| c.node == node)
+    }
+
+    /// Takes in what a message of the kernel tells about the devices.
+    fn learn(&mut self, up: f64, m: &str) {
+        if let Some((a, id)) = pci::from_log(m) {
+            self.devices.insert(a.to_string(), id);
+        } else if let Some(model) = remark::ready(m) {
+            self.inputs.push((up, model));
+        } else {
+            self.usb.learn(up, m);
+            self.nodes.learn(m);
+        }
+    }
+
+    /// Takes in what it wrote before the period that was read.
+    fn recall(&mut self, first: &[(f64, String)]) {
+        let mut whole = Boot::default();
+        for (up, m) in first {
+            whole.learn(*up, m);
+        }
+        if !whole.devices.is_empty() {
+            self.devices = whole.devices;
+        }
+        if !whole.nodes.is_empty() {
+            self.nodes = whole.nodes;
+        }
+        if !whole.usb.0.is_empty() {
+            (self.usb, self.inputs) = (whole.usb, whole.inputs);
+        }
+    }
+
+    /// Times since the start come from the kernel itself, except in records
+    /// without one.
+    fn up_known(&self) -> bool {
+        self.up > 0.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -312,12 +410,13 @@ pub struct Faults {
 impl Faults {
     /// How to call what a record of this start is about.
     pub fn subject(&self, boot: &str, l: &line::Line) -> String {
-        let bdf = whole(l.bdf);
-        let device = match self.known.get(&(boot.to_string(), bdf.clone())) {
+        let (bdf, part) = (whole(l.bdf), remark::place(l));
+        let place = if bdf.is_empty() { &part } else { &bdf };
+        let device = match self.known.get(&(boot.to_string(), place.clone())) {
             Some(h) => h.label(),
             None => bdf,
         };
-        subject(l.class, device, l.driver, l.part)
+        subject(l.class, device, l.driver, &part)
     }
 
     /// Kind of fault and subject a record of the kernel belongs to.
@@ -328,7 +427,7 @@ impl Faults {
         if let Some(f) = moved.and_then(|id| self.all.iter().find(|f| f.id == *id)) {
             return Some((f.class, f.subject()));
         }
-        let l = line::line(&r.text)?;
+        let l = read(&r.text)?;
         Some((l.class, self.subject(&r.boot, &l)))
     }
 
@@ -362,17 +461,28 @@ impl Hardware {
     /// The name alone, so that a device stays the same one when its address
     /// changes; with the address where the name does not tell it from others.
     pub fn label(&self) -> String {
-        match (self.name.as_str(), self.twins) {
-            ("", _) => self.bdf.clone(),
-            (n, true) => format!("{n} ({})", self.bdf),
-            (n, false) => n.to_string(),
+        match (self.name.as_str(), self.id) {
+            (n, _) if !n.is_empty() && !self.twins => n.to_string(),
+            (n, _) if !n.is_empty() => format!("{n} ({})", self.address),
+            (_, Some(i)) if !self.pci() => format!("USB {:04x}:{:04x}", i.vendor, i.device),
+            _ => self.address.clone(),
         }
     }
 }
 
+/// A fault, or a warning that has to be weighed.
+pub fn read(m: &str) -> Option<line::Line<'_>> {
+    line::line(m).or_else(|| remark::read(m))
+}
+
 fn subject(class: Class, device: String, driver: &str, part: &str) -> String {
-    let named_by_part = matches!(class, Class::Worker | Class::Nvme | Class::Lockup);
+    // The same port must stay the same matter, whatever was plugged in.
+    if class == Class::UsbSetup {
+        return part.to_string();
+    }
+    let named_by_part = class.by_part() || matches!(class, Class::Worker | Class::Lockup);
     match (device.as_str(), driver) {
+        ("", _) if class == Class::Hid => part.to_string(),
         ("", "" | "nvme") if named_by_part => part.to_string(),
         ("", d) if named_by_part => format!("{d}: {part}"),
         ("", d) => d.to_string(),
@@ -391,7 +501,11 @@ fn whole(bdf: &str) -> String {
 
 /// Records that are no fault, but needed to understand one.
 pub fn needed(m: &str) -> bool {
-    pci::from_log(m).is_some() || reset_reason(m).is_some()
+    pci::from_log(m).is_some()
+        || reset_reason(m).is_some()
+        || usb::needed(m)
+        || nodes::needed(m)
+        || remark::ready(m).is_some()
 }
 
 /// `x86/amd: Previous system reset reason [0x…]: …`
@@ -434,9 +548,13 @@ pub fn current_boot() -> String {
 pub struct Host {
     pub boot: String,
     pub devices: pci::Inventory,
-    /// Devices of an earlier start.
-    pub earlier: fn(&str) -> pci::Inventory,
+    /// What a start wrote about its devices: seconds since it, message.
+    pub earlier: fn(&str) -> Vec<(f64, String)>,
     pub names: fn(&[pci::Id]) -> HashMap<pci::Id, String>,
+    pub usb_names: fn(&[(u16, u16, String)]) -> usb::Names,
+    pub board: fn(&str) -> Option<(u16, u16)>,
+    /// Errors counted on the link of a device since the present start.
+    pub errors: fn(&str) -> Option<u64>,
 }
 
 impl Host {
@@ -446,6 +564,9 @@ impl Host {
             devices: pci::now(),
             earlier: devices_of,
             names: pci::names,
+            usb_names: usb::names,
+            board: pci::board,
+            errors: pci::errors,
         }
     }
 
@@ -454,8 +575,11 @@ impl Host {
         Self {
             boot: String::new(),
             devices: HashMap::new(),
-            earlier: |_| HashMap::new(),
+            earlier: |_| vec![],
             names: |_| HashMap::new(),
+            usb_names: |_| HashMap::new(),
+            board: |_| None,
+            errors: |_| None,
         }
     }
 }
@@ -466,30 +590,41 @@ pub fn find(log: &Log) -> Faults {
 
 pub fn find_on(log: &Log, host: &Host) -> Faults {
     let mut boots = boots(log, &host.boot);
-    let twice = repeats(&log.records);
+    let twice = repeats(log);
     let (all, moved) = group(&log.records, &boots, &twice);
     let mut out = Faults {
         all,
         moved,
         ..Faults::default()
     };
+    let named = cards::named(&log.records);
     // The start of a long run lies before the period; its devices do not.
-    for f in &out.all {
-        let Some(b) = boots.iter_mut().find(|b| b.id == f.boot) else {
+    for b in boots.iter_mut().filter(|b| !b.from_start) {
+        let own = || out.all.iter().filter(|f| f.boot == b.id);
+        let named = named.contains(b.id.as_str());
+        if !named && !own().any(|f| f.hardware.is_some() || f.class.by_part()) {
             continue;
-        };
-        if b.devices.is_empty() && f.hardware.is_some() {
-            b.devices = if b.id == host.boot {
-                host.devices.clone()
-            } else {
-                (host.earlier)(&b.id)
-            };
+        }
+        // Today's list is at hand, but tells nothing about parts.
+        let today = b.id == host.boot && !named && !own().any(|f| harm::weighed(f.class));
+        if !today {
+            let first = (host.earlier)(&b.id);
+            b.recall(&first);
+        }
+        if b.devices.is_empty() && b.id == host.boot {
+            b.devices = host.devices.clone();
         }
     }
     name(&mut out.all, &boots, host);
+    harm::weigh(&mut out.all, &boots, host);
+    cards::put(&mut boots, &out.all, &named, host);
     let known = out.all.iter().filter_map(|f| {
         let h = f.hardware.clone()?;
-        Some(((f.boot.clone(), h.bdf.clone()), h))
+        let place = match f.class.by_part() {
+            true => f.parts.first()?.clone(),
+            false => h.address.clone(),
+        };
+        Some(((f.boot.clone(), place), h))
     });
     out.known = known.collect();
     out.unsorted = unsorted(&log.records, &twice, &out.moved);
@@ -505,16 +640,21 @@ pub fn is_boot(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn devices_of(boot: &str) -> pci::Inventory {
+/// What a start wrote about its devices, oldest first.
+pub fn devices_of(boot: &str) -> Vec<(f64, String)> {
     if !is_boot(boot) {
-        return HashMap::new();
+        return vec![];
     }
     let boot = format!("_BOOT_ID={boot}");
-    let grep = "--grep=^pci .*: \\[....:....\\] type";
-    let text = journal::query(&["-o", "cat", grep, &boot, "_TRANSPORT=kernel"]);
-    (text.unwrap_or_default().lines())
-        .filter_map(pci::from_log)
-        .map(|(a, id)| (a.to_string(), id))
+    let grep = "--grep=^pci .*: \\[....:....\\] type|^usb .*: (New USB device found|Product|USB disconnect)|hidraw|pci function|/poll queues| on minor |frame buffer device|Cannot find any crtc|/sys/class/drm/card";
+    let fields = "--output-fields=MESSAGE";
+    let text = journal::query(&["-o", "export", fields, grep, &boot, "_TRANSPORT=kernel"]);
+    records::entries(&text.unwrap_or_default())
+        .filter_map(|e| {
+            let m = e.get("MESSAGE").filter(|m| needed(m))?;
+            let up: f64 = e.get("__MONOTONIC_TIMESTAMP")?.parse().ok()?;
+            Some((up / 1e6, m.to_string()))
+        })
         .collect()
 }
 
@@ -559,10 +699,8 @@ fn boots(log: &Log, current: &str) -> Vec<Boot> {
         } else if r.kernel && r.text.starts_with("Linux version ") {
             b.from_start = true;
         }
-        if r.kernel
-            && let Some((a, id)) = pci::from_log(&r.text)
-        {
-            b.devices.insert(a.to_string(), id);
+        if r.kernel {
+            b.learn(r.up, &r.text);
         }
     }
     // Small corrections come from the network.
@@ -596,7 +734,7 @@ fn boots(log: &Log, current: &str) -> Vec<Boot> {
 
 /// What belongs together: within one start, the same kind of fault at the
 /// same device.
-type Key<'a> = (&'a str, Class, &'a str, &'a str);
+type Key<'a> = (&'a str, Class, String, &'a str);
 
 struct Hit<'a> {
     record: usize,
@@ -607,18 +745,38 @@ struct Hit<'a> {
 }
 
 /// Records that are in the log a second time: the journal can hold one twice,
-/// and the black box writes down what the journal has as well. Its times are
-/// rounded to a thousandth. Copies stand next to each other, as every log is
-/// in the order of its times.
-pub fn repeats(records: &[Record]) -> HashSet<usize> {
-    let close = |a: f64, b: f64| (a - b).abs() < 0.001;
+/// and the black box writes down what the journal has as well. Equal words alone
+/// do not make a copy, as the kernel repeats itself within a millisecond. A copy
+/// has the same time, or comes from the black box and has the rounded time of a
+/// record that no other copy belongs to. Copies stand next to each other, as
+/// every log is in the order of its times.
+pub fn repeats(log: &Log) -> HashSet<usize> {
+    let all = &log.records;
+    let within = |a: f64, b: f64, limit: f64| (a - b).abs() < limit;
+    let rounded = limits::ROUNDED + limits::SAME_INSTANT;
+    let boxed = |r: &Record| {
+        let own = log.boxed.get(&r.boot);
+        own.is_some_and(|e| e.iter().any(|e| e.up == r.up && e.text == r.text))
+    };
     let mut out = HashSet::new();
-    for (i, r) in records.iter().enumerate().filter(|(_, r)| r.kernel) {
-        let same =
-            |b: &Record| b.kernel && close(b.up, r.up) && b.text == r.text && b.boot == r.boot;
-        let mut near = (records[..i].iter().rev()).take_while(|b| close(b.at, r.at));
-        if near.any(same) {
+    let mut told = HashSet::new();
+    for (i, r) in all.iter().enumerate().filter(|(_, r)| r.kernel) {
+        let near = |j: &usize| within(all[*j].at, r.at, rounded);
+        let same = |j: usize, limit: f64| {
+            let b = &all[j];
+            b.kernel && within(b.up, r.up, limit) && b.text == r.text && b.boot == r.boot
+        };
+        let before = || (0..i).rev().take_while(near);
+        if before().any(|j| same(j, limits::SAME_INSTANT)) {
             out.insert(i);
+        } else if boxed(r) {
+            let after = (i + 1..all.len()).take_while(near);
+            let of = (before().chain(after))
+                .find(|j| same(*j, rounded) && !told.contains(j) && !boxed(&all[*j]));
+            if let Some(j) = of {
+                told.insert(j);
+                out.insert(i);
+            }
         }
     }
     out
@@ -719,13 +877,15 @@ fn group(
         if !r.kernel || twice.contains(&i) {
             continue;
         }
-        let Some(l) = follows.get(&i).copied().or_else(|| line::line(&r.text)) else {
+        let Some(l) = follows.get(&i).copied().or_else(|| read(&r.text)) else {
             continue;
         };
         // Without an address the part has to tell them apart.
         let place = match (l.bdf, l.class) {
-            ("", Class::Worker | Class::Nvme | Class::Lockup) => l.part,
-            (a, _) => a,
+            ("", c) if c.by_part() || matches!(c, Class::Worker | Class::Lockup) => {
+                remark::place(&l)
+            }
+            (a, _) => a.to_string(),
         };
         let hit = Hit {
             record: i,
@@ -818,11 +978,11 @@ fn tell(all: &mut [Fault], events: &[&gpu::Event], holds: &[HashSet<usize>], rec
 }
 
 fn fault(key: &Key, hits: &[Hit]) -> Fault {
-    let (boot, class, place, driver) = *key;
+    let (boot, class, place, driver) = (key.0, key.1, key.2.as_str(), key.3);
     let mut parts: Vec<String> = Vec::new();
-    for h in hits.iter().filter(|h| !h.line.part.is_empty()) {
-        if !parts.iter().any(|p| p == h.line.part) {
-            parts.push(h.line.part.to_string());
+    for p in hits.iter().map(|h| remark::place(&h.line)) {
+        if !p.is_empty() && !parts.contains(&p) {
+            parts.push(p);
         }
     }
     let outcome = outcome(hits.iter().map(|h| h.line.step));
@@ -864,8 +1024,10 @@ fn fault(key: &Key, hits: &[Hit]) -> Fault {
             None => Certainty::Stated,
         },
         hardware: bdf.map(|b| Hardware {
-            bdf: whole(b),
+            bus: Bus::Pci,
+            address: whole(b),
             id: None,
+            board: None,
             name: String::new(),
             matched: Match::Unknown,
             twins: false,
@@ -883,6 +1045,7 @@ fn fault(key: &Key, hits: &[Hit]) -> Fault {
         gpu: None,
         part_of: None,
         healed,
+        harm: None,
     };
     judge(&mut f);
     f
@@ -892,6 +1055,7 @@ fn moment(hits: &[Hit]) -> Moment {
     let outcome = outcome(hits.iter().map(|h| h.line.step));
     let decisive = |h: &&Hit| match outcome {
         Outcome::Failed => h.line.step == Step::Failed,
+        Outcome::Undone => h.line.step == Step::Undone,
         Outcome::Recovered => h.line.step == Step::Recovered,
         Outcome::Waiting => h.line.step == Step::Waiting,
         Outcome::Unknown => h.line.step == Step::Seen,
@@ -943,6 +1107,7 @@ fn outcome(steps: impl Iterator<Item = Step>) -> Outcome {
     for s in steps {
         out = match (out, s) {
             (Outcome::Failed, _) | (_, Step::Failed) => Outcome::Failed,
+            (Outcome::Undone, _) | (_, Step::Undone) => Outcome::Undone,
             (_, Step::Recovered) => Outcome::Recovered,
             (_, Step::Waiting) => Outcome::Waiting,
             (_, Step::Seen) => Outcome::Unknown,
@@ -982,6 +1147,7 @@ fn ending(b: &Boot, next: Option<&Boot>) -> Vec<Fault> {
         gpu: None,
         part_of: None,
         healed: false,
+        harm: None,
     };
     let mut out = Vec::new();
     if b.ended == End::Unclean {
@@ -1056,30 +1222,101 @@ fn relate(all: &mut [Fault]) {
     }
 }
 
+/// The device a part stood for in that start, as far as it tells.
+fn of_part(f: &Fault, b: &Boot) -> Option<Hardware> {
+    let part = f.parts.first()?;
+    let device = |bus, address: &str, id, name: &str, matched| Hardware {
+        bus,
+        address: address.to_string(),
+        id,
+        board: None,
+        name: name.to_string(),
+        matched,
+        twins: false,
+    };
+    let plugged = |(vendor, device): (u16, u16)| {
+        Some(pci::Id {
+            vendor,
+            device,
+            class: 0,
+        })
+    };
+    let id = |s: &usb::Stay| plugged((s.vendor, s.product));
+    match f.class {
+        Class::Nvme | Class::NvmeIdentity => {
+            let bdf = b.nodes.disks.get(part)?;
+            Some(device(Bus::Pci, bdf, None, "", Match::Unknown))
+        }
+        Class::UsbSetup => {
+            // What answers later at the same port is mostly the same device.
+            let (s, how) = match (b.usb.at(part, f.up.0), b.usb.after(part, f.up.0)) {
+                (Some(s), _) => (s, Match::Exact),
+                (None, Some(s)) => (s, Match::Presumed),
+                (None, None) => return Some(device(Bus::Usb, part, None, "", Match::Unknown)),
+            };
+            Some(device(Bus::Usb, part, id(s), &s.name, how))
+        }
+        Class::Hid => {
+            let model = remark::model(part)?;
+            let all = b.usb.of(model.0, model.1, f.up.1);
+            match all.as_slice() {
+                [s] => Some(device(Bus::Usb, &s.port, id(s), &s.name, Match::Exact)),
+                [] => Some(device(Bus::Air, "", plugged(model), "", Match::Exact)),
+                [s, ..] => {
+                    let h = device(Bus::Usb, "", id(s), &s.name, Match::Exact);
+                    Some(h)
+                }
+            }
+        }
+        _ => None,
+    }
+}
+
 fn name(all: &mut [Fault], boots: &[Boot], host: &Host) {
     let now = &host.devices;
     let mut ids: HashSet<pci::Id> = HashSet::new();
+    let mut plugged: Vec<(u16, u16, String)> = Vec::new();
     for f in all.iter_mut() {
+        let boot = boots.iter().find(|b| b.id == f.boot);
+        if f.hardware.is_none() && f.class.by_part() {
+            f.hardware = boot.and_then(|b| of_part(f, b));
+        }
         let Some(h) = &mut f.hardware else { continue };
-        let own = boots.iter().find(|b| b.id == f.boot).map(|b| &b.devices);
+        if !h.pci() {
+            if let Some(i) = h.id {
+                plugged.push((i.vendor, i.device, h.name.clone()));
+            }
+            continue;
+        }
+        let own = boot.map(|b| &b.devices);
         (h.id, h.matched) = match own.filter(|d| !d.is_empty()) {
             // A device plugged in later is not in the list of the start.
-            Some(d) => match d.get(&h.bdf) {
+            Some(d) => match d.get(&h.address) {
                 Some(id) => (Some(*id), Match::Exact),
                 None => (None, Match::Unknown),
             },
-            None => match now.get(&h.bdf) {
+            None => match now.get(&h.address) {
                 Some(id) => (Some(*id), Match::Presumed),
                 None => (None, Match::Unknown),
             },
         };
         let list = own.filter(|d| !d.is_empty()).unwrap_or(now);
         h.twins = list.values().filter(|i| Some(**i) == h.id).count() > 1;
+        // Only while the same device still sits there.
+        if h.id.is_some() && now.get(&h.address) == h.id.as_ref() {
+            h.board = (host.board)(&h.address);
+        }
         ids.extend(h.id);
     }
     let names = (host.names)(&ids.into_iter().collect::<Vec<_>>());
+    let usb_names = (host.usb_names)(&plugged);
     for h in all.iter_mut().filter_map(|f| f.hardware.as_mut()) {
-        if let Some(n) = h.id.and_then(|i| names.get(&i)) {
+        let found = match (h.id, h.pci()) {
+            (Some(i), true) => names.get(&i),
+            (Some(i), false) => usb_names.get(&(i.vendor, i.device)),
+            _ => None,
+        };
+        if let Some(n) = found {
             h.name.clone_from(n);
         }
     }
@@ -1096,7 +1333,7 @@ fn unsorted(
         // A driver may write its error numbers as a mere warning.
         .filter(|r| r.kernel && (r.priority <= 3 || gpu::unknown_code(&r.text)))
         .filter(|r| moved.is_empty() || !moved.contains_key(&key(r)))
-        .filter(|r| line::line(&r.text).is_none() && journal::kernel(&r.text).is_none())
+        .filter(|r| read(&r.text).is_none() && journal::kernel(&r.text).is_none())
         .filter(|r| !continued(&r.text) && !explained(&r.text))
         .map(loose)
         .collect()
@@ -1112,7 +1349,8 @@ fn loose(r: &Record) -> Loose {
 }
 
 fn other(records: &[Record]) -> Vec<(Kind, Loose)> {
-    (records.iter().filter(|r| r.kernel))
+    (records.iter())
+        .filter(|r| r.kernel && read(&r.text).is_none())
         .filter_map(|r| {
             let (kind, ..) = journal::kernel(&r.text)?;
             let own = matches!(

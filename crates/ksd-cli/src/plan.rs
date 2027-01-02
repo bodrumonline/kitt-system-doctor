@@ -120,7 +120,7 @@ fn refused(l: Lang, why: Refused) -> ExitCode {
             eprintln!("{}: {e}", t("Dosya okunamadı", "The file cannot be read"));
             return ExitCode::from(2);
         }
-        Refused::Cancelled => eprintln!("{}", t("İptal edildi.", "Cancelled.")),
+        Refused::Cancelled => eprintln!("{}", t("Vazgeçildi.", "Cancelled.")),
         Refused::Slept => eprintln!(
             "{}",
             t(

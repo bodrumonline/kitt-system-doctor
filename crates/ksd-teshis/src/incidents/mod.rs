@@ -3,21 +3,26 @@
 //! on records alone, so that every rule can be tested with invented ones.
 
 mod codes;
+mod crash;
+mod desktop;
 mod explain;
+mod level;
 pub(crate) mod sort;
 
 use std::collections::{HashMap, HashSet};
 
 use ksd_olcum::faults::limits::{self, BESIDE, SHUTDOWN, TOGETHER};
-use ksd_olcum::faults::{self, Class, End, Fault, Faults, Level, Link, Outcome};
+use ksd_olcum::faults::{self, Class, End, Fault, Faults, Level, Link, Outcome, Pattern};
 use ksd_olcum::journal::Kind;
 use ksd_olcum::records::{Log, Note, Present, Record};
 use ksd_olcum::schedule::local_time;
 use ksd_olcum::services::{ServiceInfo, ServiceScope};
 
+use crate::Severity;
 use crate::chain;
 use crate::faults as texts;
 use crate::finding::Place;
+use crate::remedy::{self, Remedy};
 use crate::text::{Lang, Text, text};
 pub use sort::Area;
 use sort::Topic;
@@ -47,17 +52,46 @@ impl State {
     }
 }
 
+/// How firmly something about an incident is known. Every page and every format
+/// of a report shows the three under headings of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Claim {
+    Proven,
+    Likely,
+    Guessed,
+}
+
+pub const CLAIMS: [Claim; 3] = [Claim::Proven, Claim::Likely, Claim::Guessed];
+
+impl Claim {
+    pub fn text(self, l: Lang) -> &'static str {
+        match (self, l) {
+            (Claim::Proven, Lang::Tr) => "Kanıtlanan",
+            (Claim::Proven, Lang::En) => "Proven",
+            (Claim::Likely, Lang::Tr) => "Muhtemel neden ya da sonuç",
+            (Claim::Likely, Lang::En) => "Likely cause or effect",
+            (Claim::Guessed, Lang::Tr) => "Doğrulanmamış olasılık",
+            (Claim::Guessed, Lang::En) => "Unverified possibility",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Incident {
     pub area: Area,
     pub state: State,
     /// 0 note, 1 warning, 2 serious; how much it matters while it goes on.
     pub weight: u8,
+    /// Why it has this weight, by what it did.
+    pub gravity: Vec<Text>,
     /// Temporary or harmless; must not stand between real errors.
     pub minor: bool,
     pub problem: Text,
     /// The device, unit or program it is about; empty when none is named.
     pub subject: String,
+    /// Of a crash: what tells this one from others of the same program; see
+    /// [`ksd_olcum::crashes::Sign::key`].
+    pub sign: String,
     /// The program behind it, as far as the log tells.
     pub origin: Option<Text>,
     pub meaning: Text,
@@ -68,18 +102,34 @@ pub struct Incident {
     /// Seconds since 1970; `None` when the period holds no record of it.
     pub first: Option<f64>,
     pub last: Option<f64>,
+    /// Events apart from each other.
     pub times: usize,
+    /// Records of them, each counted once.
     pub records: usize,
+    /// Lines of the log they were read from, with the copies of a record.
+    pub lines: usize,
     /// There may be records, but this user may not read them.
     pub hidden: bool,
+    /// What a record states itself, never more than it says.
+    pub proven: Vec<Text>,
+    /// What records point to without stating it.
+    pub likely: Vec<Text>,
+    /// What can lie behind such an event in general. No record supports it
+    /// here, so it must never be read as a finding.
     pub causes: Vec<Text>,
-    pub remedies: Vec<Text>,
+    /// The safest first; the program carries none of them out.
+    pub remedies: Vec<Remedy>,
+    /// Of a warning of a driver: whether it did any harm, by what was looked at.
+    pub harm: Vec<Text>,
     /// The last error the program or unit wrote itself.
     pub said: Option<Text>,
     pub open: Vec<Text>,
     /// What else happened at the same time.
     pub together: Vec<Text>,
-    /// Steps of an event of the graphics with what ties them together.
+    /// With several graphics cards: which gave the picture, which had trouble.
+    pub cards: Vec<Text>,
+    /// Steps of an event of the graphics or of a crash of the desktop, with
+    /// what ties them together.
     pub chain: Vec<Text>,
     /// The last recovery failed and the same start still runs.
     pub unrecovered: bool,
@@ -98,6 +148,10 @@ struct Group<'a> {
     /// A unit listed as failed without a record.
     unit: Option<(String, bool)>,
     hits: Vec<&'a Record>,
+    /// Records of services that a crash of the desktop took along.
+    with: Vec<&'a Record>,
+    /// Lines that hold one of the records a second time.
+    copies: usize,
 }
 
 /// The state of things now and names that the records themselves lack.
@@ -137,7 +191,7 @@ pub fn find(
         ended: ended(&log.records),
         now,
     };
-    let mut groups = group(log, faults, &commands);
+    let mut groups = group(&c);
     let known: HashSet<(String, bool)> = groups
         .iter()
         .filter(|g| matches!(g.topic, Topic::Unit | Topic::Dependent | Topic::Temporary))
@@ -165,6 +219,8 @@ pub fn find(
                 user,
                 unit: Some((s.name.clone(), is_user(s))),
                 hits: vec![],
+                with: vec![],
+                copies: 0,
             });
         }
     }
@@ -243,7 +299,8 @@ fn ended(records: &[Record]) -> HashMap<&str, f64> {
     last
 }
 
-fn group<'a>(log: &'a Log, faults: &Faults, commands: &sort::Commands) -> Vec<Group<'a>> {
+fn group<'a>(c: &Context<'a>) -> Vec<Group<'a>> {
+    let (log, faults, commands) = (c.log, c.faults, c.commands);
     let mut groups: Vec<Group> = Vec::new();
     let mut index: HashMap<(Topic, String, bool), usize> = HashMap::new();
     let failing: HashSet<&str> = log
@@ -253,17 +310,33 @@ fn group<'a>(log: &'a Log, faults: &Faults, commands: &sort::Commands) -> Vec<Gr
         .filter_map(|r| r.unit.as_deref())
         .collect();
     let dependent = sort::dependent(log);
-    let twice = faults::repeats(&log.records);
-    for (r, (topic, subject)) in log
+    let twice = faults::repeats(log);
+    let crashes: Vec<Record> = (log.records.iter())
+        .filter(|r| r.process.as_ref().is_some_and(|p| p.desktop.is_some()))
+        .cloned()
+        .collect();
+    let mut along: Vec<(&Record, String, String)> = Vec::new();
+    let mut copies: Vec<(Topic, String, bool)> = Vec::new();
+    for (copy, r, (topic, subject)) in log
         .records
         .iter()
         .enumerate()
-        .filter(|(i, _)| !twice.contains(i))
-        .map(|(_, r)| r)
-        .filter_map(|r| Some((r, sort::topic(r, faults, commands, &failing, &dependent)?)))
-        .chain(unclean(log, faults).map(|r| (r, (Topic::UncleanEnd, String::new()))))
+        .filter_map(|(i, r)| {
+            let topic = sort::topic(r, faults, commands, &failing, &dependent)?;
+            Some((twice.contains(&i), r, topic))
+        })
+        .chain(unclean(log, faults).map(|r| (false, r, (Topic::UncleanEnd, String::new()))))
     {
+        if let Some(k) = desktop::taken(&crashes, r, c).filter(|_| r.process.is_none()) {
+            let (program, sign) = crash::identity(k).unwrap_or_default();
+            along.push((r, program, sign));
+            continue;
+        }
         let user = r.user && matches!(topic, Topic::Unit | Topic::Dependent);
+        if copy {
+            copies.push((topic, subject, user));
+            continue;
+        }
         let i = *index
             .entry((topic.clone(), subject.clone(), user))
             .or_insert_with(|| {
@@ -273,10 +346,22 @@ fn group<'a>(log: &'a Log, faults: &Faults, commands: &sort::Commands) -> Vec<Gr
                     user,
                     unit: None,
                     hits: vec![],
+                    with: vec![],
+                    copies: 0,
                 });
                 groups.len() - 1
             });
         groups[i].hits.push(r);
+    }
+    for key in copies {
+        if let Some(i) = index.get(&key) {
+            groups[*i].copies += 1;
+        }
+    }
+    for (r, program, sign) in along {
+        if let Some(i) = index.get(&(Topic::Crash(sign), program, false)) {
+            groups[*i].with.push(r);
+        }
     }
     groups
 }
@@ -294,9 +379,9 @@ fn unclean<'a>(log: &'a Log, faults: &Faults) -> impl Iterator<Item = &'a Record
 
 /// Crashes in the group: each process once, however often the kernel wrote
 /// about it. `None` when nothing tells the processes.
-fn crashes(g: &Group) -> Option<usize> {
+fn crashes(hits: &[&Record]) -> Option<usize> {
     let mut all: Vec<(&str, u32, f64)> = Vec::new();
-    for r in &g.hits {
+    for r in hits {
         let pid = r.process.as_ref()?.pid;
         let same = |(b, p, at): &(&str, u32, f64)| {
             *b == r.boot && *p == pid && (r.at - at).abs() <= limits::SAME_CRASH
@@ -310,12 +395,15 @@ fn crashes(g: &Group) -> Option<usize> {
 
 /// How often it happened: failures as systemd counts them, otherwise records
 /// that lie apart.
-fn times(g: &Group) -> usize {
-    if let Some(n) = (g.topic == Topic::Crash).then(|| crashes(g)).flatten() {
+fn times(topic: &Topic, hits: &[&Record]) -> usize {
+    if let Some(n) = matches!(topic, Topic::Crash(_))
+        .then(|| crashes(hits))
+        .flatten()
+    {
         return n;
     }
     let count = |f: fn(&Note) -> bool| {
-        (g.hits.iter())
+        (hits.iter())
             .filter(|r| r.note.as_ref().is_some_and(f))
             .count()
     };
@@ -323,12 +411,12 @@ fn times(g: &Group) -> usize {
         .max(count(|n| matches!(n, Note::NotStarted(_))));
     if failed > 0 {
         // Several units that miss the same one count once each time.
-        if g.topic != Topic::Dependent {
+        if *topic != Topic::Dependent {
             return failed;
         }
     }
-    let gaps = g.hits.windows(2).filter(|w| w[1].at - w[0].at > TOGETHER);
-    gaps.count() + usize::from(!g.hits.is_empty())
+    let gaps = hits.windows(2).filter(|w| w[1].at - w[0].at > TOGETHER);
+    gaps.count() + usize::from(!hits.is_empty())
 }
 
 fn goes_on(g: &Group, c: &Context) -> Option<Text> {
@@ -347,7 +435,7 @@ fn goes_on(g: &Group, c: &Context) -> Option<Text> {
             ));
         }
         (
-            Topic::Unit | Topic::Dependent | Topic::Temporary | Topic::Crash | Topic::UncleanEnd,
+            Topic::Unit | Topic::Dependent | Topic::Temporary | Topic::Crash(_) | Topic::UncleanEnd,
             _,
         ) => return None,
         (Topic::Kernel(Kind::FilesystemError), _) if c.present.read_only.contains(&g.subject) => {
@@ -406,6 +494,18 @@ fn unrecovered(g: &Group, c: &Context) -> bool {
         && boot.is_some_and(|b| !c.ended.contains_key(b))
 }
 
+/// Of a device or driver: in how many of the starts that were read it came.
+fn starts(g: &Group, c: &Context) -> Text {
+    let own: HashSet<&str> = of_group(g, c).map(|f| f.boot.as_str()).collect();
+    let (n, all) = (own.len(), c.faults.boots.len());
+    if n < 2 {
+        return Text::default();
+    }
+    text!(l =>
+        format!(" Okunan {all} açılıştan {n} tanesinde görüldü."),
+        format!(" It was seen in {n} of the {all} starts that were read."))
+}
+
 fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
     if let Some(why) = goes_on(g, c) {
         return (State::Ongoing, why);
@@ -419,11 +519,15 @@ fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
             " Hizmet şu anda çalışmıyor, ama başarısız durumda da değil.",
             " The service is not running now, but is not in the failed state either."
         ),
-        (Topic::Kernel(Kind::UsbError), _) if c.present.usb.contains(&g.subject) => text!(
-            " Bu yuvada şu anda tanınmış bir aygıt var.",
-            " A device is set up at this port now."
-        ),
-        (Topic::Kernel(Kind::UsbError), _) => text!(
+        (Topic::Kernel(Kind::UsbError) | Topic::Fault(Class::UsbSetup), _)
+            if c.present.usb.contains(&g.subject) =>
+        {
+            text!(
+                " Bu yuvada şu anda tanınmış bir aygıt var.",
+                " A device is set up at this port now."
+            )
+        }
+        (Topic::Kernel(Kind::UsbError) | Topic::Fault(Class::UsbSetup), _) => text!(
             " Bu yuvada şu anda tanınmış aygıt yok; takılı mı, bilinmiyor.",
             " No device is set up at this port now; whether one is plugged in is unknown."
         ),
@@ -453,9 +557,10 @@ fn state(g: &Group, times: usize, c: &Context) -> (State, Text) {
         return (State::Past, why);
     }
     if times > 1 {
+        let starts = starts(g, c);
         let why = text!(l =>
-            format!("Bu sürede {times} ayrı kez oldu.{}", now.get(l)),
-            format!("It happened {times} separate times in this period.{}", now.get(l)));
+            format!("Bu sürede {times} ayrı kez oldu.{}{}", starts.get(l), now.get(l)),
+            format!("It happened {times} separate times in this period.{}{}", starts.get(l), now.get(l)));
         (State::Repeating, why)
     } else {
         let why = text!(l =>
@@ -484,15 +589,17 @@ fn incident(g: &Group, c: &Context) -> Incident {
     // One count for every page; records far apart are a guess beside it.
     let hangs = own.iter().filter_map(|f| f.gpu.as_ref()).map(|x| x.events);
     let times = match hangs.sum() {
-        0 => times(g),
+        0 => times(&g.topic, &g.hits),
         n => n,
     };
     let (state, basis) = state(g, times, c);
     let e = explain::explain(g, c);
+    let lost = unrecovered(g, c);
+    let (weight, gravity) = level::of(g, c, e.weight, &own, lost);
     let links = &c.faults.links;
     let chain = match own.iter().rev().find(|f| f.gpu.is_some()) {
         Some(f) => chain::of(f, texts::events(&own.iter().collect::<Vec<_>>()), links),
-        None if g.topic == Topic::Crash => {
+        None if matches!(g.topic, Topic::Crash(_)) => {
             let mine: Vec<&Link> = (links.iter())
                 .filter(|k| {
                     (g.hits.iter()).any(|r| {
@@ -501,10 +608,21 @@ fn incident(g: &Group, c: &Context) -> Incident {
                     })
                 })
                 .collect();
-            chain::of_program(&mine)
+            let mut all = desktop::tell(g, c).chain;
+            all.extend(chain::of_program(&mine));
+            all
         }
         None => vec![],
     };
+    let hung = own.iter().rev().find(|f| f.class.graphics());
+    let cards = match hung.and_then(|f| Some((f, f.hardware.as_ref()?))) {
+        Some((f, h)) => (c.faults.boots.iter())
+            .find(|b| b.id == f.boot)
+            .map_or_else(Vec::new, |b| desktop::cards(b, &[h.address.as_str()])),
+        None => desktop::cards_of(g, c),
+    };
+    let mut raw: Vec<&Record> = g.hits.iter().chain(&g.with).copied().collect();
+    raw.sort_by(|a, b| b.at.total_cmp(&a.at));
     let source = |r: &Record| match r.program.as_str() {
         "" => r.text.clone(),
         p => format!("{p}: {}", r.text),
@@ -512,10 +630,17 @@ fn incident(g: &Group, c: &Context) -> Incident {
     Incident {
         area: sort::area(&g.topic),
         state,
-        weight: e.weight,
-        minor: e.minor && !(g.topic == Topic::Program && state == State::Ongoing),
+        weight,
+        gravity,
+        minor: e.minor
+            && weight < level::SERIOUS
+            && !(g.topic == Topic::Program && state == State::Ongoing),
         problem: e.problem,
         subject: e.subject,
+        sign: match &g.topic {
+            Topic::Crash(sign) => sign.clone(),
+            _ => String::new(),
+        },
         origin: e.origin,
         meaning: e.meaning,
         codes: codes::of(&g.hits),
@@ -523,18 +648,23 @@ fn incident(g: &Group, c: &Context) -> Incident {
         first: g.hits.first().map(|r| r.at),
         last: g.hits.last().map(|r| r.at),
         times,
-        records: g.hits.len(),
+        records: g.hits.len() + g.with.len(),
+        lines: g.hits.len() + g.with.len() + g.copies,
         hidden: g.hits.is_empty() && c.log.kernel.is_some(),
+        proven: e.proven,
+        likely: e.likely,
         causes: e.causes,
-        remedies: e.remedies,
+        remedies: remedy::ordered(e.remedies),
+        harm: e.harm,
         said: e.said,
         open: e.open,
         together: vec![],
         chain,
-        unrecovered: unrecovered(g, c),
+        cards,
+        unrecovered: lost,
         places: e.places,
         faults: own,
-        raw: (g.hits.iter().rev().take(RAW))
+        raw: (raw.into_iter().take(RAW))
             .map(|r| (r.at, source(r)))
             .collect(),
     }
@@ -548,15 +678,30 @@ pub fn moment(at: f64) -> String {
 }
 
 impl Incident {
-    /// An event of a device that was grave by itself, however it ended.
+    /// An event of a device that was grave by itself, however it ended, or a
+    /// crash that took the session along.
     pub fn grave(&self) -> bool {
-        self.area < Area::Service && self.faults.iter().any(|f| f.peak >= Level::Serious)
+        let program = self.area == Area::Program && self.weight >= level::SERIOUS;
+        program || self.area < Area::Service && self.faults.iter().any(|f| f.peak >= Level::Serious)
     }
 
     /// How often a card that hung did so; `None` for everything else.
     pub fn hangs(&self) -> Option<Text> {
         let own: Vec<&Fault> = self.faults.iter().filter(|f| texts::hung(f)).collect();
         (!own.is_empty()).then(|| texts::counted(&own))
+    }
+
+    /// How many lines the log has, where that is not the number of records.
+    pub fn lines(&self, l: Lang) -> Option<String> {
+        let copies = self.lines.saturating_sub(self.records);
+        let all = self.lines;
+        (copies > 0).then(|| match l {
+            Lang::Tr => format!("günlükte {all} satır, {copies} kopya sayılmadı"),
+            Lang::En => format!(
+                "{all} lines in the log, {copies} {} not counted",
+                if copies == 1 { "copy" } else { "copies" }
+            ),
+        })
     }
 
     /// Whom it struck is not where it came from.
@@ -581,14 +726,17 @@ impl Incident {
         .to_string();
         let at = |v: Option<f64>| v.map_or(none.clone(), moment);
         let hangs: Vec<&Fault> = self.faults.iter().filter(|f| texts::hung(f)).collect();
-        let count = match (self.times, self.records) {
-            (n, r) if n > 0 && !hangs.is_empty() => {
-                let n = texts::counted(&hangs);
-                format!("{} ({r} {})", n.get(l), t("kayıt", "records"))
+        let count = match self.times {
+            0 => none.clone(),
+            n => {
+                let events = match hangs.is_empty() {
+                    true => texts::number(n, "kez", "time"),
+                    false => texts::counted(&hangs),
+                };
+                let records = texts::number(self.records, "kayıt", "record");
+                let lines = self.lines(l).map_or(String::new(), |x| format!("; {x}"));
+                format!("{}, {}{lines}", events.get(l), records.get(l))
             }
-            (0, _) => none.clone(),
-            (n, r) if n == r => format!("{n}"),
-            (n, r) => format!("{n} ({r} {})", t("kayıt", "records")),
         };
         let codes = self.codes.iter();
         // The newest event speaks for the group; all are in the reports.
@@ -602,6 +750,10 @@ impl Incident {
                 let (p, o) = (texts::pattern(f.pattern), texts::ended(f));
                 let first = format!("{} · {}", p.get(l), o.get(l));
                 let first = match texts::events(&hangs) {
+                    // Once in its own start, but not in this group.
+                    0 | 1 if f.pattern == Pattern::Once && self.faults.len() > 1 => {
+                        o.get(l).to_string()
+                    }
                     0 | 1 => first,
                     _ => format!("{}: {first}", t("Son olay", "The last event")),
                 };
@@ -612,6 +764,15 @@ impl Incident {
         let ids = (self.faults.iter().rev().take(MOST_TOGETHER))
             .map(|f| f.id.clone())
             .collect();
+        let level = match self.weight {
+            level::NOTE => Severity::Note,
+            level::WARNING => Severity::Warning,
+            _ => Severity::Serious,
+        };
+        let level = std::iter::once(level.text(l).to_string())
+            .chain(all(&self.gravity))
+            .collect();
+        let [proven, likely, guessed] = CLAIMS.map(|c| c.text(l));
         let origin = self.origin.iter().map(|o| o.get(l).to_string());
         [
             (
@@ -631,7 +792,16 @@ impl Incident {
             ),
             (self.origin_label(l), origin.collect()),
             (t("Donanım", "Hardware"), device),
-            (t("Kurtarma", "Recovery"), ended),
+            (t("Ekran kartları", "Graphics cards"), all(&self.cards)),
+            (t("Önem ve gerekçesi", "Level and why"), level),
+            (t("Zarar ölçütleri", "Signs of harm"), all(&self.harm)),
+            (
+                match newest.is_some_and(texts::recovering) {
+                    true => t("Kurtarma", "Recovery"),
+                    false => t("Sonuç", "Outcome"),
+                },
+                ended,
+            ),
             (t("Olay zinciri", "Chain of events"), all(&self.chain)),
             (t("Olay kimliği", "Event id"), ids),
             (
@@ -646,8 +816,13 @@ impl Incident {
                 self.said.iter().map(|s| s.get(l).to_string()).collect(),
             ),
             (t("Aynı anda", "Same time"), all(&self.together)),
-            (t("Olası neden", "May be due to"), all(&self.causes)),
-            (t("Öneri", "What to do"), all(&self.remedies)),
+            (proven, all(&self.proven)),
+            (likely, all(&self.likely)),
+            (guessed, all(&self.causes)),
+            (
+                t("Öneri", "What to do"),
+                all(&remedy::texts(&self.remedies)),
+            ),
             (t("Bilinmeyen", "Unknown"), all(&self.open)),
         ]
         .into_iter()

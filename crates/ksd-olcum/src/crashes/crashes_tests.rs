@@ -153,3 +153,51 @@ fn whether_anything_records_crashes_is_read_from_the_kernel() {
     assert!(!collected("core"));
     assert!(!collected("|/bin/false"));
 }
+
+const INT3: &str = "traps: chrome[41001] trap int3 ip:651f8e9dac2a sp:1 error:0";
+
+#[test]
+fn lines_the_kernel_tore_apart_are_put_together_by_address() {
+    let other = "traps: chrome[41002] trap int3 ip:6498abc5ac2a sp:1 error:0";
+    let all = joined(
+        vec![
+            line("a", 2000.0, INT3),
+            line("a", 2000.0, other),
+            // The rest of the second one is written first.
+            line("a", 2000.1, "in chrome[c6cac2a,6498a29c6000+e7fa000]"),
+            line("a", 2000.1, "in chrome[c6cac2a,651f85746000+e7fa000]"),
+            line("a", 2000.2, "in libx.so[1,7f0000000000+1000]"),
+        ],
+        vec![],
+    );
+    let keys: Vec<Option<String>> = (all.iter())
+        .map(|r| Some(r.process.as_ref()?.sign.as_ref()?.key()))
+        .collect();
+    let same = Some("breakpoint|chrome+c6cac2a".to_string());
+    // A rest that fits none stays what it was.
+    assert_eq!(keys, [same.clone(), same, None]);
+}
+
+#[test]
+fn a_thread_with_a_name_of_its_own_belongs_to_the_program_it_ran() {
+    let thread = INT3.replace("chrome[41001]", "ThreadPoolForeg[41050]")
+        + " in chrome[c6cac2a,651f85746000+e7fa000]";
+    let all = joined(
+        vec![line("a", 2000.0, &thread)],
+        vec![crash("a", 2001.0, "chrome", 41001, ApportLog)],
+    );
+    assert_eq!(all.len(), 1);
+    let sign = all[0].process.as_ref().unwrap().sign.as_ref().unwrap();
+    assert_eq!(sign.how, How::Breakpoint);
+}
+
+#[test]
+fn of_a_command_line_only_the_kind_of_the_process_is_taken() {
+    assert_eq!(
+        kind("\"/opt/x --type=gpu-process --a=b\")"),
+        Some("gpu-process")
+    );
+    assert_eq!(kind("\"/opt/x --type=renderer\")"), Some("renderer"));
+    assert_eq!(kind("\"/opt/x --type=me@host\")"), None);
+    assert_eq!(kind("\"/opt/x --token=renderer\")"), None);
+}

@@ -2,6 +2,33 @@
 
 [English](CHANGELOG.md)
 
+## 0.9.0-beta.1 (02.01.2027)
+
+Beşinci açık beta. 0.8.0-beta.2 ayarları korunur.
+
+- Çökmeler neyin tutmadığına göre ayrılır: assertion metni, Rust panic, C++ ya da
+  Qt hatası, programdaki yer ya da en üstteki işlevler.
+- Düzeltildi: yalnızca çekirdeğin yazdığı çökmeler eksikti; kendini durduran
+  (`int3`) ya da geçersiz komuta rastlayan programlar da bunlardandı.
+- Masaüstü çökmesi öncesini, oturumun kapanıp kapanmadığını ve birlikte düşen
+  hizmetleri gösterir. Bu hizmetler artık ayrı hata olarak durmaz. Oturumu kapatan
+  çökme ciddidir.
+- PCI ve USB aygıtlarının tek kimliği var: yer, numaralar, ad ve sürücü. Birden çok
+  ekran kartında görüntüyü verenle hata veren ayrı yazılır.
+- Giriş aygıtı, USB kurulumu ve NVMe uyarıları açıklanır. Zararsız yalnızca aygıt
+  çalıştıysa ve aksini gösteren bir şey yoksa denir.
+- Her düzeyin gerekçesi yazılır; kanıtlanan, muhtemel ve doğrulanmamış sayfada ve
+  bütün raporlarda ayrı durur. Öneriler riskini ve geri almayı yazar.
+- Düzeltildi: aralarında bir milisaniyeden az olan aynı metinli kayıtlar kopya
+  sanılıyor, 14 kayıtlı bir olay 4 kayıtla gösteriliyordu. Olaylar, kayıtlar ve
+  günlük satırları ayrı sayılır; yalnızca gerçek kopyalar elenir ve kartta yazılır.
+- Düzeltildi: USB denetleyicisinin hızı "Gbit/s" ortasından bölünüyordu. Her yol
+  kendi satırında durur.
+- Aynı şey iki dilde de tek sözcükle anlatılır; kesinlik dereceleri de böyle.
+- Ubuntu 26.04'te ve ilk kez gerçek bir bilgisayarda Kali Linux'ta sınandı. Intel ve
+  NVIDIA ekran kartları gerçek donanımda hâlâ doğrulanmadı.
+  [Bilinen kısıtlamalar](docs/tr/KISITLAMALAR.md).
+
 ## 0.8.0-beta.2 (31.12.2026)
 
 Dördüncü açık beta. 0.8.0-beta.1 ayarları korunur.

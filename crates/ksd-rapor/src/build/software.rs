@@ -74,7 +74,7 @@ impl Build<'_> {
             columns: vec![
                 self.column("name", "Süreç", "Process"),
                 self.number("pid", "PID", "PID"),
-                data(self.number("parent_pid", "Üst PID", "Parent PID")),
+                data(self.number("parent_pid", "Üst süreç PID", "Parent PID")),
                 self.column("user", "Kullanıcı", "User"),
                 self.number("cpu_percent", "İşlemci", "Processor"),
                 self.number("memory_bytes", "Bellek", "Memory"),

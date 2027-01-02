@@ -1,0 +1,114 @@
+#: source the log of one computer, 2026 and 2027
+#: real-hardware yes
+#: finds serious 3 gnome-shell :: Program crashed
+#: finds warning 1 snap.snapd-desktop-integration.snapd-desktop-integration.service :: Service failed
+#: proven gnome-shell :: meta_kms_update_mode_set
+#: proven gnome-shell :: The graphical session ended: after 3 of 3 crashes
+#: proven gnome-shell :: org.gnome.SettingsDaemon.XSettings.service
+#: proven gnome-shell :: in 3 of 3 crashes
+#: likely gnome-shell :: This crash probably ended the session
+#: likely gnome-shell :: mpris-proxy.service
+#: likely gnome-shell :: The crash probably has to do with this error
+#: unverified gnome-shell :: A bug of the program
+#: chain gnome-shell :: Before: an error of the graphics
+#: cards gnome-shell :: Card that gave the picture at the start: 0000:a7:00.0
+#: cards gnome-shell :: Card the error is about: 0000:a3:00.0
+#: cards gnome-shell :: no screen connected
+# The same check of the desktop fails in three starts. Each time the session
+# ends and up to eight services fall with it. The program had failed to open the
+# card without a screen again 3 hours 12 minutes, 48 minutes and 8 hours before.
+#
+# Kept: the order, the distances, the words of the messages and the models of the
+# cards. Changed: process numbers, addresses, the name of the user, the language
+# of system errors, the name of the X server and the time of the day; the starts are
+# moved closer. Left out: other programs, all but the last graphics error of each
+# process, repeated lines of the kernel and the new session that began a second
+# later. Added: the lines that the first two starts ended in order; the first really
+# ran on for a day and has no record of its end.
+# The service at the end fell on another occasion and belongs to no crash.
+one 5 1000.000 kernel: Linux version 7.0.0-56-generic
+one 6 1000.006 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1000.016 kernel: pci 0000:a7:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1009.578 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+one 6 1009.584 kernel: amdgpu 0000:a3:00.0: [drm] Cannot find any crtc or sizes
+one 6 1009.736 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a7:00.0 on minor 2
+one 6 1009.739 kernel: amdgpu 0000:a7:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+one 4 4454.649 gnome-shell{pid=41001 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Failed to reopen '/dev/dri/card1': GDBus.Error:System.Error.EBUSY: Device or resource busy
+one 6 16000.000 gnome-shell{pid=41001 uid=1000 unit=org.gnome.Shell@ubuntu.service}: libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+one 6 16000.000 gnome-shell{pid=41001 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Bail out! libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+one 2 16000.716 gnome-shell{crash=SIGABRT pid=41001}: gnome-shell: SIGABRT
+one 5 16004.530 journal{pid=41101 uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: Lost connection to Wayland compositor.
+one 5 16004.530 xdg-desktop-portal-gtk{pid=41102 uid=1000 unit=xdg-desktop-portal-gtk.service}: Error reading events from display: Broken pipe
+one 5 16004.530 xdg-desktop-portal-gnome{pid=41103 uid=1000 unit=xdg-desktop-portal-gnome.service}: Lost connection to Wayland compositor.
+one 4 16004.534 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gtk.service}: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+one 4 16004.536 systemd{failed=exit-code uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+one 4 16004.538 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gnome.service}: xdg-desktop-portal-gnome.service: Failed with result 'exit-code'.
+one 4 16004.573 systemd{failed=core-dump uid=1000 unit=org.gnome.Shell@ubuntu.service}: org.gnome.Shell@ubuntu.service: Failed with result 'core-dump'.
+one 4 16004.614 systemd{failed=signal uid=1000 unit=update-notifier-crash.service}: update-notifier-crash.service: Failed with result 'signal'.
+one 6 16004.674 systemd{pid=41900 uid=1000 scope=init.scope}: Stopped target graphical-session.target - Current graphical user session.
+one 6 16004.684 gsd-xsettings{pid=41106 uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: XIO:  fatal IO error 4 (Interrupted system call) on X server ":1"
+one 6 16004.710 update-notifier-crash{pid=41104 uid=1000 unit=update-notifier-crash.service}: ERROR: This program needs a running display server session. Please see "man apport-cli" for a command line version of Apport.
+one 4 16004.724 systemd{failed=exit-code uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: org.gnome.SettingsDaemon.XSettings.service: Failed with result 'exit-code'.
+one 6 16006.029 gdm-autologin]{pid=41901 uid=0 scope=session-2.scope}: pam_unix(gdm-autologin:session): session closed for user demo
+one 6 16006.045 systemd-logind{pid=41902 uid=0}: Removed session 2.
+one 4 16006.051 systemd{failed=exit-code uid=1000 unit=mpris-proxy.service}: mpris-proxy.service: Failed with result 'exit-code'.
+one 6 17000.000 systemd-shutdown: Syncing filesystems and block devices.
+two 5 20000.000 kernel: Linux version 7.0.0-56-generic
+two 6 20000.006 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+two 6 20000.016 kernel: pci 0000:a7:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+two 6 20009.578 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+two 6 20009.584 kernel: amdgpu 0000:a3:00.0: [drm] Cannot find any crtc or sizes
+two 6 20009.736 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a7:00.0 on minor 2
+two 6 20009.739 kernel: amdgpu 0000:a7:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+two 4 22096.071 gnome-shell{pid=41011 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Failed to reopen '/dev/dri/card1': GDBus.Error:System.Error.EBUSY: Device or resource busy
+two 6 25000.000 gnome-shell{pid=41011 uid=1000 unit=org.gnome.Shell@ubuntu.service}: libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+two 6 25000.000 gnome-shell{pid=41011 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Bail out! libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+two 2 25000.910 gnome-shell{crash=SIGABRT pid=41011}: gnome-shell: SIGABRT
+two 5 25007.436 xdg-desktop-portal-gnome{pid=41103 uid=1000 unit=xdg-desktop-portal-gnome.service}: Lost connection to Wayland compositor.
+two 5 25007.438 xdg-desktop-portal-gtk{pid=41102 uid=1000 unit=xdg-desktop-portal-gtk.service}: Error reading events from display: Broken pipe
+two 4 25007.438 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gnome.service}: xdg-desktop-portal-gnome.service: Failed with result 'exit-code'.
+two 5 25007.454 journal{pid=41101 uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: Lost connection to Wayland compositor.
+two 4 25007.457 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gtk.service}: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+two 4 25007.527 systemd{failed=exit-code uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+two 4 25007.572 systemd{failed=core-dump uid=1000 unit=org.gnome.Shell@ubuntu.service}: org.gnome.Shell@ubuntu.service: Failed with result 'core-dump'.
+two 4 25007.573 xdg-desktop-portal-gtk{pid=41105 uid=1000 unit=xdg-desktop-portal-gtk.service}: cannot open display: :0
+two 4 25007.575 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gtk.service}: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+two 4 25007.579 systemd{failed=signal uid=1000 unit=update-notifier-crash.service}: update-notifier-crash.service: Failed with result 'signal'.
+two 6 25007.606 update-notifier-crash{pid=41104 uid=1000 unit=update-notifier-crash.service}: ERROR: This program needs a running display server session. Please see "man apport-cli" for a command line version of Apport.
+two 6 25007.611 systemd{pid=41900 uid=1000 scope=init.scope}: Stopped target graphical-session.target - Current graphical user session.
+two 6 25007.620 gsd-xsettings{pid=41106 uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: XIO:  fatal IO error 4 (Interrupted system call) on X server ":1"
+two 4 25007.641 systemd{failed=exit-code uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: org.gnome.SettingsDaemon.XSettings.service: Failed with result 'exit-code'.
+two 6 25009.038 gdm-autologin]{pid=41901 uid=0 scope=session-2.scope}: pam_unix(gdm-autologin:session): session closed for user demo
+two 6 25009.065 systemd-logind{pid=41902 uid=0}: Removed session 2.
+two 4 25009.095 systemd{failed=exit-code uid=1000 unit=mpris-proxy.service}: mpris-proxy.service: Failed with result 'exit-code'.
+two 4 25009.095 systemd{failed=exit-code uid=1000 unit=obex.service}: obex.service: Failed with result 'exit-code'.
+two 6 26000.000 systemd-shutdown: Syncing filesystems and block devices.
+three 5 30000.000 kernel: Linux version 7.0.0-56-generic
+three 6 30000.006 kernel: pci 0000:a3:00.0: [1002:73bf] type 00 class 0x030000 PCIe Legacy Endpoint
+three 6 30000.016 kernel: pci 0000:a7:00.0: [1002:13c0] type 00 class 0x030000 PCIe Legacy Endpoint
+three 6 30009.578 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+three 6 30009.584 kernel: amdgpu 0000:a3:00.0: [drm] Cannot find any crtc or sizes
+three 6 30009.736 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a7:00.0 on minor 2
+three 6 30009.739 kernel: amdgpu 0000:a7:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+three 4 32625.542 gnome-shell{pid=41021 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Failed to reopen '/dev/dri/card1': GDBus.Error:System.Error.EBUSY: Device or resource busy
+three 6 62000.000 gnome-shell{pid=41021 uid=1000 unit=org.gnome.Shell@ubuntu.service}: libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+three 6 62000.000 gnome-shell{pid=41021 uid=1000 unit=org.gnome.Shell@ubuntu.service}: Bail out! libmutter:ERROR:../src/backends/native/meta-kms-update.c:365:meta_kms_update_mode_set: assertion failed: (meta_kms_crtc_get_device (crtc) == update->device)
+three 2 62000.869 gnome-shell{crash=SIGABRT pid=41021}: gnome-shell: SIGABRT
+three 5 62006.175 xdg-desktop-portal-gnome{pid=41103 uid=1000 unit=xdg-desktop-portal-gnome.service}: Lost connection to Wayland compositor.
+three 5 62006.180 xdg-desktop-portal-gtk{pid=41102 uid=1000 unit=xdg-desktop-portal-gtk.service}: Error reading events from display: Broken pipe
+three 4 62006.184 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gnome.service}: xdg-desktop-portal-gnome.service: Failed with result 'exit-code'.
+three 4 62006.187 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gtk.service}: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+three 5 62006.193 journal{pid=41101 uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: Lost connection to Wayland compositor.
+three 4 62006.237 systemd{failed=exit-code uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+three 4 62006.654 xdg-desktop-portal-gtk{pid=41105 uid=1000 unit=xdg-desktop-portal-gtk.service}: cannot open display: :0
+three 4 62006.655 systemd{failed=exit-code uid=1000 unit=xdg-desktop-portal-gtk.service}: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+three 6 62006.665 update-notifier-crash{pid=41104 uid=1000 unit=update-notifier-crash.service}: ERROR: This program needs a running display server session. Please see "man apport-cli" for a command line version of Apport.
+three 4 62006.683 systemd{failed=exit-code uid=1000 unit=update-notifier-crash.service}: update-notifier-crash.service: Failed with result 'exit-code'.
+three 4 62006.738 systemd{failed=core-dump uid=1000 unit=org.gnome.Shell@ubuntu.service}: org.gnome.Shell@ubuntu.service: Failed with result 'core-dump'.
+three 6 62006.752 systemd{pid=41900 uid=1000 scope=init.scope}: Stopped target graphical-session.target - Current graphical user session.
+three 6 62006.760 gsd-xsettings{pid=41106 uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: XIO:  fatal IO error 4 (Interrupted system call) on X server ":1"
+three 4 62006.780 systemd{failed=exit-code uid=1000 unit=org.gnome.SettingsDaemon.XSettings.service}: org.gnome.SettingsDaemon.XSettings.service: Failed with result 'exit-code'.
+three 6 62008.049 gdm-autologin]{pid=41901 uid=0 scope=session-2.scope}: pam_unix(gdm-autologin:session): session closed for user demo
+three 6 62008.083 systemd-logind{pid=41902 uid=0}: Removed session 2.
+three 4 62008.404 systemd{failed=exit-code uid=1000 unit=mpris-proxy.service}: mpris-proxy.service: Failed with result 'exit-code'.
+three 4 72000.000 systemd{failed=exit-code uid=1000 unit=snap.snapd-desktop-integration.snapd-desktop-integration.service}: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.

@@ -80,14 +80,18 @@ one card: the same device, service or program and the same kind of event.
   since the computer was started, with no later record that it worked. Serious
   events that were recovered stand below it and above everything smaller, even
   when they are over. Smart Diagnosis marks the first kind in the same way.
-- Each card has the first and last time, the count, the meaning of the codes,
-  possible causes, what to do and what stays unknown. A record proves that
+- Each card has the first and last time, the meaning of the codes, possible
+  causes, what to do and what stays unknown. **Times** counts events apart from
+  each other and their records: "1 time, 14 records" is one event the kernel told
+  in 14 lines. If the log holds a record twice, the card names the copy, which is
+  not counted. A record proves that
   something happened, not which part is broken.
 - **Hardware**, **Recovery** and **Event id** appear on errors of devices and
   drivers. The device comes from the PCI list of the start the record is from,
   because addresses can change; if that list is gone, the card says that today's
   list was used. Recovery tells a single event, a repeated error, a failed
-  recovery and a crash the kernel itself recorded apart. For graphics cards it
+  recovery and a crash the kernel itself recorded apart. Where the log tells of no
+  attempt to recover the device, the line is called **Outcome**. For graphics cards it
   counts events, timeouts, resets of one engine and resets of the whole card,
   each as worked, failed or without a recorded result. The same event ids stand
   in the reports.
@@ -100,8 +104,29 @@ one card: the same device, service or program and the same kind of event.
   crashed. It does not prove that the graphics card was the cause.
 - **Program crashed** comes from the kernel, from `systemd-coredump` and from
   Apport, the crash reporter of Ubuntu. One crash that several of them recorded
-  counts once. Reports of Apport are read without marking them as seen; those
+  counts once. Crashes of one program at the same place are one card: the check
+  that failed, the place in the program or the uppermost functions tell one from
+  another, line numbers and addresses do not. A program that stopped itself
+  (`int3`) is not called a segmentation fault. Reports of Apport are read without marking them as seen; those
   that cannot be read this way are left closed, and the page says how many.
+- **Crashes of the desktop** also show what the same process wrote about the
+  graphics before, whether the session ended, and which services fell with it.
+  That the session ended is said only with a record of the login manager, of
+  `systemd-logind` or of your systemd. Services are moved below the crash if they
+  wrote that they lost the screen, or failed while the session ended; others that
+  are only close in time stay cards of their own.
+- **Graphics cards** tells on computers with several cards which one gave the
+  picture at the start and which one the error is about.
+- **Level and why** gives the reason of each level. Serious: the session ended,
+  a device did not recover, data may be lost. Note: no visible effect.
+- **Signs of harm** lists what was looked at before a warning of a driver is
+  called harmless: did the device work, did it come only during setup, was there
+  a reset, a timeout or an error counted. If one is missing, the page says that it
+  is not clear.
+- **Proven**, **Likely cause or effect** and **Unverified possibility** are kept
+  apart on the page and in every report.
+- **What to do** begins with steps without risk. Steps that change something say
+  what they change and how to undo them. The program does none of them itself.
 - **Same time** lists other errors within five seconds. That is a hint,
   not a cause.
 - **Raw records** shows what the log has, word for word. **Kernel log** opens

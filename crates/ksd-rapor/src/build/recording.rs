@@ -110,7 +110,7 @@ impl Build<'_> {
             short: 60,
             columns: vec![
                 self.boot_column(),
-                self.column("quantity", "Ölçüm", "Quantity"),
+                self.column("quantity", "Büyüklük", "Quantity"),
                 self.column("device", "Aygıt", "Device"),
                 self.number("last", "Son", "Last"),
                 self.number("highest_300_seconds", "En yüksek, 5 dk", "Highest, 5 min"),

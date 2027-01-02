@@ -1,0 +1,19 @@
+#: source messages of the NVMe driver; devices and order invented
+#: real-hardware no
+#: finds serious 1 0000:a6:00.0 :: An NVMe disk did not answer
+#: finds note 1 0000:a6:00.0 :: An NVMe disk describes itself incompletely
+#: finds note 1 0000:a4:00.0 :: An NVMe disk describes itself incompletely
+#: harmless 0000:a4:00.0
+# The same odd identity on two disks. One works; the other times out and is reset
+# later, so nothing about it may be called harmless.
+one 5 1000.0 kernel: Linux version 7
+one 6 1000.1 kernel: pci 0000:a4:00.0: [144d:a80a] type 00 class 0x010802 PCIe Endpoint
+one 6 1000.1 kernel: pci 0000:a6:00.0: [15b7:5030] type 00 class 0x010802 PCIe Endpoint
+one 6 1001.0 kernel: nvme nvme0: pci function 0000:a4:00.0
+one 6 1001.0 kernel: nvme nvme1: pci function 0000:a6:00.0
+one 4 1001.1 kernel: nvme nvme0: missing or invalid SUBNQN field.
+one 4 1001.1 kernel: nvme nvme1: missing or invalid SUBNQN field.
+one 6 1001.3 kernel: nvme nvme0: 8/0/0 default/read/poll queues
+one 6 1001.3 kernel: nvme nvme1: 8/0/0 default/read/poll queues
+one 4 1400.0 kernel: nvme nvme1: I/O tag 12 (100c) QID 3 timeout, aborting req_op:READ(0) size:4096
+one 4 1430.0 kernel: nvme nvme1: I/O tag 12 (100c) QID 3 timeout, reset controller

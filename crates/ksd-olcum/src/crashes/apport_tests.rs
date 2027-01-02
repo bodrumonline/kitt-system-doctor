@@ -303,3 +303,24 @@ fn packed_logs_count_and_only_the_period_asked_for() {
     assert_eq!(pids(0.0), [41001, 41002]);
     assert_eq!(pids(numbers("2026-06-01 12:00:30,0").unwrap()), [41002]);
 }
+
+#[test]
+fn the_kind_of_the_process_and_an_assertion_are_kept_without_the_rest() {
+    let f = Folder::new("sign");
+    let path = "/opt/chrome";
+    let log = run(11, 1, 41001, path, "").replace(
+        &format!("--token={SECRET}"),
+        &format!("--type=gpu-process --token={SECRET}"),
+    );
+    f.log("apport.log", &log);
+    let (all, _) = f.read(0.0);
+    assert_eq!(all[0].kind, Some("gpu-process"));
+    assert!(!format!("{all:?}").contains(SECRET));
+
+    let text = report("Mon Jun  1 12:00:01 2026", "/opt/demo", 41002).replace(
+        "Date:",
+        "AssertionMessage: demo: x.c:12: f: Assertion `a == b' failed.\nDate:",
+    );
+    let t = head(text.as_bytes(), |_, _| false).unwrap();
+    assert_eq!(t.sign.unwrap().key(), "assertion|f|a == b");
+}

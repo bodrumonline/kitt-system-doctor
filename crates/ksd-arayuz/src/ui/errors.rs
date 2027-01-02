@@ -184,6 +184,10 @@ impl State {
             )
             .into()
         };
+        let below = match i.lines(lang::current()) {
+            Some(lines) => format!("{below} {}: {lines}.", t("Sayım", "Count")),
+            None => below,
+        };
         let raw = i.raw.iter().map(|(at, text)| Record {
             at: *at,
             text: text.clone(),
@@ -306,8 +310,8 @@ fn heading(i: &Incident) -> &'static str {
             "Events of devices that were not recovered (no record shows that it worked later)",
         ),
         _ if i.grave() => t(
-            "Ciddi donanım olayları (şu anda sürdüğü doğrulanmadı)",
-            "Serious events of devices (not confirmed to go on now)",
+            "Ciddi olaylar (şu anda sürdüğü doğrulanmadı)",
+            "Serious events (not confirmed to go on now)",
         ),
         (_, incidents::State::Repeating) => t("Tekrarlayan", "Repeating"),
         (_, incidents::State::Past) => t("Geçmiş, bir kez oldu", "Past, happened once"),

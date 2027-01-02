@@ -1,0 +1,16 @@
+#: source messages of Xorg, GDK, lightdm and nouveau; order invented
+#: real-hardware no
+#: finds serious 1 Xorg :: Program crashed
+#: proven Xorg :: The graphical session ended
+#: proven Xorg :: xfce4-notifyd.service
+#: likely Xorg :: demo-sync.service
+# Xorg on a card of NVIDIA with nouveau. One service writes that it lost the
+# screen, the other fails at the same time without a word.
+one 5 1000.0 kernel: Linux version 7
+one 6 1000.1 kernel: pci 0000:a1:00.0: [10de:1380] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1003.0 kernel: [drm] Initialized nouveau 1.4.0 for 0000:a1:00.0 on minor 0
+one 2 3000.0 Xorg{crash=SIGSEGV pid=41001}: Xorg: SIGSEGV
+one 4 3000.5 xfce4-notifyd{pid=41002 uid=1000 unit=xfce4-notifyd.service}: cannot open display: :0
+one 4 3000.6 systemd{failed=exit-code uid=1000 unit=xfce4-notifyd.service}: xfce4-notifyd.service: Failed with result 'exit-code'.
+one 4 3000.8 systemd{failed=exit-code uid=1000 unit=demo-sync.service}: demo-sync.service: Failed with result 'exit-code'.
+one 6 3001.0 lightdm{pid=41003 uid=0 scope=lightdm.service}: pam_unix(lightdm:session): session closed for user demo

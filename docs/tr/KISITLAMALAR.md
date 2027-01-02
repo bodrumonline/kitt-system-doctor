@@ -1,6 +1,6 @@
 # Bilinen kısıtlamalar
 
-[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.8.0-beta.2
+[English](../en/LIMITATIONS.md) · [Belgeler](../README.md) · 0.9.0-beta.1
 
 ## Ölçüm
 
@@ -41,11 +41,18 @@
   gerçek, neyin sentetik sınandığı
   [Desteklenen donanımlar](DONANIM.md#günlükteki-hatalar) sayfasındadır.
 - **Çöken programlar**: günlük bir sürecin ne zaman başladığını yazmaz. Bu yüzden
-  bir çökme, ekran kartının yanıtsız kalmasına şimdilik en çok "olası" diye
+  bir çökme, ekran kartının yanıtsız kalmasına şimdilik en çok "muhtemel" diye
   bağlanır, "kesinleşmiş" denmez. Apport günlüğünü
   yaklaşık bir hafta tutar, daha eski çökmeler eksik olabilir. Raporları programı
   çöken kullanıcıya aittir; başkalarınınki açılmaz, yalnızca sayılır. Kapsayıcı
-  içindeki programların adı yazılmamış olabilir. `systemd-coredump` yalnızca
+  içindeki programların adı yazılmamış olabilir. Programın çökmeden önce yazdığı,
+  yalnızca günlüğe düştüyse bulunur. Çökme bildiricisi ve çekirdek satırı yoksa
+  çökme yalnızca başarısız hizmet olarak görünür.
+- **Masaüstü çökmeleri**: gerçek bilgisayarda yalnızca GNOME görüldü. KDE, sway,
+  Hyprland, Xorg, Xfce ve Cinnamon uydurma kayıtlarla denendi. Görüntüyü hangi
+  kartın verdiği yalnızca bilgisayarın açılışı için bilinir. `systemd` ve günlüğü
+  gerekir.
+- **Çökme kayıtları**: `systemd-coredump` yalnızca
   uydurma kayıtlarla sınandı.
 - **Çöküş analizi** yalnızca diske ulaşanı görür. Donmada ya da elektrik
   kesintisinde son saniyeler çoğunlukla eksiktir; öncesinde hiç kayıt olmayan
@@ -107,8 +114,8 @@
 - Yalnızca x86-64. ARM denenmedi.
 - Hizmetler, görevler ve günlük için systemd gerekir. Başka sistemlerde o
   sayfalar boş kalır.
-- Paket yalnızca Ubuntu 26.04 ve Kali 2026.4'e, ikisi de sanal makinede kuruldu.
-  Bkz. [kurulum](KURULUM.md).
+- Paket yalnızca Ubuntu 26.04'e sanal makinede, Kali Linux'a ise hem sanal makinede
+  hem gerçek bir bilgisayarda (7.2.15 çekirdeği, USB bellekten) kuruldu. Bkz. [kurulum](KURULUM.md).
 - GNOME (Wayland) ve XFCE (X11) denendi. KDE Plasma, Cinnamon, COSMIC ve
   diğerleri denenmedi.
 - AMD dışındaki [donanım](DONANIM.md) büyük ölçüde doğrulanmadı.

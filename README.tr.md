@@ -13,9 +13,9 @@ telemetri yok. Bkz. [yayın politikası](docs/YAYIN-POLITIKASI.md).
 
 ![Bir yedekleme yükleme hattını dolduruyor: açılış sayfası hizmeti, zamanlayıcısını, ölçülen gecikmeyi ve çözümü söylüyor](img/overview-tr.png)
 
-> **Herkese açık beta, sürüm 0.8.0-beta.2.** Bir AMD bilgisayarda ve iki sanal
-> makinede geliştirildi ve sınandı. Lütfen [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md)
-> okuyun.
+> **Herkese açık beta, sürüm 0.9.0-beta.1.** Bir AMD bilgisayarda, Ubuntu ve
+> Kali Linux ile, ayrıca sanal makinelerde geliştirildi ve sınandı. Lütfen
+> [bilinen kısıtlamaları](docs/tr/KISITLAMALAR.md) okuyun.
 
 ## Ne yapar
 
@@ -64,18 +64,18 @@ Türkçe ve İngilizce.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS üzerine kurulum
 
-[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb)
-ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.8.0-beta.2/kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256)
+[Paketi](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.9.0-beta.1/kitt-system-doctor_0.9.0-beta.1_amd64.deb)
+ve [SHA-256 özetini](https://github.com/bodrumonline/kitt-system-doctor/releases/download/v0.9.0-beta.1/kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256)
 aynı klasöre indirin, sonra:
 
 ```sh
-sha256sum -c kitt-system-doctor_0.8.0-beta.2_amd64.deb.sha256
-sudo apt install ./kitt-system-doctor_0.8.0-beta.2_amd64.deb
+sha256sum -c kitt-system-doctor_0.9.0-beta.1_amd64.deb.sha256
+sudo apt install ./kitt-system-doctor_0.9.0-beta.1_amd64.deb
 ```
 
 Kaldırmak için: `sudo apt remove kitt-system-doctor`. Ubuntu 26.04 ve Kali
-2026.4 üzerinde kurulup kullanıldı; çalışması beklenen diğer sistemler ve
-sorunların çözümü: [Kurulum ve kaldırma](docs/tr/KURULUM.md).
+Linux üzerinde kuruldu, kullanıldı, kaldırıldı; çalışması beklenen diğer
+sistemler ve sorunların çözümü: [Kurulum ve kaldırma](docs/tr/KURULUM.md).
 
 ## Görüntüler
 
@@ -140,7 +140,8 @@ yardımcıya verip vermeyeceğinize siz karar verirsiniz, program kendiliğinden
   kullanılmazsa bu değerler tahmin ya da alt sınırdır ve öyle işaretlenir.
 - Tek bir AMD bilgisayarda geliştirildi ve sınandı. NVIDIA ve Intel kartlar,
   dizüstü pilleri ve SATA diskler yalnızca taklit sistem dosyalarıyla sınandı
-  ya da hiç sınanmadı. [Donanım listesi](docs/tr/DONANIM.md) bunları ayrı gösterir.
+  ya da hiç sınanmadı. KDE, Sway, Hyprland ve X11 çökmeleri uydurma kayıtlarla
+  denendi. [Donanım listesi](docs/tr/DONANIM.md) bunları ayrı gösterir.
 - Başka kullanıcılara ait olanlar (süreçlerinin disk ve ekran kartı kullanımı,
   Cron görevleri) yönetici yetkisi olmadan okunamaz.
 - Kendi ağ alanındaki kapsayıcılar görülmez.

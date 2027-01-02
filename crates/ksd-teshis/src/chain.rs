@@ -18,7 +18,7 @@ pub fn bond(b: Bond) -> Text {
             "Confirmed: the same process; it began before the card hung and crashed after it"
         ),
         Bond::Likely => text!(
-            "Olası: aynı süreç numarası ve program; sürecin ne zaman başladığı kayıtlı değil",
+            "Muhtemel: aynı süreç numarası ve program; sürecin ne zaman başladığı kayıtlı değil",
             "Likely: the same process number and program; when the process began is not recorded"
         ),
         Bond::Near => text!(
@@ -97,12 +97,12 @@ fn step(acts: &[&Act], named: bool) -> Text {
         Text::default()
     } else if !named {
         text!(
-            " · Olası: sürücü kartın adresini yazmadı",
+            " · Muhtemel: sürücü kartın adresini yazmadı",
             " · Likely: the driver did not write the address of the card"
         )
     } else if hang && acts.iter().any(|a| foreign(&a)) {
         text!(
-            " · Olası: aynı kart, ama başka bir motor",
+            " · Muhtemel: aynı kart, ama başka bir motor",
             " · Likely: the same card, but another engine"
         )
     } else {

@@ -1,0 +1,29 @@
+#: source the log of one computer, 2026 and 2027
+#: real-hardware yes
+#: finds warning 4 chrome :: Program stopped itself
+#: finds warning 1 chrome :: Program stopped itself
+#: finds warning 1 chrome :: Program crashed
+#: finds warning 2 chrome :: Program crashed
+#: proven chrome :: chrome, offset c6cac2a
+#: not chrome :: segmentation
+# A browser stops itself (int3) four times at one place and once at another, and
+# runs into an invalid instruction three times at two places. No crash reporter
+# has an entry: the program catches the signal itself. Two lines at the same time
+# are torn and their ends are written first.
+#
+# Kept: the order, the distances, the kind and the place within the program.
+# Changed: process numbers, the addresses in memory and the time of the day.
+# Added: the line that the first start ended in order.
+one 5 1000.000 kernel: Linux version 7.0.0-56-generic
+one 6 5000.000 kernel: traps: chrome[41001] trap int3 ip:550009294c2a sp:7ffd00001000 error:0 in chrome[c6cac2a,550000000000+e7fa000]
+one 6 5004.890 kernel: traps: chrome[41002] trap int3 ip:551009294c2a sp:7ffd00001000 error:0
+one 6 5004.890 kernel: traps: chrome[41003] trap int3 ip:552009294c2a sp:7ffd00001000 error:0
+one 6 5004.891 kernel: in chrome[c6cac2a,551000000000+e7fa000]
+one 6 5004.891 kernel: in chrome[c6cac2a,552000000000+e7fa000]
+one 6 19910.177 kernel: traps: chrome[41004] trap int3 ip:550009294c2a sp:7ffd00001000 error:0 in chrome[c6cac2a,550000000000+e7fa000]
+one 6 30000.000 systemd-shutdown: Syncing filesystems and block devices.
+two 5 40000.000 kernel: Linux version 7.0.0-56-generic
+two 6 90000.000 kernel: traps: chrome[41011] trap invalid opcode ip:55000242d793 sp:7ffd00001000 error:0 in chrome[5863793,550000000000+e7fa000]
+two 6 90000.029 kernel: traps: chrome[41012] trap int3 ip:550002374304 sp:7ffd00001000 error:0 in chrome[57aa304,550000000000+e7fa000]
+two 6 90000.035 kernel: traps: chrome[41013] trap invalid opcode ip:55000244dcc3 sp:7ffd00001000 error:0 in chrome[5883cc3,550000000000+e7fa000]
+two 6 90000.040 kernel: traps: chrome[41014] trap invalid opcode ip:55000244dcc3 sp:7ffd00001000 error:0 in chrome[5883cc3,550000000000+e7fa000]

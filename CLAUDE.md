@@ -137,6 +137,17 @@ for Linux that is meant to explain *why* a machine is slow. Forked from rproc
   Apport takes a report that was read for seen. If that is refused, the report
   stays closed and is counted as a `Gap`; never fall back to an ordinary read, also
   not in scripts or while debugging.
+- A crash has a signature, `crashes::sign`: what failed and where, without line
+  numbers, addresses or process numbers. The same signature is one incident.
+- `crashes::desktop` keeps a crash of the desktop, the end of the session and the
+  services that fell apart. The session ended only with a record of its own
+  (`Witness`); a service belongs to the crash only with a `Tie`, never by time alone.
+- A warning is harmless only by `faults::Harm::none`, never by its words. A new
+  class that can be harmless is added to `harm::weighed`.
+- The level of an incident comes from `incidents/level.rs`, with its reasons.
+  Inferences stand in `likely` or `causes` and say "probably" in both languages.
+- `ksd-olcum/src/cases` holds whole logs, `recorded` or `synthetic`, with all they
+  must show; a new rule gets a case that triggers it and a look-alike.
 - `texts::unrecovered` decides for incidents and diagnosis alike what is shown as
   not recovered. It is no `State::Ongoing`: nothing was measured now.
 - A PCI address means something only within its own start; `Match` says where

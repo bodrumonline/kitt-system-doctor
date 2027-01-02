@@ -72,7 +72,7 @@ pub(super) fn find(records: &[Record], all: &[Fault], boots: &[Boot]) -> Vec<Lin
 }
 
 fn device(f: &Fault) -> Option<&str> {
-    f.hardware.as_ref().map(|h| h.bdf.as_str())
+    f.hardware.as_ref().map(|h| h.address.as_str())
 }
 
 fn of(r: &Record, hangs: &[Hang]) -> Vec<Link> {

@@ -6,7 +6,8 @@
 
 | Sürüm | Güvenlik düzeltmesi |
 |---|---|
-| 0.8.0-beta | var |
+| 0.9.0-beta | var |
+| 0.8.0-beta | yok, lütfen güncelleyin |
 | 0.7.0-beta | yok, lütfen güncelleyin |
 | 0.6.0-beta | yok, lütfen güncelleyin |
 | önceki sınama derlemeleri | yok |

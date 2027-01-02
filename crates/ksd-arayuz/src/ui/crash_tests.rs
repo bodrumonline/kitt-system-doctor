@@ -42,7 +42,7 @@ fn steps_count_back_before_the_end_and_forward_after_it() {
 fn a_moved_device_is_shown_with_its_address_of_today() {
     let s = state();
     let all = &s.past().unwrap().gear;
-    let moved = all.iter().find(|g| g.hardware.bdf == "0000:72:00.0");
+    let moved = all.iter().find(|g| g.hardware.address == "0000:72:00.0");
     let line = gear(moved.unwrap(), Lang::En);
     assert!(line.body.contains("0000:73:00.0") && line.body.contains("1002:13c0"));
 }

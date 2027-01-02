@@ -280,7 +280,9 @@ fn gear(g: &Gear, l: Lang) -> NamedLine {
             "not visible on the computer today",
         )
         .into(),
-        [one] if *one == h.bdf => t("bugün de aynı adreste", "at the same address today").into(),
+        [one] if *one == h.address => {
+            t("bugün de aynı adreste", "at the same address today").into()
+        }
         others => format!(
             "{} {}",
             t("bugünkü adresi", "address today"),
@@ -289,7 +291,7 @@ fn gear(g: &Gear, l: Lang) -> NamedLine {
     };
     let mut body = [
         crash::role(g.role).get(l).to_string(),
-        h.bdf.clone(),
+        h.address.clone(),
         id.unwrap_or_default(),
         today,
         texts::matched(h.matched).get(l).to_string(),

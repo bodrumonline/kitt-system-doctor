@@ -1,0 +1,16 @@
+#: source written by hand after the lines of amdgpu
+#: real-hardware no
+#: finds warning 2 0000:a3:00.0 :: Invalid memory access on the graphics card
+#: counts 2 4 7 0000:a3:00.0
+# Look-alike of `recorded/one_fault_in_many_equal_lines`: here the log holds two
+# of the records a second and a third time, with the same microsecond. Those are
+# copies. The same words 0.6 ms and five minutes later are records of their own.
+one 5 1000.000000 kernel: Linux version 7.0.0-generic
+one 6 1008.018000 kernel: [drm] Initialized amdgpu 3.64.0 for 0000:a3:00.0 on minor 1
+one 3 2000.000100 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 2000.000100 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 2000.000400 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 2000.000400 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 2000.000400 kernel: amdgpu 0000:a3:00.0: GCVM_L2_PROTECTION_FAULT_STATUS:0x00801A31
+one 3 2000.000700 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)
+one 3 2300.000100 kernel: amdgpu 0000:a3:00.0: [gfxhub] page fault (src_id:0 ring:24 vmid:8 pasid:469)

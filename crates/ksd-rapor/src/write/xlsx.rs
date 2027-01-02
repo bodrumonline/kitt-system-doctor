@@ -298,7 +298,7 @@ fn block(s: &mut Sheet, b: &Block, l: Lang) {
             let head = [
                 t(l, "Süreç", "Process"),
                 "PID",
-                t(l, "Üst PID", "Parent PID"),
+                t(l, "Üst süreç PID", "Parent PID"),
                 t(l, "Birim", "Unit"),
                 t(l, "Ölçülen", "Measured"),
             ];

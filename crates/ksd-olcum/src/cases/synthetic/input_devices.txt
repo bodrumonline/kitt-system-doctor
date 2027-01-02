@@ -1,0 +1,20 @@
+#: source messages of the HID core; devices and order invented
+#: real-hardware no
+#: finds note 1 Demo Gamepad :: An input device describes its functions wrongly (HID)
+#: finds warning 1 Demo Receiver :: An input device describes its functions wrongly (HID)
+#: harmless Demo Gamepad
+#: not Demo Gamepad :: ecover
+#: not Demo Receiver :: ecover
+# A gamepad with an odd description that works, one whose only function found no
+# driver, and the lines of an ordinary mouse, which say nothing.
+one 5 1000.0 kernel: Linux version 7
+one 6 1002.0 kernel: usb 1-1: New USB device found, idVendor=057e, idProduct=2009, bcdDevice= 2.00
+one 6 1002.0 kernel: usb 1-1: Product: Demo Gamepad
+one 4 1002.5 kernel: hid-generic 0003:057E:2009.0001: unknown main item tag 0x0
+one 6 1002.6 kernel: hid-generic 0003:057E:2009.0001: input,hidraw0: USB HID v1.11 Gamepad [Demo Gamepad] on usb-0000:a5:00.0-1/input0
+one 6 1003.0 kernel: usb 1-2: New USB device found, idVendor=045e, idProduct=0745, bcdDevice= 1.00
+one 6 1003.0 kernel: usb 1-2: Product: Demo Receiver
+one 3 1003.5 kernel: hid-generic 0003:045E:0745.0002: item fetching failed at offset 12/15
+one 3 1003.5 kernel: hid-generic 0003:045E:0745.0002: probe with driver hid-generic failed with error -22
+one 6 1004.0 kernel: usb 1-3: New USB device found, idVendor=046d, idProduct=c077, bcdDevice=72.00
+one 6 1004.5 kernel: hid-generic 0003:046D:C077.0003: input,hidraw1: USB HID v1.11 Mouse [Demo Mouse] on usb-0000:a5:00.0-3/input0

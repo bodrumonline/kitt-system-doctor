@@ -5,7 +5,8 @@ use ksd_olcum::faults::gpu::Course;
 use ksd_olcum::faults::{Bond, Fault, Link};
 use ksd_teshis::faults as texts;
 use ksd_teshis::finding::{Finding, Place, Standing, label};
-use ksd_teshis::incidents::{self, Incident, State};
+use ksd_teshis::incidents::{self, Claim, Incident, State};
+use ksd_teshis::remedy;
 use ksd_teshis::text::{Lang, Text};
 use ksd_teshis::{Certainty, Severity};
 
@@ -219,6 +220,11 @@ impl Build<'_> {
             label: self.t(tr, en).into(),
             lines,
         };
+        let claim = |key, c: Claim, lines| Part {
+            key,
+            label: c.text(l).into(),
+            lines: self.lines(lines),
+        };
         let codes = i.codes.iter();
         let known = |v: &str| (!v.is_empty()).then(|| v.to_string()).into_iter().collect();
         let parts = [
@@ -235,6 +241,24 @@ impl Build<'_> {
                 lines: i.origin.iter().map(|o| o.get(l).into()).collect(),
             },
             part("recovery", "Kurtarma", "Recovery", recovery(i, l)),
+            part(
+                "level_reasons",
+                "Önemin gerekçesi",
+                "Why this level",
+                self.lines(&i.gravity),
+            ),
+            part(
+                "cards",
+                "Ekran kartları",
+                "Graphics cards",
+                self.lines(&i.cards),
+            ),
+            part(
+                "harm",
+                "Zarar ölçütleri",
+                "Signs of harm",
+                self.lines(&i.harm),
+            ),
             part(
                 "chain",
                 "Olay zinciri",
@@ -265,27 +289,26 @@ impl Build<'_> {
                 "At the same time (not proven to be a cause)",
                 self.lines(&i.together),
             ),
-            part(
-                "causes",
-                "Olası nedenler",
-                "Possible causes",
-                self.lines(&i.causes),
-            ),
+            claim("proven", Claim::Proven, &i.proven),
+            claim("likely", Claim::Likely, &i.likely),
+            claim("causes", Claim::Guessed, &i.causes),
             part("unknown", "Bilinmeyen", "Unknown", self.lines(&i.open)),
             part(
                 "remedies",
                 "Çözüm önerileri",
                 "What to do",
-                self.lines(&i.remedies),
+                self.lines(&remedy::texts(&i.remedies)),
             ),
         ];
         Item {
-            key: format!(
-                "log|{}|{}|{}",
-                i.area.text(Lang::En),
-                i.problem.en,
-                i.subject
-            ),
+            key: {
+                let area = i.area.text(Lang::En);
+                let key = format!("log|{area}|{}|{}", i.problem.en, i.subject);
+                match i.sign.as_str() {
+                    "" => key,
+                    sign => format!("{key}|{sign}"),
+                }
+            },
             title: match i.subject.as_str() {
                 s if s.is_empty() || i.problem.get(l).contains(s) => i.problem.get(l).into(),
                 s => format!("{}: {s}", i.problem.get(l)),
@@ -545,7 +568,7 @@ impl Build<'_> {
                     data(self.column("driver", "Sürücü", "Driver")),
                     data(self.column("parts", "Bölüm", "Part")),
                     data(self.number("records", "Kayıt", "Records")),
-                    data(self.column("recovery", "Kurtarma", "Recovery")),
+                    data(self.column("recovery", "Sonuç", "Outcome")),
                     data(self.column("certainty", "Kesinlik", "Certainty")),
                     data(self.column("related", "İlgili olaylar", "Related events")),
                     data(self.column("record", "Son kayıt", "Newest record")),
@@ -574,7 +597,7 @@ impl Build<'_> {
                             Cell::Time(f.first),
                             Cell::plain(texts::about(f.class).title.get(l)),
                             Some(f.subject()).filter(|s| !s.is_empty()).map_or_else(unnamed, Cell::Text),
-                            h.map_or_else(unnamed, |h| Cell::plain(&h.bdf)),
+                            h.map_or_else(unnamed, |h| Cell::plain(&h.address)),
                             Cell::plain(texts::level(f.level).get(l)),
                             Cell::plain(texts::pattern(f.pattern).get(l)),
                             Cell::Number(f.times as f64, f.times.to_string()),
@@ -657,6 +680,7 @@ impl Build<'_> {
                 self.column("last", "Son", "Last"),
                 self.number("times", "Kez", "Times"),
                 self.number("records", "Kayıt", "Records"),
+                self.number("lines", "Günlük satırı", "Log lines"),
                 self.column("minor", "Önemsiz", "Unimportant"),
             ],
             rows: (all.iter())
@@ -670,6 +694,7 @@ impl Build<'_> {
                         time(i.last, i.hidden),
                         count(i.times, i),
                         count(i.records, i),
+                        count(i.lines, i),
                         Cell::plain(if i.minor { self.t("evet", "yes") } else { "" }),
                     ]
                 })

@@ -1,0 +1,21 @@
+#: source messages of GNOME, gdm and systemd; order invented
+#: real-hardware no
+#: finds warning 2 gnome-shell :: Program crashed
+#: finds warning 1 demo-sync.service :: Service failed
+#: unknown gnome-shell :: The session had begun to close before the crash
+#: not gnome-shell :: This crash probably ended the session
+# Look-alikes of a crash that ends the session: in the first start the user logs
+# out and the program crashes while it closes, in the second the computer is being
+# shut down.
+one 5 1000.0 kernel: Linux version 7
+one 6 2990.0 systemd{pid=41900 uid=1000 scope=init.scope}: Stopped target graphical-session.target - Current graphical user session.
+one 4 3000.0 gnome-shell{pid=41001 uid=1000 unit=org.gnome.Shell@wayland.service}: x
+one 2 3000.0 gnome-shell{crash=SIGSEGV pid=41001}: gnome-shell: SIGSEGV
+one 4 3001.0 systemd{failed=exit-code uid=1000 unit=demo-sync.service}: demo-sync.service: Failed with result 'exit-code'.
+one 6 3002.0 gdm-password]{pid=41901 uid=0 scope=session-2.scope}: pam_unix(gdm-password:session): session closed for user demo
+one 6 4000.0 systemd-shutdown: Syncing filesystems and block devices.
+two 5 11000.0 kernel: Linux version 7
+two 6 13000.0 gnome-shell{pid=41011 uid=1000 unit=org.gnome.Shell@wayland.service}: x
+two 2 13000.0 gnome-shell{crash=SIGSEGV pid=41011}: gnome-shell: SIGSEGV
+two 6 13002.0 gdm-password]{pid=41911 uid=0 scope=session-2.scope}: pam_unix(gdm-password:session): session closed for user demo
+two 6 13005.0 systemd-shutdown: Syncing filesystems and block devices.

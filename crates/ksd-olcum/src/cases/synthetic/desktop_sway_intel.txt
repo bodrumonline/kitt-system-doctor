@@ -1,0 +1,19 @@
+#: source messages of sway, wlroots, glibc, logind and xe; order invented
+#: real-hardware no
+#: finds serious 1 sway :: Program crashed
+#: finds warning 1 0000:a2:00.0 :: The graphics card did not answer
+#: proven sway :: wlr_output_commit
+#: proven sway :: a record of systemd-logind
+#: likely sway :: This crash probably ended the session
+#: chain sway :: The session ended
+# A hang of the card, 20 minutes later a crash. Nothing says that the session
+# belongs to systemd of the user; logind alone tells that it ended.
+one 5 1000.0 kernel: Linux version 7
+one 6 1000.1 kernel: pci 0000:a2:00.0: [8086:e20b] type 00 class 0x030000 PCIe Endpoint
+one 6 1003.0 kernel: [drm] Initialized xe 1.1.0 for 0000:a2:00.0 on minor 0
+one 5 2000.0 kernel: xe 0000:a2:00.0: [drm] GT0: Timedout job: seqno=1000, lrc_seqno=1000, guc_id=5, flags=0x0 in demo [41050]
+one 6 2000.1 kernel: xe 0000:a2:00.0: [drm] GT0: reset queued
+one 6 2000.3 kernel: xe 0000:a2:00.0: [drm] GT0: reset done
+one 6 3200.0 sway{pid=41001 uid=1000 scope=session-4.scope}: sway: ../types/output/output.c:712: wlr_output_commit_state: Assertion `output->enabled' failed.
+one 2 3200.1 sway{crash=SIGABRT pid=41001}: sway: SIGABRT
+one 6 3200.6 systemd-logind{pid=41003 uid=0}: Removed session 4.

@@ -1,0 +1,19 @@
+#: source messages of KDE, Xfce, Cinnamon and Xwayland; order invented
+#: real-hardware no
+#: finds warning 1 plasmashell :: Program crashed
+#: finds warning 1 xfwm4 :: Program crashed
+#: finds warning 1 cinnamon :: Program crashed
+#: finds warning 1 Xwayland :: Program crashed
+#: finds warning 1 gdm-x-session :: Program crashed
+#: unknown plasmashell :: No record shows that the session ended
+#: unknown xfwm4 :: No record shows that the session ended
+#: unknown cinnamon :: No record shows that the session ended
+#: unknown Xwayland :: No record shows that the session ended
+# Parts of a desktop that crash while the screen goes on. None of them may be told
+# as the end of a session.
+one 5 1000.0 kernel: Linux version 7
+one 2 3000.0 plasmashell{crash=SIGSEGV pid=41001}: plasmashell: SIGSEGV
+one 2 4000.0 xfwm4{crash=SIGSEGV pid=41002}: xfwm4: SIGSEGV
+one 2 5000.0 cinnamon{crash=SIGSEGV pid=41003}: cinnamon: SIGSEGV
+one 2 6000.0 Xwayland{crash=SIGABRT pid=41004}: Xwayland: SIGABRT
+one 2 7000.0 gdm-x-session{crash=SIGSEGV pid=41005}: gdm-x-session: SIGSEGV

@@ -1,6 +1,6 @@
 # Known limits
 
-[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.8.0-beta.2
+[Türkçe](../tr/KISITLAMALAR.md) · [Documents](../README.md) · 0.9.0-beta.1
 
 ## Measurement
 
@@ -45,7 +45,14 @@
   confirmed. Apport keeps its log for
   about a week, so older crashes may be missing. Its reports belong to the user
   whose program crashed; those of others are not opened, only counted. Programs
-  in containers may be recorded without a name. `systemd-coredump` was tried only
+  in containers may be recorded without a name. What a program wrote before it
+  crashed is found only if it went to the log. Without a crash reporter and
+  without a line of the kernel, a crash shows only as a failed service.
+- **Crashes of the desktop**: only GNOME was seen on a real computer. KDE, sway,
+  Hyprland, Xorg, Xfce and Cinnamon were tried with invented records. Which card
+  gave the picture is known only for the start of the computer. `systemd` and its
+  journal are needed.
+- **Crash records**: `systemd-coredump` was tried only
   with invented records.
 - **Crash analysis** sees only what reached the disk. In a freeze or a power cut
   the last seconds are usually missing, and a crash without any record before it
@@ -109,8 +116,9 @@
 - x86-64 only. ARM was not tried.
 - systemd is required for services, jobs and the log. Elsewhere those pages stay
   empty.
-- The package was installed only on Ubuntu 26.04 and Kali 2026.4, both in
-  virtual machines. See [install](INSTALL.md).
+- The package was installed only on Ubuntu 26.04, in a virtual machine, and on
+  Kali Linux, in a virtual machine and on one real computer (kernel 7.2.15,
+  started from a USB stick). See [install](INSTALL.md).
 - GNOME (Wayland) and XFCE (X11) were tried. KDE Plasma, Cinnamon, COSMIC and
   others were not.
 - [Hardware](HARDWARE.md) that is not AMD is largely unverified.

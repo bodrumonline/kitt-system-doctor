@@ -158,7 +158,7 @@ export component Reports inherits VerticalLayout {
                 spacing: 6px;
                 Toggle { text: Lang.tr ? "Yeni rapor" : "New report"; checked: !root.comparing; toggled => { root.show-compare(false); } }
                 Toggle { text: Lang.tr ? "Karşılaştır" : "Compare"; checked: root.comparing; toggled => { root.show-compare(true); } }
-                if root.running: SmallButton { height: 28px; text: Lang.tr ? "İptal" : "Cancel"; clicked => { root.cancel(); } }
+                if root.running: SmallButton { height: 28px; text: Lang.tr ? "Vazgeç" : "Cancel"; clicked => { root.cancel(); } }
                 if !root.running: MainButton {
                     text: root.comparing ? (Lang.tr ? "Karşılaştırmayı oluştur" : "Create comparison") : (Lang.tr ? "Rapor Oluştur" : "Generate Report");
                     clicked => { root.begin(); }

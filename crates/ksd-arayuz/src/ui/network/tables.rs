@@ -224,7 +224,7 @@ pub fn udp_note(counted: Option<&Counted>) -> String {
             pct((share * 100.0).min(100.0), 0),
             t(
                 "kadarını açıklıyor; bilgisayarın kendi içindeki UDP de sayılır.",
-                "of the UDP estimate of that time; UDP inside this machine counts too."
+                "of the UDP estimate of that time; UDP inside this computer counts too."
             )
         );
     }

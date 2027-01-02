@@ -79,7 +79,7 @@ fn a_crash_belongs_to_the_card_that_named_it() {
     let f = find_on(&l, &Host::none());
     let card = |id: &str| {
         let f = f.all.iter().find(|f| f.id == id).unwrap();
-        f.hardware.as_ref().unwrap().bdf.clone()
+        f.hardware.as_ref().unwrap().address.clone()
     };
     let got: Vec<_> = (f.links.iter())
         .map(|l| (l.pid, card(&l.fault), l.bond))

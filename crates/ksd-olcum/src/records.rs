@@ -4,13 +4,13 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
-use crate::crashes::{self, Gap, Process, Source};
+use crate::crashes::{self, Gap, Process, Source, sign};
 use crate::faults;
 use crate::journal;
 use crate::reading::Why;
 use crate::tape::{self, Event, Tape};
 
-const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT,COREDUMP_PID";
+const FIELDS: &str = "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_TRANSPORT,MESSAGE_ID,UNIT,USER_UNIT,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,JOB_RESULT,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT,COREDUMP_PID,_UID";
 /// Without the message, which holds the calls of every thread, and without the
 /// command line, environment and memory the journal has of the same crash.
 const CRASH_FIELDS: &str = "--output-fields=PRIORITY,MESSAGE_ID,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,COREDUMP_UNIT,COREDUMP_USER_UNIT,COREDUMP_PID,COREDUMP_TIMESTAMP";
@@ -21,7 +21,7 @@ const STARTING: &str = "7d4958e842da4a758f6c1cdc7b36dcc5";
 const UNIT_FAILED: &str = "d9b373ed55a64feb8242e02dbe79a49c";
 const START_FAILED: &str = "be02cf6855d2428ba40df7e9d022f03d";
 const EXITED: &str = "98e322203f7a4ed290d09fe03c09fe15";
-const CRASHED: &str = "fc2e22bc6ee647b6b90729ab34a250b1";
+pub(crate) const CRASHED: &str = "fc2e22bc6ee647b6b90729ab34a250b1";
 
 /// What systemd itself says with a record.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +50,8 @@ pub struct Record {
     /// The unit the record is about or comes from.
     pub unit: Option<String>,
     pub user: bool,
+    /// Who wrote it; of a unit of a user that user's own systemd.
+    pub uid: Option<u32>,
     pub note: Option<Note>,
     /// Of a crash: the process it was.
     pub process: Option<Process>,
@@ -74,7 +76,7 @@ pub struct Log {
 }
 
 /// Programs that tell about the system as a whole.
-const SYSTEM: [&str; 3] = ["systemd-shutdown", "systemd-journald", "systemd-oomd"];
+pub(crate) const SYSTEM: [&str; 3] = ["systemd-shutdown", "systemd-journald", "systemd-oomd"];
 
 const KERNEL: [&str; 7] = [
     "_TRANSPORT=kernel",
@@ -109,6 +111,7 @@ pub fn read(since: f64) -> Result<Log, Why> {
         let started = export(&[&ids[0], &ids[1]], since - 86_400.0)?;
         out.commands = commands(&started);
     }
+    crashes::desktop::add(&mut out.records, since);
     Ok(out)
 }
 
@@ -223,10 +226,13 @@ fn order(records: &[Record]) -> Vec<String> {
 
 fn known(text: &str) -> bool {
     journal::kernel(text).is_some()
-        || faults::line::line(text).is_some()
+        || faults::read(text).is_some()
         || text.contains("reset succeeded")
         || text.starts_with("oom-kill:")
-        || text.contains("segfault at")
+        // Only a remark to the kernel; a program that catches its signals leaves
+        // no other record.
+        || sign::fallen(text).is_some()
+        || sign::is_torn(text)
         || text.contains("apparmor=\"DENIED\"")
 }
 
@@ -244,7 +250,7 @@ fn export_with(fields: &str, matches: &[&str], since: f64) -> Result<String, Why
 /// `KEY=value` lines, an empty line after each record. A value that holds a
 /// line break comes as `KEY`, its length in eight bytes and the value; such a
 /// record is read as far as its lines allow.
-fn entries(text: &str) -> impl Iterator<Item = HashMap<&str, &str>> {
+pub(crate) fn entries(text: &str) -> impl Iterator<Item = HashMap<&str, &str>> {
     text.split("\n\n").map(|entry| {
         entry
             .lines()
@@ -312,6 +318,7 @@ fn parse(text: &str) -> Vec<Record> {
                 program: program.to_string(),
                 unit: unit.map(str::to_string),
                 user: user.is_some(),
+                uid: get("_UID").and_then(|u| u.parse().ok()),
                 note: note.map(|n| result_from(n, &text)),
                 process,
                 text,

@@ -225,15 +225,14 @@ fn groups(now: &Now, controllers: &[Controller]) -> Vec<Group> {
         ));
     }
     let mut ports = Group::new(t("USB denetleyicileri", "USB controllers"));
-    // USB 2 and USB 3 of one controller are two buses to the kernel.
+    // USB 2 and USB 3 of one controller are two buses to the kernel. Each has its
+    // own line, as a line may break behind the stroke of "Gbit/s".
     let mut by_chip: Vec<(&str, Vec<String>)> = Vec::new();
     for c in controllers {
-        let text = format!(
-            "{} {} {}",
-            t("yol", "bus"),
-            c.bus,
-            c.mbps.map_or(String::new(), speed)
-        );
+        let bus = format!("{} {}", t("yol", "bus"), c.bus);
+        let text = c
+            .mbps
+            .map_or(bus.clone(), |m| format!("{bus}: {}", speed(m)));
         match by_chip.iter_mut().find(|(a, _)| *a == c.address) {
             Some((_, all)) => all.push(text),
             None => by_chip.push((&c.address, vec![text])),
@@ -241,7 +240,7 @@ fn groups(now: &Now, controllers: &[Controller]) -> Vec<Group> {
     }
     for (address, buses) in by_chip {
         let name = now.names.get(address).map_or(address, |n| n.as_str());
-        ports = ports.row(&format!("{name} ({address})"), buses.join(" · "));
+        ports = ports.row(&format!("{name} ({address})"), buses.join("\n"));
     }
     ports = ports.note(t(
         "Aygıtın bağlantı noktası, bağlı olduğu yolun numarasıyla başlar: 1-2.4, yol 1 demektir.",

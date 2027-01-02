@@ -19,6 +19,7 @@ use ksd_teshis::crash;
 use ksd_teshis::evidence::UnitUse;
 use ksd_teshis::finding::{Finding, Place, Taken, Who};
 use ksd_teshis::incidents::{Area, Incident, State};
+use ksd_teshis::remedy::Remedy;
 use ksd_teshis::setup::{Notes, Told};
 use ksd_teshis::text::{Lang, Text};
 use ksd_teshis::{Certainty, Report, Severity};
@@ -85,6 +86,7 @@ pub fn incident(problem: &str, subject: &str, state: State, last: f64) -> Incide
         minor: false,
         problem: both(problem),
         subject: subject.into(),
+        sign: String::new(),
         origin: None,
         meaning: both("systemd counts it as failed"),
         codes: vec![("1".into(), both("general error"))],
@@ -93,9 +95,15 @@ pub fn incident(problem: &str, subject: &str, state: State, last: f64) -> Incide
         last: Some(last),
         times: 2,
         records: 4,
+        lines: 5,
         hidden: false,
+        proven: vec![both("The program wrote that a check failed")],
+        likely: vec![both("The card could not be opened before")],
         causes: vec![both("A wrong setting")],
-        remedies: vec![both("Read its own records")],
+        remedies: vec![Remedy::free(both("Read its own records"))],
+        harm: vec![],
+        gravity: vec![both("A service could not do its work")],
+        cards: vec![],
         said: None,
         open: vec![],
         chain: vec![],

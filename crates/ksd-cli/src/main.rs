@@ -227,7 +227,7 @@ fn summary(lang: Lang) -> ExitCode {
         );
         println!(
             "  {}  {} / {}",
-            t("saat     ", "clocks   "),
+            t("frekans  ", "clocks   "),
             show(lang, &g.clock_mhz, |v| format!("{v} MHz")),
             show(lang, &g.mem_clock_mhz, |v| format!("{v} MHz"))
         );

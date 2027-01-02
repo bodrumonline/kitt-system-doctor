@@ -80,27 +80,50 @@ aynı aygıt, hizmet ya da program ve aynı tür olay.
   olayıdır. Kurtarılmış ciddi olaylar bunun altında, bitmiş olsalar bile daha
   küçük her şeyin üstünde durur. Akıllı Teşhis de ilk türü aynı biçimde
   işaretler.
-- Her kartta ilk ve son zaman, tekrar sayısı, kodların anlamı, olası nedenler,
-  öneriler ve bilinmeyenler vardır. Kayıt bir şeyin olduğunu kanıtlar, hangi
+- Her kartta ilk ve son zaman, kodların anlamı, olası nedenler, öneriler ve
+  bilinmeyenler vardır. **Tekrar** birbirinden ayrı olayları ve kayıtlarını sayar:
+  "1 kez, 14 kayıt", çekirdeğin 14 satırla anlattığı tek olaydır. Günlük bir kaydı
+  ikinci kez tutuyorsa o satır kopya olarak ayrıca yazılır ve sayılmaz. Kayıt bir şeyin olduğunu kanıtlar, hangi
   parçanın bozuk olduğunu değil.
 - **Donanım**, **Kurtarma** ve **Olay kimliği** aygıt ve sürücü hatalarında
   görünür. Adresler açılıştan açılışa değişebildiği için aygıt, kaydın ait olduğu
   açılışın PCI listesinden alınır; o liste yoksa bugünkü listenin kullanıldığı
   yazılır. Kurtarma satırı tekil olayı, tekrarlayan hatayı, başarısız kurtarmayı
-  ve çekirdeğin kendi yazdığı çöküşü ayırır. Ekran kartlarında olayları, zaman
+  ve çekirdeğin kendi yazdığı çöküşü ayırır. Günlük bir kurtarma denemesi
+  yazmıyorsa satırın adı **Sonuç** olur. Ekran kartlarında olayları, zaman
   aşımlarını, tek motorun ve bütün kartın resetlerini sayar; her reset için
   başarılı, başarısız ya da sonucu yazmıyor der. Raporlarda aynı olay kimlikleri
   bulunur.
 - **Olay zinciri** ekran kartının yanıtsız kalmasını, resetleri ve o sırada
   çöken programları zaman sırasıyla dizer ve her bağın ne kadar kesin olduğunu
   yazar: **kesinleşmiş** (kayıtlar aynı kartı ya da olaydan önce çalıştığı
-  bilinen aynı süreci adlandırıyor), **olası** (aynı süreç numarası ve program, ama sürecin ne zaman başladığı
+  bilinen aynı süreci adlandırıyor), **muhtemel** (aynı süreç numarası ve program, ama sürecin ne zaman başladığı
   günlükte yok) ya da **doğrulanamadı** (yalnızca zamanca yakın). Bağ hangi
   sürecin çöktüğünü gösterir; nedenin ekran kartı olduğunu kanıtlamaz.
 - **Program çöktü** olayları çekirdekten, `systemd-coredump`tan ve Ubuntu'nun
   çökme bildiricisi Apport'tan gelir. Birkaçının birden yazdığı çökme bir kez
-  sayılır. Apport raporları "görülmüş" sayılmayacak biçimde okunur; böyle
+  sayılır. Aynı programın aynı yerdeki çökmeleri tek kart olur: onları tutmayan
+  denetim, programdaki yer ya da en üstteki işlevler ayırır; satır numarası ve
+  adres ayırmaz. Kendini durduran programa (`int3`) bellek hatası denmez. Apport
+  raporları "görülmüş" sayılmayacak biçimde okunur; böyle
   okunamayanlar açılmaz ve sayfa kaç tane olduğunu yazar.
+- **Masaüstü çökmeleri** aynı sürecin önceden ekran kartıyla ilgili ne yazdığını,
+  oturumun kapanıp kapanmadığını ve hangi hizmetlerin birlikte düştüğünü de
+  gösterir. Oturumun kapandığı yalnızca oturum yöneticisinin, `systemd-logind`in
+  ya da sizin systemd'nizin kaydıyla söylenir. Ekran bağlantısını yitirdiğini
+  yazan ya da oturum kapanırken başarısız olan hizmetler çökmenin altına alınır;
+  yalnızca zamanca yakın olanlar kendi kartında kalır.
+- **Ekran kartları**, birden çok kartlı bilgisayarda açılışta görüntüyü hangisinin
+  verdiğini ve hatanın hangisine ait olduğunu yazar.
+- **Önem ve gerekçesi** her düzeyin nedenini verir. Ciddi: oturum kapandı, aygıt
+  kurtarılamadı, veri kaybı olabilir. Bilgi: görünen etkisi yok.
+- **Zarar ölçütleri**, bir sürücü uyarısına zararsız denmeden önce nelere
+  bakıldığını sayar: aygıt çalıştı mı, yalnızca kurulurken mi yazıldı, reset, zaman
+  aşımı ya da sayılmış hata var mı. Biri eksikse sayfa belirsiz der.
+- **Kanıtlanan**, **Muhtemel neden ya da sonuç** ve **Doğrulanmamış olasılık**
+  sayfada ve bütün raporlarda ayrı durur.
+- **Öneri** risksiz adımlarla başlar. Bir şeyi değiştiren adım neyi değiştirdiğini
+  ve nasıl geri alınacağını yazar. Program hiçbirini kendisi yapmaz.
 - **Aynı anda** beş saniye içindeki öteki hataları sayar. Bu bir ipucudur,
   neden değildir.
 - **Ham kayıtlar** günlükte yazanı olduğu gibi gösterir. **Çekirdek günlüğü**

@@ -17,7 +17,7 @@ fn read(c: &Case) -> Faults {
 }
 
 fn of<'a>(f: &'a Faults, bdf: &'a str) -> impl Iterator<Item = &'a Fault> {
-    (f.all.iter()).filter(move |x| x.hardware.as_ref().is_some_and(|h| h.bdf == bdf))
+    (f.all.iter()).filter(move |x| x.hardware.as_ref().is_some_and(|h| h.address == bdf))
 }
 
 // ---- The cases themselves ----
@@ -188,7 +188,7 @@ fn the_heads_agree_with_the_records() {
         }
         let cards: BTreeSet<&str> = c.gpus.iter().map(|g| g.bdf.as_str()).collect();
         for f in &read(&c).all {
-            let bdf = f.hardware.as_ref().map(|h| h.bdf.as_str());
+            let bdf = f.hardware.as_ref().map(|h| h.address.as_str());
             assert!(bdf.is_none_or(|b| cards.contains(b)), "{}: {bdf:?}", c.name);
         }
     }
@@ -472,28 +472,85 @@ fn log(all: &[(f64, &str)]) -> Log {
 
 const HANG: &str = "ring gfx_0.0.0 timeout, signaled seq=1000, emitted seq=1002";
 
+/// `of` with a copy of every record of the kernel, as `change` makes it.
+fn with_copies(of: &Log, change: impl Fn(&Record) -> Record) -> Log {
+    let mut out = of.clone();
+    let copies = of.records.iter().filter(|r| r.kernel).map(change);
+    out.records.extend(copies);
+    out.records.sort_by(|a, b| a.at.total_cmp(&b.at));
+    out
+}
+
+/// Keeps a record as the black box does: the time rounded to a thousandth.
+fn boxed(log: &mut Log, r: &Record) -> Record {
+    let e = crate::tape::Event::new(0, r.at, r.up, &r.text);
+    let round = |x: f64| (x * 1000.0).round() / 1000.0;
+    let copy = Record {
+        at: round(e.at),
+        up: round(e.up),
+        ..r.clone()
+    };
+    let own = log.boxed.entry(r.boot.clone()).or_default();
+    own.push(crate::tape::Event {
+        at: copy.at,
+        up: copy.up,
+        ..e
+    });
+    copy
+}
+
+/// Ten equal records 0.26 ms apart, as the kernel wrote them in one fault.
+fn close_together() -> Log {
+    let times: Vec<(f64, &str)> = (0..10)
+        .map(|i| (2000.00011 + f64::from(i) * 0.00026, HANG))
+        .collect();
+    log(&times)
+}
+
 #[test]
 fn a_record_that_is_there_twice_counts_once() {
-    let mut once = case(RECORDED).log;
-    let mut twice = once.clone();
-    // As the black box keeps it: the same words, the time rounded.
-    let copies: Vec<Record> = (once.records.iter().filter(|r| r.kernel))
-        .map(|r| Record {
-            at: r.at + 0.0004,
-            up: r.up + 0.0004,
-            ..r.clone()
-        })
-        .collect();
-    twice.records.extend(copies);
-    for l in [&mut once, &mut twice] {
-        l.records.sort_by(|a, b| a.at.total_cmp(&b.at));
+    for once in [case(RECORDED).log, close_together()] {
+        let same_time = with_copies(&once, Record::clone);
+        let mut of_box = once.clone();
+        let copies: Vec<Record> = (once.records.iter().filter(|r| r.kernel))
+            // Of records at one time the box keeps the first.
+            .enumerate()
+            .filter(|(i, r)| {
+                let same = |b: &Record| b.up == r.up && b.text == r.text && b.boot == r.boot;
+                !once.records.iter().filter(|r| r.kernel).take(*i).any(same)
+            })
+            .map(|(_, r)| boxed(&mut of_box, r))
+            .collect();
+        of_box.records.extend(copies);
+        of_box.records.sort_by(|a, b| a.at.total_cmp(&b.at));
+        let a = find_on(&once, &Host::none());
+        for twice in [same_time, of_box] {
+            assert!(twice.records.len() > once.records.len());
+            let b = find_on(&twice, &Host::none());
+            assert_eq!(a.all, b.all);
+            assert_eq!(a.unsorted, b.unsorted);
+        }
     }
-    let (a, b) = (
-        find_on(&once, &Host::none()),
-        find_on(&twice, &Host::none()),
-    );
-    assert_eq!(a.all, b.all);
-    assert_eq!(a.unsorted, b.unsorted);
+}
+
+#[test]
+fn the_same_words_within_a_millisecond_are_records_of_their_own() {
+    let l = close_together();
+    assert!(repeats(&l).is_empty());
+    assert_eq!(find_on(&l, &Host::none()).all[0].records, 10);
+    // Without the black box a rounded time proves nothing.
+    let l = log(&[(2000.0, HANG), (2000.0002, HANG), (2000.001, HANG)]);
+    assert!(repeats(&l).is_empty());
+}
+
+#[test]
+fn one_copy_of_the_black_box_stands_for_one_record() {
+    let mut l = log(&[(2000.0001, HANG), (2000.0003, HANG), (2000.00045, HANG)]);
+    let r = l.records[2].clone();
+    let copy = boxed(&mut l, &r);
+    l.records.insert(1, copy);
+    assert_eq!(repeats(&l).len(), 1);
+    assert_eq!(find_on(&l, &Host::none()).all[0].records, 3);
 }
 
 #[test]

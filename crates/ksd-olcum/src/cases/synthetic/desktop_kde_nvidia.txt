@@ -1,0 +1,26 @@
+#: source messages of KWin, Qt, sddm and the drivers; order invented
+#: real-hardware no
+#: finds serious 1 kwin_wayland :: Program crashed
+#: finds warning 1 0000:a1:00.0 :: The graphics driver reported an error
+#: finds note 1 kwin_wayland :: Errors written by a program
+#: proven kwin_wayland :: The graphical session ended
+#: proven kwin_wayland :: plasma-plasmashell.service
+#: likely kwin_wayland :: This crash probably ended the session
+#: unverified kwin_wayland :: A connection of the crash with this error
+#: cards kwin_wayland :: Card that gave the picture at the start: 0000:a2:00.0
+#: cards kwin_wayland :: Card the error is about: 0000:a1:00.0
+# Laptop with two cards: Intel shows the picture, NVIDIA reports an Xid of a
+# program. Where KWin stopped has nothing to do with the graphics.
+one 5 1000.0 kernel: Linux version 7
+one 6 1000.1 kernel: pci 0000:a1:00.0: [10de:2560] type 00 class 0x030000 PCIe Legacy Endpoint
+one 6 1000.1 kernel: pci 0000:a2:00.0: [8086:46a6] type 00 class 0x030000 PCIe Root Complex Integrated Endpoint
+one 6 1003.0 kernel: [drm] Initialized i915 1.6.0 for 0000:a2:00.0 on minor 1
+one 6 1003.1 kernel: i915 0000:a2:00.0: [drm] fb0: i915drmfb frame buffer device
+one 6 1004.0 kernel: [drm] Initialized nvidia-drm 0.0.0 for 0000:a1:00.0 on minor 0
+one 4 3000.0 kwin_wayland{pid=41001 uid=1000 unit=plasma-kwin_wayland.service}: kwin_wayland_drm: Atomic commit failed on "/dev/dri/card0": Device or resource busy
+one 3 3000.2 kernel: NVRM: Xid (PCI:0000:a1:00): 13, pid=41050, name=demo, Graphics Exception: ESR 0x404490=0x80000001
+one 2 5000.0 kwin_wayland{pid=41001 uid=1000 unit=plasma-kwin_wayland.service}: ASSERT: "m_window" in file ./src/workspace.cpp, line 512
+one 2 5000.1 kwin_wayland{crash=SIGABRT pid=41001}: kwin_wayland: SIGABRT
+one 4 5001.0 plasmashell{pid=41002 uid=1000 unit=plasma-plasmashell.service}: The Wayland connection broke. Did the Wayland compositor die?
+one 4 5001.1 systemd{failed=exit-code uid=1000 unit=plasma-plasmashell.service}: plasma-plasmashell.service: Failed with result 'exit-code'.
+one 6 5002.0 sddm-helper{pid=41003 uid=0 scope=session-3.scope}: pam_unix(sddm:session): session closed for user demo

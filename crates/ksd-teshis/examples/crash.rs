@@ -40,7 +40,7 @@ fn main() {
         for g in &s.gear {
             println!(
                 "    device {} {} · {} · today {:?} · below {:?}",
-                g.hardware.bdf,
+                g.hardware.address,
                 g.hardware.name,
                 crash::role(g.role).get(l),
                 g.today,

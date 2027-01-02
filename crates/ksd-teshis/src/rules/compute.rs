@@ -425,7 +425,7 @@ fn memory(e: &Evidence, r: &mut Report) {
         cause: if !roomy && (stalled || swapping) {
             text!("Programlar belleğe sığmıyor; veri diske taşınıp geri okunuyor.", "Programs do not fit into memory; data is moved to disk and read back.")
         } else if !swapping && roomy {
-            text!("Bilgisayarda boş yer var ve takastan veri okunmuyor; bekleten büyük olasılıkla bir programın kendi sınırı. Hangisi olduğu ölçülemedi.", "The machine has free memory and nothing is read back from swap; most likely a program waits at a limit of its own. Which one could not be measured.")
+            text!("Bilgisayarda boş yer var ve takastan veri okunmuyor; bekleten büyük olasılıkla bir programın kendi sınırı. Hangisi olduğu ölçülemedi.", "The computer has free memory and nothing is read back from swap; most likely a program waits at a limit of its own. Which one could not be measured.")
         } else if roomy {
             text!("Şu an yeterli yer var; daha önce diske taşınmış veri geri okunuyor. Taşıyan neden ölçülmedi.", "There is enough room right now; data that was moved to disk earlier is read back. What moved it was not measured.")
         } else {
@@ -465,7 +465,7 @@ fn limited(e: &Evidence, u: &UnitUse, swap_in: f64, free: f64, r: &mut Report) {
         severity: Severity::Warning,
         problem: text!("Bir program kendi bellek sınırına dayandı", "A program has reached its own memory limit"),
         responsible: Some(e.who_unit(u)),
-        cause: text!("Bilgisayarda boş bellek var, ama bu hizmete konmuş sınır daha fazlasına izin vermiyor; verisi diske taşınıp geri okunuyor.", "The machine has free memory, but the limit set for this service allows no more; its data is moved to disk and read back."),
+        cause: text!("Bilgisayarda boş bellek var, ama bu hizmete konmuş sınır daha fazlasına izin vermiyor; verisi diske taşınıp geri okunuyor.", "The computer has free memory, but the limit set for this service allows no more; its data is moved to disk and read back."),
         certainty: Certainty::Proven,
         evidence: vec![
             text!(l =>
@@ -476,7 +476,7 @@ fn limited(e: &Evidence, u: &UnitUse, swap_in: f64, free: f64, r: &mut Report) {
                 format!("The kernel held it back at the limit {hits} times during the observation.")),
             text!(l =>
                 format!("Bilgisayarın belleğinin {} kadarı kullanılabilir; saniyede {} takastan geri okunuyor.", pct(l, free), bytes(l, swap_in)),
-                format!("{} of the machine's memory is available; {} per second are read back from swap.", pct(l, free), bytes(l, swap_in))),
+                format!("{} of the computer's memory is available; {} per second are read back from swap.", pct(l, free), bytes(l, swap_in))),
         ],
         impact: text!("Yavaşlayan bu programdır; takas diski kullandığı için disk bekleyen diğer işler de gecikebilir.", "This program is slowed down; because swap uses the disk, other work that waits for the disk may be delayed too."),
         open: vec![],
@@ -507,7 +507,7 @@ fn out_of_memory(e: &Evidence, r: &mut Report) {
             severity: if recent { Severity::Warning } else { Severity::Note },
             problem: text!("Bir program kendi bellek sınırını aştığı için kapatıldı", "A program was ended because it exceeded its own memory limit"),
             responsible: killed(&last.text),
-            cause: text!("Çekirdek, hizmete ya da kapsayıcıya konmuş sınırı uyguladı; bilgisayarın belleği bitmedi.", "The kernel enforced the limit set for the service or container; the machine did not run out of memory."),
+            cause: text!("Çekirdek, hizmete ya da kapsayıcıya konmuş sınırı uyguladı; bilgisayarın belleği bitmedi.", "The kernel enforced the limit set for the service or container; the computer did not run out of memory."),
             certainty: Certainty::Proven,
             evidence: vec![
                 text!(l => format!("Bu nedenle kapatılan süreç: {n}."), format!("Processes ended for this reason: {n}.")),
@@ -526,7 +526,7 @@ fn out_of_memory(e: &Evidence, r: &mut Report) {
             id: "oom",
             places: vec![Place::Memory],
             severity: if recent { Severity::Serious } else { Severity::Warning },
-            problem: text!("Bilgisayarın belleği bittiği için programlar kapatıldı", "Programs were ended because the machine ran out of memory"),
+            problem: text!("Bilgisayarın belleği bittiği için programlar kapatıldı", "Programs were ended because the computer ran out of memory"),
             responsible: killed(&last.text),
             cause: text!("Çekirdek belleği boşaltmak için süreç sonlandırdı.", "The kernel ended processes to free memory."),
             certainty: Certainty::Proven,

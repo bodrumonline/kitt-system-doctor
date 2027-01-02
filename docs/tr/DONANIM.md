@@ -8,7 +8,7 @@
 - **Sentetik:** başka makinelerin `/sys` dosyaları taklit edilerek ya da kayıtlı metinlerle sınandı. Programın o dosyaları doğru okuduğunu gösterir. Gerçek sürücünün o dosyaları doğru yazdığını **göstermez**.
 - **Doğrulanmadı:** kod var, hiçbir düzeyde uçtan uca sınanamadı.
 
-Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı, iki NVMe disk, Wi-Fi, USB çevre birimleri. Pil, SATA disk, dönen disk, NVIDIA ve Intel kart yok.
+Sınama bilgisayarı: AMD masaüstü işlemci, ayrı ve dahili AMD ekran kartı, iki NVMe disk, Wi-Fi, USB çevre birimleri. Pil, SATA disk, dönen disk, NVIDIA ve Intel kart yok. Ubuntu 26.04 ile, 0.9.0-beta.1 için ayrıca Kali Linux ile (X11'de XFCE, 7.2.15 çekirdeği) çalıştırıldı: ekran kartı, NVMe diskler, PCI ve USB aygıtları ve sıcaklıklar çekirdeğin bildirdikleriyle aynıydı.
 
 ## Ekran kartları
 
@@ -72,6 +72,13 @@ Böyle bir kaydın doğru okunduğunu gösterir; gerçek kartın onu öyle yazd�
 | Intel (`i915`, `xe`): yanıtsız kalma, reset, başarısız reset | Sentetik; gerçek kartla **doğrulanmadı** |
 | NVIDIA, kapalı sürücü: Xid iletileri, kartın kaybolması | Sentetik; gerçek kartla **doğrulanmadı** |
 | NVIDIA, `nouveau`: yanıtsız kalma, durdurulan program | Sentetik; gerçek kartla **doğrulanmadı** |
+| İşlevlerini hatalı tanıtan USB klavye (HID) | Gerçek, tek klavye; diğer aygıtlar sentetik |
+| Kurulurken yanıt vermeyen USB aygıtı | Gerçek, tek aygıt; diğer aygıtlar sentetik |
+| Kendini eksik tanıtan NVMe disk | Gerçek, iki disk; diğer üreticiler sentetik |
+| Birden çok kart: görüntüyü veren ve hata veren | Gerçek (AMD + AMD); Intel + NVIDIA sentetik |
+| Oturumu kapatan masaüstü çökmesi | Gerçek, Wayland'de GNOME; KDE, sway ve Xorg sentetik |
+| Oturum sürerken masaüstü çökmesi | Sentetik (KDE, Xfce, Cinnamon, Hyprland, Xwayland) |
+| Kendini durduran program (`int3`, geçersiz komut) | Gerçek, Chrome; Electron sentetik |
 | Apport'tan çöken programlar | Gerçek (Ubuntu 26.04) |
 | `systemd-coredump`tan çöken programlar | Sentetik; gerçek sistemle **doğrulanmadı** |
 

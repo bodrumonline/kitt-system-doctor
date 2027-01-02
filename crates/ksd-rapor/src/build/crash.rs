@@ -269,7 +269,7 @@ impl Build<'_> {
                 self.column("event", "Olay", "Event"),
                 self.column("device", "Aygıt", "Device"),
                 self.column("severity", "Önem", "Severity"),
-                self.column("recovery", "Kurtarma", "Recovery"),
+                self.column("recovery", "Sonuç", "Outcome"),
                 self.number("records", "Kayıt", "Records"),
                 Column {
                     below: true,
@@ -671,7 +671,7 @@ impl Build<'_> {
                     let unknown = || Cell::Missing(self.t("belirlenemedi", "not determined").into());
                     vec![
                         Cell::plain(boot(&p.boot)),
-                        Cell::plain(&h.bdf),
+                        Cell::plain(&h.address),
                         id.map_or_else(unknown, Cell::Text),
                         if h.name.is_empty() { unknown() } else { Cell::plain(&h.name) },
                         Cell::plain(crash::role(g.role).get(l)),

@@ -212,7 +212,7 @@ fn drops(e: &Evidence, r: &mut Report) {
         responsible: Some(text!(l =>
             format!("{device} arayüzünün bağlı olduğu erişim noktası"),
             format!("The access point {device} was connected to")).into()),
-        cause: text!("Kesmeyi bu bilgisayar değil erişim noktası başlattı.", "The access point ended the connection, not this machine."),
+        cause: text!("Kesmeyi bu bilgisayar değil erişim noktası başlattı.", "The access point ended the connection, not this computer."),
         certainty: Certainty::Proven,
         evidence,
         impact: text!("Her kesilmede bütün bağlantılar kopar ve yeniden kurulması beklenir.", "Each time, every connection breaks and has to be set up again."),

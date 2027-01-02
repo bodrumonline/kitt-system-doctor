@@ -17,7 +17,8 @@ use std::time::UNIX_EPOCH;
 
 use flate2::read::GzDecoder;
 
-use super::{Gap, Report, SAME_CRASH, Source, signal};
+use super::sign::{self, Sign};
+use super::{Gap, Report, SAME_CRASH, Source, kind, signal};
 use crate::schedule::from_local;
 
 /// More of a log, or of a report before its dump, is not read.
@@ -35,6 +36,8 @@ pub(super) struct Told {
     pub program: String,
     pub report: Report,
     pub source: Source,
+    pub sign: Option<Sign>,
+    pub kind: Option<&'static str>,
 }
 
 /// One run of Apport, as far as its log tells.
@@ -45,6 +48,7 @@ struct Run {
     program: String,
     report: Report,
     file: Option<String>,
+    kind: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -117,6 +121,8 @@ pub(super) fn read(logs: &Path, reports: &Path, since: f64) -> (Vec<Told>, Vec<G
             program: r.program.clone(),
             report,
             source: Source::ApportLog,
+            sign: None,
+            kind: r.kind,
         });
     }
 
@@ -211,8 +217,10 @@ fn listen(mut log: impl BufRead, out: &mut Heard) {
             return;
         }
         let text = String::from_utf8_lossy(&line);
-        // What the program was called with is never looked at.
-        let text = text.split(" (command line").next().unwrap_or("").trim_end();
+        // Of what the program was called with only the kind of the process is
+        // looked at.
+        let (text, command) = text.split_once(" (command line").unwrap_or((&text, ""));
+        let text = text.trim_end();
         let Some((run, at, m)) = entry(text) else {
             continue;
         };
@@ -226,6 +234,7 @@ fn listen(mut log: impl BufRead, out: &mut Heard) {
                 program: String::new(),
                 report: Report::Unknown,
                 file: None,
+                kind: None,
             });
             continue;
         }
@@ -239,6 +248,7 @@ fn listen(mut log: impl BufRead, out: &mut Heard) {
         let last = |path: &str| path.rsplit('/').next().unwrap_or("").to_string();
         if let Some(path) = m.strip_prefix("executable: ") {
             r.program = last(path);
+            r.kind = kind(command);
         } else if let Some(path) = m.strip_prefix("wrote report ") {
             r.file = Some(last(path));
         } else if m.contains("already exists and unseen") || m.contains("already crashed") {
@@ -311,6 +321,7 @@ fn spelled(t: &str) -> Option<f64> {
 /// everything private, so a crash that is `known` ends the reading there.
 fn head(mut report: impl BufRead, known: impl Fn(f64, &str) -> bool) -> Option<Told> {
     let (mut at, mut program, mut pid, mut number) = (None, None, None, None);
+    let mut sign = None;
     let mut status = false;
     let mut line = Vec::new();
     loop {
@@ -336,6 +347,8 @@ fn head(mut report: impl BufRead, known: impl Fn(f64, &str) -> bool) -> Option<T
             if v != "Crash" {
                 return None;
             }
+        } else if let Some(v) = value("AssertionMessage") {
+            sign = sign::said(&[&v]);
         } else if let Some(v) = value("Date") {
             at = spelled(&v);
         } else if let Some(v) = value("ExecutablePath") {
@@ -355,6 +368,8 @@ fn head(mut report: impl BufRead, known: impl Fn(f64, &str) -> bool) -> Option<T
         program: program.filter(|p| !p.is_empty())?,
         report: Report::Kept,
         source: Source::ApportReport,
+        sign,
+        kind: None,
     })
 }
 

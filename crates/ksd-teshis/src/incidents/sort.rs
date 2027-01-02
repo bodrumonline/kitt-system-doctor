@@ -64,7 +64,8 @@ pub(super) enum Topic {
     Dependent,
     /// A unit made for one command or one start of an application.
     Temporary,
-    Crash,
+    /// A program that ended at one place, by its signature.
+    Crash(String),
     /// Other messages of a driver; the area it serves.
     Notice(Area),
     /// Errors a program wrote into the log.
@@ -114,8 +115,8 @@ pub(super) fn topic(
     failing: &HashSet<&str>,
     dependent: &HashSet<&str>,
 ) -> Option<(Topic, String)> {
-    if let Some(Note::Crashed(_)) = r.note {
-        return Some((Topic::Crash, r.program.clone()));
+    if let Some((program, sign)) = super::crash::identity(r) {
+        return Some((Topic::Crash(sign), program));
     }
     if r.kernel {
         return kernel(r, faults);
@@ -241,10 +242,6 @@ fn kernel(r: &Record, faults: &Faults) -> Option<(Topic, String)> {
         // Read together with the message that names the program.
         return None;
     }
-    if m.contains(" segfault at ") || m.starts_with("traps: ") {
-        let name = m.trim_start_matches("traps: ").split('[').next()?;
-        return Some((Topic::Crash, name.trim().to_string()));
-    }
     // Lines of a dump continue the message before them.
     let first = m.split([' ', ':', '(']).next().unwrap_or("");
     if r.priority > 4 || faults::continued(m) {
@@ -333,7 +330,8 @@ fn of_class(c: Class) -> Area {
         Class::Machine => Area::Processor,
         Class::MemoryError => Area::Memory,
         Class::PcieResume | Class::PcieLink | Class::PcieError | Class::Usb4 => Area::Pcie,
-        Class::Nvme => Area::Disk,
+        Class::Nvme | Class::NvmeIdentity => Area::Disk,
+        Class::UsbSetup | Class::Hid => Area::Usb,
         Class::RuntimePm | Class::Acpi => Area::Driver,
         _ => Area::Kernel,
     }
@@ -354,7 +352,7 @@ pub(super) fn area(topic: &Topic) -> Area {
         Topic::Fault(c) => of_class(*c),
         Topic::UncleanEnd => Area::Kernel,
         Topic::Unit | Topic::Dependent | Topic::Temporary => Area::Service,
-        Topic::Crash | Topic::Program => Area::Program,
+        Topic::Crash(_) | Topic::Program => Area::Program,
         Topic::Notice(a) => *a,
     }
 }

@@ -242,16 +242,15 @@ pub fn line(m: &str) -> Option<Line<'_>> {
         return found(Acpi, Note, Seen, "");
     }
     if m.starts_with("ACPI") && m.contains("transition") && has(&["ailed", "annot"]) {
-        return found(Acpi, Warning, Failed, "");
+        return found(Acpi, Warning, Undone, "");
     }
-    if has(&[
-        "runtime PM usage count underflow",
-        "Runtime PM usage count underflow",
-        "failed to resume",
-        "failed to suspend",
-    ]) || m.contains("dpm_run_callback()") && m.contains("returns -")
+    if has(&["failed to resume", "failed to suspend"])
+        || m.contains("dpm_run_callback()") && m.contains("returns -")
     {
-        return found(RuntimePm, Warning, Failed, "");
+        return found(RuntimePm, Warning, Undone, "");
+    }
+    if m.contains("untime PM usage count underflow") {
+        return found(RuntimePm, Warning, Seen, "");
     }
     None
 }

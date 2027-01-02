@@ -31,7 +31,7 @@ pub fn role(r: Role) -> Text {
     match r {
         Role::Card => text!("Harici ekran kartı", "Separate graphics card"),
         Role::BuiltIn => text!("İşlemcinin içindeki GPU", "Graphics inside the processor"),
-        Role::Graphics => text!("Ekran kartı", "Graphics device"),
+        Role::Graphics => text!("Ekran kartı", "Graphics card"),
         Role::Usb4 => text!(
             "USB4/Thunderbolt denetleyicisi",
             "USB4/Thunderbolt controller"

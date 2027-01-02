@@ -370,7 +370,7 @@ impl Linux {
                     "",
                     vec![effect(
                         0,
-                        "Yönlendiriciye, DNS sunucularına ve kullanılan bir sunucuya birkaç küçük paket gönderir. Hız testi yapmaz.",
+                        "Yönlendiriciye, ad sunucularına ve kullanılan bir sunucuya birkaç küçük paket gönderir. Hız testi yapmaz.",
                         "Sends a few small packets to the router, the name servers and a server in use. Not a speed test.",
                     )],
                 ));

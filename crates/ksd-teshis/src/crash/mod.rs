@@ -459,7 +459,10 @@ fn step(f: &Fault, m: &Moment, apart: f64) -> Step {
         apart: apart.max(0.0),
         title: crate::faults::about_found(f.class, std::iter::once(f)).title,
         subject: f.subject(),
-        bdf: f.hardware.as_ref().map_or(String::new(), |h| h.bdf.clone()),
+        bdf: f
+            .hardware
+            .as_ref()
+            .map_or(String::new(), |h| h.address.clone()),
         level: f.level,
         outcome: m.outcome,
         records: m.records,
@@ -508,14 +511,16 @@ fn tail(input: &Input, id: &str) -> Vec<(f64, String)> {
 fn gear(input: &Input, id: &str) -> Vec<Gear> {
     let mut out: Vec<Gear> = Vec::new();
     for f in input.faults.all.iter().filter(|f| f.boot == id) {
-        let Some(h) = &f.hardware else { continue };
-        if out.iter().any(|g| g.hardware.bdf == h.bdf) {
+        let Some(h) = f.hardware.as_ref().filter(|h| h.pci()) else {
+            continue;
+        };
+        if out.iter().any(|g| g.hardware.address == h.address) {
             continue;
         }
         let same = |d: &&Device| h.id.is_some_and(|i| i == d.id);
         let today: Vec<&Device> = input.devices.iter().filter(same).collect();
-        let here = today.iter().any(|d| d.bdf == h.bdf);
-        let below = devices::below(&input.devices, &h.bdf).into_iter();
+        let here = today.iter().any(|d| d.bdf == h.address);
+        let below = devices::below(&input.devices, &h.address).into_iter();
         out.push(Gear {
             role: today.first().map_or_else(|| guess(h.id), |d| d.role),
             today: today.iter().map(|d| d.bdf.clone()).collect(),
@@ -556,7 +561,12 @@ fn suspects(faults: &Faults, past: &Past) -> Vec<Suspect> {
 fn suspect(f: &Fault, past: &Past) -> (i32, Suspect) {
     let left = (past.ran - f.up.1).max(0.0);
     let told = f.pattern == Pattern::Crash;
-    let failed = f.outcome == Outcome::Failed;
+    // A device that was not set up or has an odd description is no reason for a
+    // crash as a lost one is.
+    let failed = match f.outcome {
+        Outcome::Undone => !faults::harm::weighed(f.class),
+        o => o == Outcome::Failed,
+    };
     let weight = match f.level {
         Level::Critical => 40,
         Level::Serious => 25,
@@ -585,6 +595,10 @@ fn suspect(f: &Fault, past: &Past) -> (i32, Suspect) {
         Outcome::Failed => reasons.push(text!(
             "Çekirdek kurtarmayı denedi ve başaramadığını yazdı.",
             "The kernel tried to recover it and recorded that it failed."
+        )),
+        Outcome::Undone => reasons.push(text!(
+            "Sürücünün ya da çekirdeğin bir adımı başarısız oldu.",
+            "A step of the driver or the kernel failed."
         )),
         Outcome::Waiting => reasons.push(text!(
             "Çekirdek son kayıtta hâlâ yanıt bekliyordu.",
@@ -625,7 +639,7 @@ fn suspect(f: &Fault, past: &Past) -> (i32, Suspect) {
         reasons,
         doubts,
         causes: about.causes,
-        remedies: about.remedies,
+        remedies: crate::remedy::texts(&about.remedies),
     };
     (weight, suspect)
 }

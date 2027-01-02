@@ -2,6 +2,33 @@
 
 [Türkçe](CHANGELOG.tr.md)
 
+## 0.9.0-beta.1 (2027-01-02)
+
+Fifth public beta. Settings of 0.8.0-beta.2 are kept.
+
+- Crashes are told apart by what failed: the text of an assertion, a Rust panic, a
+  C++ or Qt error, the place in the program or the uppermost functions.
+- Fixed: crashes that only the kernel recorded were missing, among them programs
+  that stop themselves (`int3`) or run into an invalid instruction.
+- A crash of the desktop shows what came before, whether the session ended and
+  which services fell with it. These no longer stand as separate errors. A crash
+  that ended the session is serious.
+- PCI and USB devices have one identity: place, numbers, name and driver. With
+  several graphics cards the page tells which gave the picture and which failed.
+- Warnings of input devices, USB setup and NVMe disks are explained. Harmless is
+  said only if the device worked and nothing speaks against it.
+- Every level has its reasons; proven, likely and unverified stand apart on the
+  page and in every report. Remedies name their risk and how to undo them.
+- Fixed: equal records less than a millisecond apart were taken for copies, so an
+  event with 14 records was shown with 4. Events, records and lines of the log are
+  counted apart; only real copies are left out, and the card names them.
+- Fixed: the speed of a USB controller was broken in the middle of "Gbit/s". Each
+  bus has its own line.
+- One word for one thing in both languages, e.g. for the degrees of certainty.
+- Tested on Ubuntu 26.04 and, for the first time on a real computer, on Kali Linux.
+  Intel and NVIDIA graphics are still unconfirmed on real hardware. Read the
+  [known limits](docs/en/LIMITATIONS.md).
+
 ## 0.8.0-beta.2 (2026-12-31)
 
 Fourth public beta. Settings of 0.8.0-beta.1 are kept.
